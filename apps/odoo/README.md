@@ -34,7 +34,7 @@ Apps run as containers; rebuild after any configuration change.
 
 ### Version Support
 
-Supported versions: 20.0, 19.0, 18.0, 17.0, latest.
+Supported versions: 20.0, 19.0, latest.
 
 The `latest` tag is not guaranteed to remain valid; pin a specific version for production.
 
