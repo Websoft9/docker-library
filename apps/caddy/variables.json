@@ -1,22 +1,5 @@
 {
   "name": "caddy",
-  "access": [
-    {
-      "id": "gateway",
-      "service": "caddy",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "gateway"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Caddy",
   "release": true,
   "edition": [
@@ -29,9 +12,32 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "2"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 2
+  },
+  "services": {
+    "caddy": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "gateway"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    }
   },
   "upstream": {
     "image": "https://hub.docker.com/_/caddy",

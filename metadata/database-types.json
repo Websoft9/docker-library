@@ -7,16 +7,28 @@
             "timescale",
             "supabase/postgres"
         ],
-        "host": "",
         "port": 5432,
-        "url": "postgres://${users[*].user}:${users[*].password}@${host}:${port}/${name}",
-        "name": [
-            "${POSTGRES_DB}"
+        "url": "postgres://{user}:{password}@{host}:{port}/{database}",
+        "databases": [
+            {
+                "source": "env",
+                "value": "POSTGRES_DB"
+            }
         ],
         "users": [
             {
-                "user": "${POSTGRES_USER}",
-                "password": "${POSTGRES_PASSWORD}"
+                "user": {
+                    "source": "env",
+                    "value": "POSTGRES_USER"
+                },
+                "password": {
+                    "source": "env",
+                    "value": "POSTGRES_PASSWORD"
+                },
+                "usage": [
+                    "application",
+                    "administration"
+                ]
             }
         ]
     },
@@ -24,23 +36,37 @@
         "images": [
             "mysql"
         ],
-        "host": "",
         "port": 3306,
-        "url": "mysql://${users[*].user}:${users[*].password}@${host}:${port}/${name}",
-        "name": [
-            "${MYSQL_DATABASE}"
+        "url": "mysql://{user}:{password}@{host}:{port}/{database}",
+        "databases": [
+            {
+                "source": "env",
+                "value": "MYSQL_DATABASE"
+            }
         ],
         "users": [
             {
-                "user": "root",
-                "password": "${MYSQL_ROOT_PASSWORD}",
+                "user": {
+                    "source": "literal",
+                    "value": "root"
+                },
+                "password": {
+                    "source": "env",
+                    "value": "MYSQL_ROOT_PASSWORD"
+                },
                 "usage": [
                     "administration"
                 ]
             },
             {
-                "user": "${MYSQL_USER}",
-                "password": "${MYSQL_PASSWORD}",
+                "user": {
+                    "source": "env",
+                    "value": "MYSQL_USER"
+                },
+                "password": {
+                    "source": "env",
+                    "value": "MYSQL_PASSWORD"
+                },
                 "usage": [
                     "application"
                 ]
@@ -51,23 +77,37 @@
         "images": [
             "mariadb"
         ],
-        "host": "",
         "port": 3306,
-        "url": "mysql://${users[*].user}:${users[*].password}@${host}:${port}/${name}",
-        "name": [
-            "${MARIADB_DATABASE}"
+        "url": "mysql://{user}:{password}@{host}:{port}/{database}",
+        "databases": [
+            {
+                "source": "env",
+                "value": "MARIADB_DATABASE"
+            }
         ],
         "users": [
             {
-                "user": "root",
-                "password": "${MARIADB_ROOT_PASSWORD}",
+                "user": {
+                    "source": "literal",
+                    "value": "root"
+                },
+                "password": {
+                    "source": "env",
+                    "value": "MARIADB_ROOT_PASSWORD"
+                },
                 "usage": [
                     "administration"
                 ]
             },
             {
-                "user": "${MARIADB_USER}",
-                "password": "${MARIADB_PASSWORD}",
+                "user": {
+                    "source": "env",
+                    "value": "MARIADB_USER"
+                },
+                "password": {
+                    "source": "env",
+                    "value": "MARIADB_PASSWORD"
+                },
                 "usage": [
                     "application"
                 ]
@@ -78,16 +118,28 @@
         "images": [
             "mongo"
         ],
-        "host": "",
         "port": 27017,
-        "url": "mongodb://${users[*].user}:${users[*].password}@${host}:${port}/${name}",
-        "name": [
-            "${MONGO_INITDB_DATABASE}"
+        "url": "mongodb://{user}:{password}@{host}:{port}/{database}",
+        "databases": [
+            {
+                "source": "env",
+                "value": "MONGO_INITDB_DATABASE"
+            }
         ],
         "users": [
             {
-                "user": "${MONGO_INITDB_ROOT_USERNAME}",
-                "password": "${MONGO_INITDB_ROOT_PASSWORD}"
+                "user": {
+                    "source": "env",
+                    "value": "MONGO_INITDB_ROOT_USERNAME"
+                },
+                "password": {
+                    "source": "env",
+                    "value": "MONGO_INITDB_ROOT_PASSWORD"
+                },
+                "usage": [
+                    "application",
+                    "administration"
+                ]
             }
         ]
     },
@@ -96,13 +148,22 @@
             "redis",
             "valkey"
         ],
-        "host": "",
         "port": 6379,
-        "url": "redis://:${users[*].password}@${host}:${port}",
+        "url": "redis://:{password}@{host}:{port}",
+        "databases": [],
         "users": [
             {
-                "user": "default",
-                "password": "${REDIS_PASSWORD}"
+                "user": {
+                    "source": "literal",
+                    "value": "default"
+                },
+                "password": {
+                    "source": "env",
+                    "value": "REDIS_PASSWORD"
+                },
+                "usage": [
+                    "application"
+                ]
             }
         ]
     },
@@ -110,16 +171,27 @@
         "images": [
             "clickhouse"
         ],
-        "host": "",
         "port": 8123,
-        "url": "http://${host}:${port}",
-        "name": [
-            "${CLICKHOUSE_DB}"
+        "url": "http://{host}:{port}",
+        "databases": [
+            {
+                "source": "env",
+                "value": "CLICKHOUSE_DB"
+            }
         ],
         "users": [
             {
-                "user": "${CLICKHOUSE_USER}",
-                "password": "${CLICKHOUSE_PASSWORD}"
+                "user": {
+                    "source": "env",
+                    "value": "CLICKHOUSE_USER"
+                },
+                "password": {
+                    "source": "env",
+                    "value": "CLICKHOUSE_PASSWORD"
+                },
+                "usage": [
+                    "application"
+                ]
             }
         ]
     },
@@ -128,13 +200,23 @@
             "couchdb",
             "budibase/database"
         ],
-        "host": "",
         "port": 5984,
-        "url": "http://${users[*].user}:${users[*].password}@${host}:${port}",
+        "url": "http://{user}:{password}@{host}:{port}",
+        "databases": [],
         "users": [
             {
-                "user": "${COUCHDB_USER}",
-                "password": "${COUCHDB_PASSWORD}"
+                "user": {
+                    "source": "env",
+                    "value": "COUCHDB_USER"
+                },
+                "password": {
+                    "source": "env",
+                    "value": "COUCHDB_PASSWORD"
+                },
+                "usage": [
+                    "application",
+                    "administration"
+                ]
             }
         ]
     },
@@ -143,10 +225,9 @@
             "solr",
             "ckan/ckan-solr"
         ],
-        "host": "",
         "port": 8983,
-        "url": "http://${host}:${port}/solr",
-        "name": [],
+        "url": "http://{host}:{port}/solr",
+        "databases": [],
         "users": []
     },
     "elasticsearch": {
@@ -154,40 +235,36 @@
             "elasticsearch",
             "docker.elastic.co/elasticsearch/elasticsearch"
         ],
-        "host": "",
         "port": 9200,
-        "url": "http://${host}:${port}",
-        "name": [],
+        "url": "http://{host}:{port}",
+        "databases": [],
         "users": []
     },
     "meilisearch": {
         "images": [
             "getmeili/meilisearch"
         ],
-        "host": "",
         "port": 7700,
-        "url": "http://${host}:${port}",
-        "name": [],
+        "url": "http://{host}:{port}",
+        "databases": [],
         "users": []
     },
     "chroma": {
         "images": [
             "chromadb/chroma"
         ],
-        "host": "",
         "port": 8000,
-        "url": "http://${host}:${port}",
-        "name": [],
+        "url": "http://{host}:{port}",
+        "databases": [],
         "users": []
     },
     "weaviate": {
         "images": [
             "semitechnologies/weaviate"
         ],
-        "host": "",
         "port": 8080,
-        "url": "http://${host}:${port}",
-        "name": [],
+        "url": "http://{host}:{port}",
+        "databases": [],
         "users": []
     },
     "opensearch": {
@@ -195,10 +272,9 @@
             "opensearchproject/opensearch",
             "wazuh/wazuh-indexer"
         ],
-        "host": "",
         "port": 9200,
-        "url": "https://${host}:${port}",
-        "name": [],
+        "url": "https://{host}:{port}",
+        "databases": [],
         "users": []
     }
 }

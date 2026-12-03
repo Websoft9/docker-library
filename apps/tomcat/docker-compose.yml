@@ -1,7 +1,6 @@
 services:
   tomcat:
-    container_name: ${W9_ID}
-    image: ${W9_REPO}:${W9_VERSION}
+    image: tomcat:11.0-jdk21-temurin
     restart: unless-stopped
     env_file: .env
     working_dir: /usr/local/tomcat
@@ -21,11 +20,6 @@ services:
       - ./src/entrypoint.sh:/opt/websoft9/entrypoint.sh:ro
       - ./src/entrypoint.d:/opt/websoft9/entrypoint.d:ro
       - ./src/start.sh:/opt/websoft9/start.sh:ro
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   tomcat:

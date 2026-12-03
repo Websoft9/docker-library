@@ -1,22 +1,28 @@
 {
   "name": "nodered",
-  "access": [
-    {
-      "id": "web",
-      "service": "nodered",
-      "port": 1880,
-      "public": true,
-      "endpoints": [
+  "services": {
+    "nodered": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
         {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
+          "port": 1880,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
         }
       ]
     }
-  ],
+  },
   "trademark": "Node-RED",
   "release": true,
   "edition": [
@@ -29,9 +35,9 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 1
   },
   "upstream": {
     "image": "https://hub.docker.com/r/nodered/node-red",

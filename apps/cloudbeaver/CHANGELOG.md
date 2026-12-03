@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-03
+
+- Pin the default image to `26.2.0` because Docker Hub does not publish a `26.2` tag.
+
 ## 2026-11-17
 
 - Migrated `access` to the V2 port-group array and removed deprecated `W9_*` port/URL aliases in `.env` and `docker-compose.yml`.

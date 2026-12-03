@@ -1,7 +1,6 @@
 services:
   typesense:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: typesense/typesense:30.2
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -14,11 +13,10 @@ services:
       - typesense:/data
     env_file: .env
     environment:
-      - TYPESENSE_API_KEY=${W9_LOGIN_API_KEY}
+      - TYPESENSE_API_KEY=${TYPESENSE_API_KEY}
 
   docsearch-scraper:
     image: typesense/docsearch-scraper:latest
-    container_name: ${W9_ID}-scraper
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -31,8 +29,8 @@ services:
           memory: 1g
           cpus: '0.5'
     environment:
-      - TYPESENSE_API_KEY=${W9_LOGIN_API_KEY}
-      - TYPESENSE_HOST=${W9_ID}
+      - TYPESENSE_API_KEY=${TYPESENSE_API_KEY}
+      - TYPESENSE_HOST=typesense
       - TYPESENSE_PORT=8108
       - TYPESENSE_PROTOCOL=http
       - CONFIG={
@@ -60,12 +58,6 @@ services:
           "nb_hits":46250}
     depends_on:
       - typesense
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
-
 
 volumes:
   typesense:

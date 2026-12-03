@@ -1,22 +1,5 @@
 {
   "name": "logstash",
-  "access": [
-    {
-      "id": "api",
-      "service": "logstash",
-      "port": 9600,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "logstash",
   "release": true,
   "edition": [
@@ -28,11 +11,34 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "1"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 1
   },
   "upstream": {
     "image": "https://hub.docker.com/_/logstash"
+  },
+  "services": {
+    "logstash": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 9600,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

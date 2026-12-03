@@ -1,7 +1,6 @@
 services:
   chromadb:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: chromadb/chroma:1.5.9
     volumes:
       - chroma_data:/data
     ports:
@@ -14,11 +13,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   chroma_data:

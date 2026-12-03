@@ -1,7 +1,6 @@
 services:
   redpanda-console:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: docker.redpanda.com/redpandadata/console:v3.12.0
     restart: unless-stopped
     env_file: .env
     ports:
@@ -12,8 +11,3 @@ services:
       timeout: 10s
       retries: 5
       start_period: 30s
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

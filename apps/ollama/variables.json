@@ -1,22 +1,5 @@
 {
   "name": "ollama",
-  "access": [
-    {
-      "id": "api",
-      "service": "app-nogpu",
-      "port": 11434,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Ollama",
   "release": true,
   "upstream": {
@@ -25,6 +8,11 @@
     "docs": [
       "https://github.com/ollama/ollama/blob/main/docs/docker.md"
     ]
+  },
+  "requirements": {
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
   },
   "edition": [
     {
@@ -35,9 +23,50 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+  "services": {
+    "app-nogpu": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 11434,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    },
+    "app-nvidia": {
+      "scope": "public",
+      "profile": "nvidia",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 11434,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ],
+      "note": "Optional NVIDIA GPU runtime variant. Activate via COMPOSE_PROFILES=nvidia."
+    }
   }
 }

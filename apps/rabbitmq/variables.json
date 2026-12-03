@@ -1,43 +1,5 @@
 {
   "name": "rabbitmq",
-  "access": [
-    {
-      "id": "admin",
-      "service": "rabbitmq",
-      "port": 15672,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    },
-    {
-      "id": "amqp",
-      "service": "rabbitmq",
-      "port": 5672,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "mq"
-          ],
-          "scheme": "amqp"
-        }
-      ]
-    },
-    {
-      "id": "epmd",
-      "service": "rabbitmq",
-      "port": 4369,
-      "public": false,
-      "endpoints": []
-    }
-  ],
   "trademark": "RabbitMQ",
   "release": true,
   "upstream": {
@@ -58,14 +20,80 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 4
   },
-  "env": {
-    "first_startup_only": [
-      "RABBITMQ_DEFAULT_USER",
-      "RABBITMQ_DEFAULT_PASS"
-    ]
+  "services": {
+    "rabbitmq": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 4369,
+          "public": false
+        },
+        {
+          "port": 15672,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "RABBITMQ_DEFAULT_USER"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "RABBITMQ_DEFAULT_PASS"
+                  },
+                  "note": "These values seed the first user on a new data directory only."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "port": 5672,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "mq"
+              ],
+              "scheme": "amqp",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "RABBITMQ_DEFAULT_USER"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "RABBITMQ_DEFAULT_PASS"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "RABBITMQ_DEFAULT_PASS",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }

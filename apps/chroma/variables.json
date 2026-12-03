@@ -1,22 +1,5 @@
 {
   "name": "chroma",
-  "access": [
-    {
-      "id": "db",
-      "service": "chromadb",
-      "port": 8000,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Chroma",
   "release": true,
   "edition": [
@@ -29,9 +12,9 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
   },
   "upstream": {
     "image": "https://hub.docker.com/r/chromadb/chroma",
@@ -44,5 +27,28 @@
       "https://docs.trychroma.com/reference/server-env-vars",
       "https://github.com/chroma-core/chroma/releases/tag/1.5.9"
     ]
+  },
+  "services": {
+    "chromadb": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8000,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

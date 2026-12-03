@@ -1,26 +1,5 @@
 {
   "name": "n8n",
-  "access": [
-    {
-      "id": "web",
-      "service": "n8n",
-      "port": 5678,
-      "public": true,
-      "rootUrl": [
-        "N8N_EDITOR_BASE_URL",
-        "N8N_WEBHOOK_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "n8n",
   "release": true,
   "upstream": {
@@ -42,8 +21,41 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
+  },
+  "services": {
+    "n8n": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 5678,
+          "public": true,
+          "bindings": [
+            {
+              "name": "N8N_EDITOR_BASE_URL",
+              "value": "{url}"
+            },
+            {
+              "name": "N8N_WEBHOOK_URL",
+              "value": "{url}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

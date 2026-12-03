@@ -1,8 +1,7 @@
 services:
 
   influxdb:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: influxdb:2.9
     restart: unless-stopped
     ports:
       - "8086:8086" # InfluxDB HTTP API and UI
@@ -19,8 +18,3 @@ services:
 
 volumes:
   influxdb-data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

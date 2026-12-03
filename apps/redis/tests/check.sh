@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-container="${W9_ID:?W9_ID is required}"
-password="${W9_LOGIN_PASSWORD:?W9_LOGIN_PASSWORD is required}"
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 deadline=$((SECONDS + 180))
 while [ "${SECONDS}" -lt "${deadline}" ]; do
-  result="$(docker exec "${container}" redis-cli --no-auth-warning -a "${password}" ping 2>/dev/null || true)"
+  result="$(docker compose exec -T redis sh -ec 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping' 2>/dev/null || true)"
   if [ "${result}" = "PONG" ]; then
     echo "Redis accepted an authenticated local ping"
     exit 0

@@ -1,8 +1,7 @@
 services:
 
   grav:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: linuxserver/grav:2.2.8
     restart: unless-stopped
     env_file: .env
     ports:
@@ -16,11 +15,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   grav:

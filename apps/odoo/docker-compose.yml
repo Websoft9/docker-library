@@ -1,7 +1,6 @@
 services:
   odoo:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: odoo:20.0
     ports:
       - "9001:8069" # Web Console
     volumes:
@@ -14,15 +13,14 @@ services:
     restart: unless-stopped
 
   postgresql:
-    image: postgres:${W9_DB_VERSION}
-    container_name: ${W9_ID}-postgresql
+    image: postgres:16
     restart: unless-stopped
     volumes:
       - postgres:/var/lib/postgresql/data
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: odoo
-      POSTGRES_PASSWORD: ${W9_POWER_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_INITDB_ARGS: --data-checksums
       POSTGRES_HOST_AUTH_METHOD: trust
       PGDATA: /var/lib/postgresql/data
@@ -33,8 +31,3 @@ volumes:
   odoo_config:
   odoo_addons:
   postgres:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

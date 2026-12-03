@@ -109,7 +109,6 @@ def _structure_result(target: Path) -> dict:
 def _policy_result(target: Path) -> dict:
     env_path = target / ".env"
     compose_path = target / "docker-compose.yml"
-    translation_path = repo_path("i18n", "translation.json")
 
     env_lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
     env_keys = []
@@ -123,11 +122,6 @@ def _policy_result(target: Path) -> dict:
 
     compose_text = compose_path.read_text(encoding="utf-8") if compose_path.exists() else ""
     compose = _read_compose(compose_path) if compose_path.exists() else {}
-    translation = {}
-    if translation_path.exists():
-        translation = json.loads(translation_path.read_text(encoding="utf-8"))
-
-    missing_translation = [key for key in env_keys if TRANSLATABLE_ENV_RE.match(key) and key not in translation]
     login_keys = [key for key in ("W9_LOGIN_USER", "W9_LOGIN_PASSWORD") if key in env_map]
     login_pair_ok = len(login_keys) in (0, 2)
     dependency_patch_tags = []
@@ -149,6 +143,7 @@ def _policy_result(target: Path) -> dict:
     secrets_declared: list[str] = []
     secrets_missing: list[str] = []
     secrets_empty: list[str] = []
+    variables: dict = {}
     variables_path = target / "variables.json"
     if variables_path.exists():
         try:
@@ -156,6 +151,28 @@ def _policy_result(target: Path) -> dict:
             variables = loaded if isinstance(loaded, dict) else {}
         except json.JSONDecodeError:
             variables = {}
+        if "services" in variables:
+            from libs.services import validate_services_app
+
+            svc_res = validate_services_app(target)
+            ok = svc_res["ok"] and dependency_tag_policy_ok
+            return {
+                "ok": ok,
+                "missing_translation_keys": [],
+                "login_pair_ok": True,
+                "dependency_patch_tags": dependency_patch_tags,
+                "dependency_tag_policy_ok": dependency_tag_policy_ok,
+                "secrets_ok": not any("/secrets" in e or e.startswith("secrets/") for e in svc_res["errors"]),
+                "secrets_declared": svc_res["secret_fields"],
+                "secrets_missing": [],
+                "secrets_empty": [],
+                "deprecated_access_env_keys": [],
+                "unknown_help_keys": [],
+                "help_init_ok": True,
+                "runtime_credential_fields": [],
+                "errors": svc_res["errors"],
+                "warnings": svc_res["warnings"],
+            }
         for item in (variables.get("env") or {}).get("secrets") or []:
             name = (
                 item
@@ -197,8 +214,7 @@ def _policy_result(target: Path) -> dict:
     help_init_ok = not runtime_credential_fields or bool(str(help_block.get("init") or "").strip())
 
     ok = (
-        not missing_translation
-        and login_pair_ok
+        login_pair_ok
         and dependency_tag_policy_ok
         and secrets_ok
         and not deprecated_access_env_keys
@@ -207,7 +223,7 @@ def _policy_result(target: Path) -> dict:
     )
     return {
         "ok": ok,
-        "missing_translation_keys": missing_translation,
+        "missing_translation_keys": [],
         "login_pair_ok": login_pair_ok,
         "dependency_patch_tags": dependency_patch_tags,
         "dependency_tag_policy_ok": dependency_tag_policy_ok,
@@ -233,6 +249,18 @@ def _database_metadata_result(target: Path) -> dict:
         return {**result, "ok": False, "status": "invalid", "errors": ["variables.json: invalid JSON"]}
     if not isinstance(variables, dict):
         return {**result, "ok": False, "status": "invalid", "errors": ["variables.json: expected object"]}
+    if "services" in variables:
+        from libs.services import validate_services_app
+
+        svc_res = validate_services_app(target)
+        db_errors = [e for e in svc_res["errors"] if "providers" in e or "bindings" in e or "database" in e]
+        has_db = any("providers" in svc for svc in (variables.get("services") or {}).values() if isinstance(svc, dict))
+        return {
+            **result,
+            "ok": not db_errors,
+            "status": "invalid" if db_errors else ("ok" if has_db else "not_applicable"),
+            "errors": db_errors,
+        }
     if "database" not in variables:
         return result
 

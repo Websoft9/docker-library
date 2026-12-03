@@ -1,22 +1,5 @@
 {
   "name": "couchbase",
-  "access": [
-    {
-      "id": "admin",
-      "service": "couchbase-server",
-      "port": 8091,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Couchbase",
   "release": true,
   "edition": [
@@ -27,14 +10,33 @@
       ]
     }
   ],
-  "credentials": {},
-  "env": {
-    "first_startup_only": []
-  },
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "8"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 8
+  },
+  "services": {
+    "couchbase-server": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8091,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    }
   },
   "upstream": {
     "image": "https://hub.docker.com/r/couchbase/server",

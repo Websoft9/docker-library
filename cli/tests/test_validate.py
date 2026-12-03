@@ -141,7 +141,7 @@ def test_structure_result_detects_missing_files_and_missing_src_mount(repo_fixtu
     assert result["missing_src"] == ["src/init.sh"]
 
 
-def test_policy_result_checks_translations_login_pair_and_deprecated_access_vars(repo_fixture, app_factory):
+def test_policy_result_checks_login_pair_and_deprecated_access_vars(repo_fixture, app_factory):
     app_path = app_factory(
         "demo",
         env=(
@@ -151,18 +151,15 @@ def test_policy_result_checks_translations_login_pair_and_deprecated_access_vars
         ),
         compose="services: {}\n",
     )
-    (repo_fixture / "i18n" / "translation.json").write_text(json.dumps({"OTHER_KEY": ["", ""]}) + "\n", encoding="utf-8")
 
     result = validate._policy_result(app_path)
 
     assert result["ok"] is False
-    assert result["missing_translation_keys"] == ["W9_NAME_SET", "W9_LOGIN_USER"]
     assert result["login_pair_ok"] is False
     assert result["deprecated_access_env_keys"] == ["W9_URL_REPLACE"]
 
 
 def test_policy_result_rejects_deprecated_w9_port_and_url_keys_while_allowing_business_set(repo_fixture, app_factory):
-    (repo_fixture / "i18n" / "translation.json").write_text(json.dumps({"W9_DEEPSEEK_API_KEY_SET": ["", ""]}) + "\n", encoding="utf-8")
     dirty = app_factory(
         "dirty",
         env="W9_ID=dirty\nW9_HTTP_PORT_SET=9001\nW9_URL=app.example.com\nW9_ADMIN_PATH=/admin\n",
@@ -521,7 +518,6 @@ def test_database_gate_accepts_alive_lts(repo_fixture, app_factory):
 
 
 def test_policy_requires_help_init_for_runtime_credentials(repo_fixture, app_factory):
-    (repo_fixture / "i18n" / "translation.json").write_text("{}\n", encoding="utf-8")
     missing = app_factory(
         "missing-init",
         env="W9_ID=missing\n",
@@ -550,7 +546,6 @@ def test_policy_requires_help_init_for_runtime_credentials(repo_fixture, app_fac
 
 
 def test_policy_rejects_unknown_help_keys(repo_fixture, app_factory):
-    (repo_fixture / "i18n" / "translation.json").write_text("{}\n", encoding="utf-8")
     target = app_factory(
         "bad-help",
         env="W9_ID=bad\n",

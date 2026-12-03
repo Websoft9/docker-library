@@ -2,8 +2,7 @@ version: '3.8'
 
 services:
   youtrack:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: jetbrains/youtrack:2026.2.18991
     restart: unless-stopped
     volumes:
       - conf:/opt/youtrack/conf
@@ -14,11 +13,6 @@ services:
       - "9001:8080" # Web Console
     env_file:
       - .env
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   conf:

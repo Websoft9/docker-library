@@ -1,7 +1,6 @@
 services:
   nodered:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: nodered/node-red:5.0
     ports:
       - "9001:1880" # Web Console
     volumes:
@@ -12,8 +11,3 @@ services:
 
 volumes:
   nodered_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

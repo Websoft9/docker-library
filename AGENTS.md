@@ -35,13 +35,6 @@ Read in this order:
 - When `.secrets/remote.env` exists, prefer remote-first for all runtime, deployment, debugging, and validation work; do not default to local container execution unless the user explicitly asks for local reproduction.
 - When changing `skills/commands.manifest.json`, command adapter templates, or skill-command mappings, run `make build-ai-commands` and include generated updates under `.opencode/command/`, `.github/prompts/`, and `.codex/prompts/` in the same change.
 
-## i18n
-
-- Translatable env keys are `W9_*_SET` and `W9_LOGIN*`.
-- When a task adds or changes such keys, ensure `i18n/translation.json` gets the key.
-- New keys may stay `["", ""]`; translations are filled by humans, not AI.
-- Do not edit downstream repos. i18n checks cover only this repo's `translation.json`; downstream sync workflows were removed.
-
 ## Delivery Model
 
 - Issue is the work unit.
@@ -61,7 +54,7 @@ Read in this order:
 
 ## Testing
 
-- Run `make test`; suites live in `cli/tests`, `tests/build`, `tests/skills`
+- For app-only migration batches, run the focused package gates and runtime checks in `docs/app-package-redesign-spec.md` §9; do not repeat `make test` for every batch. Run `make test` for shared contracts or tooling changes, and before delivery when equivalent PR CI is unavailable. Suites live in `cli/tests`, `tests/build`, `tests/skills`.
 - Test contract: `docs/test.md`
 - Manual walkthrough: `docs/runbook.md`
 

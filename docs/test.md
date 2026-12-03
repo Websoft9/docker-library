@@ -16,6 +16,12 @@ Rules:
 
 Manual counterpart: `docs/runbook.md`.
 
+## Migration Acceptance
+
+- PR checks run `libs app-check --batch --json` for all service-centric packages. Repeat `--app` to validate just the current migration batch.
+- On a dedicated test host, run `libs app-tests --isolated --app <name> [--app <name> ...] --json` for automated startup and HTTP/TCP smoke checks. It cleans up the temporary projects and their volumes. No per-app manual smoke check is required.
+- Run `libs app-tests --app <name> --base-url <url>` against an existing deployment for declared functional cases. Add automated cases when the migration needs evidence beyond startup and reachability.
+
 ## Appstore Publishing
 
 - Run `.venv/bin/python -m pytest tests/build/test_library_publish.py tests/build/test_appstore_workflow.py tests/build/test_appstore_contracts.py -q` for publisher, uploader/rollback and workflow changes.

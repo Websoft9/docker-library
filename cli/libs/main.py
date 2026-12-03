@@ -224,12 +224,20 @@ def scan_command(
 
 @app.command("app-check")
 def check_command(
-    app_name: str = typer.Option(..., "--app", help="App name"),
+    apps: list[str] = typer.Option([], "--app", help="App name; repeat with --batch"),
     gate: str = typer.Option("all", "--gate", help="all | structure | policy | version | database | database-metadata | access | secrets"),
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
+    batch: bool = typer.Option(False, "--batch", help="Check selected or all service-centric packages, including Compose"),
 ) -> None:
-    """Run quality gate checks for one app."""
-    payload = validate.check_app(app_name, gate=gate)
+    """Run package quality gates and optional batch Compose validation."""
+    if batch:
+        if gate != "all":
+            raise typer.BadParameter("--batch requires --gate all")
+        payload = _check_package_batch(apps)
+    else:
+        if len(apps) != 1:
+            raise typer.BadParameter("Provide one --app, or use --batch")
+        payload = validate.check_app(apps[0], gate=gate)
     print_output(payload, as_json)
     if not payload["ok"]:
         raise typer.Exit(code=1)
@@ -826,7 +834,7 @@ def appstore_deploy_command(
 
 @app.command("app-tests")
 def app_tests_command(
-    app_name: str = typer.Option(..., "--app", help="App name"),
+    apps: list[str] = typer.Option([], "--app", help="App name; repeat with --isolated"),
     base_url: str | None = typer.Option(None, "--base-url", help="Override the base URL used by web checks"),
     target: str | None = typer.Option(None, "--target", help="local | remote"),
     ssh_host: str | None = typer.Option(None, "--ssh-host", help="Remote host IP or name"),
@@ -838,11 +846,24 @@ def app_tests_command(
     progress: bool = typer.Option(False, "--progress", help="Show step progress on stderr"),
     verbose: bool = typer.Option(False, "--verbose", help="Show step progress and raw subprocess output on stderr"),
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
+    isolated: bool = typer.Option(False, "--isolated", help="Start and clean up temporary projects on a dedicated local Docker host"),
 ) -> None:
-    """Run app functional checks declared in apps/<app>/tests/cases.yml."""
+    """Test an existing deployment or smoke-test temporary Compose projects."""
+    if isolated:
+        if not apps or wait_timeout < 1:
+            raise typer.BadParameter("--isolated requires --app and a positive --wait-timeout")
+        if any(value is not None for value in (base_url, ssh_host, ssh_user, ssh_secret_path, deploy_root)) or target not in (None, "local"):
+            raise typer.BadParameter("--isolated uses the current Docker host, not existing deployment options")
+        payload = _check_package_batch(apps, runtime=True, wait_timeout=wait_timeout)
+        print_output(payload, as_json)
+        if not payload["ok"]:
+            raise typer.Exit(1)
+        return
+    if len(apps) != 1:
+        raise typer.BadParameter("Provide one --app, or use --isolated to test multiple apps")
     try:
         payload = app_tests.run_app_tests(
-            app_name,
+            apps[0],
             base_url=base_url,
             target=target,
             ssh_host=ssh_host,
@@ -863,6 +884,84 @@ def app_tests_command(
     print_output(payload, as_json)
     if not payload["ok"]:
         raise typer.Exit(code=1)
+
+
+def _check_package_batch(apps: list[str], runtime: bool = False, wait_timeout: int = 60) -> dict:
+    from libs import package_checks
+
+    try:
+        return package_checks.verify(apps, runtime=runtime, wait_timeout=wait_timeout)
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(2) from error
+
+
+@app.command("app-render")
+def app_render_command(
+    app_name: str = typer.Option(..., "--app", help="App name"),
+    instance_id: str = typer.Option(..., "--instance-id", help="RFC 1123 instance ID (lowercase alphanumeric and hyphens, no underscores)"),
+    version: str | None = typer.Option(None, "--version", help="Selected edition version"),
+    domain: str | None = typer.Option(None, "--domain", help="Primary domain or external URL to bind"),
+    external_db_json: str | None = typer.Option(None, "--external-db", help="JSON mapping of DB service -> {driver, host, port, database, user, password}"),
+    parameters_json: str | None = typer.Option(None, "--parameters", help="JSON mapping of user-supplied install parameters"),
+    profiles: str | None = typer.Option(None, "--profiles", help="Comma-separated Compose profiles to activate"),
+    host_ip: str = typer.Option("localhost", "--host-ip", help="Host IP for non-domain URL bindings"),
+    output_dir: str | None = typer.Option(None, "--output-dir", help="Optional directory to write rendered docker-compose.yml and .env"),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
+) -> None:
+    """Render an instance-specific docker-compose.yml and .env from an app package."""
+    from libs import services
+
+    target = app_dir(app_name)
+    if not target:
+        raise typer.Exit(code=4)
+    try:
+        ext_db = json.loads(external_db_json) if external_db_json else None
+        params = json.loads(parameters_json) if parameters_json else None
+        prof_list = [p.strip() for p in profiles.split(",") if p.strip()] if profiles is not None else None
+        out_path = Path(output_dir) if output_dir else None
+        payload = services.render_instance(
+            target,
+            instance_id=instance_id,
+            version=version,
+            domain=domain,
+            external_db=ext_db,
+            parameters=params,
+            profiles=prof_list,
+            host_ip=host_ip,
+            output_dir=out_path,
+        )
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2)
+    print_output(payload, as_json)
+
+
+@app.command("app-import")
+def app_import_command(
+    compose_file: str = typer.Option(..., "--from", help="Path to upstream docker-compose.yml"),
+    name: str = typer.Option(..., "--name", help="App directory name"),
+    trademark: str = typer.Option(..., "--trademark", help="Display trademark name"),
+    env_file: str | None = typer.Option(None, "--env-file", help="Optional path to upstream .env file"),
+    output_file: str | None = typer.Option(None, "--output", help="Optional path to write generated variables.json"),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
+) -> None:
+    """Generate a services-based variables.json draft from an upstream docker-compose.yml."""
+    from libs import services
+
+    cpath = Path(compose_file)
+    if not cpath.is_file():
+        typer.echo(f"Compose file not found: {compose_file}", err=True)
+        raise typer.Exit(code=4)
+    epath = Path(env_file) if env_file else None
+    try:
+        draft = services.import_compose(cpath, name=name, trademark=trademark, env_path=epath)
+        if output_file:
+            Path(output_file).write_text(json.dumps(draft, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except Exception as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2)
+    print_output(draft, as_json)
 
 
 def run() -> int | None:

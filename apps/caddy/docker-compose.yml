@@ -1,7 +1,6 @@
 services:
   caddy:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: caddy:2.11
     env_file:
       - .env
     restart: unless-stopped
@@ -15,12 +14,7 @@ services:
       - data:/data
       - config:/config
     command: /bin/sh -c "sh /usr/local/bin/cmd.sh && caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"
-    
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
-    
+
 volumes:
   data:
   config:

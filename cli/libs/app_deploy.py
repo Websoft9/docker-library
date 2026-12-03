@@ -297,6 +297,44 @@ def _access_groups(target: Path, env_map: dict[str, str]) -> list[dict] | None:
         return []
     if not isinstance(variables, dict):
         return []
+    if isinstance(variables.get("services"), dict):
+        v3_groups: list[dict] = []
+        for svc_name, svc_spec in variables["services"].items():
+            if not isinstance(svc_spec, dict):
+                continue
+            for p_item in svc_spec.get("ports") or []:
+                if not isinstance(p_item, dict):
+                    continue
+                port = p_item.get("port")
+                if isinstance(port, str):
+                    ref = VARIABLE_RE.fullmatch(port)
+                    raw = env_map.get(ref.group(1)) if ref else None
+                    port = int(raw) if raw and raw.isdigit() else None
+                if not (isinstance(port, int) and not isinstance(port, bool)):
+                    continue
+                root_urls, hosts, mapped_ports = [], [], []
+                for b in p_item.get("bindings") or []:
+                    bval = b.get("value", "")
+                    bname = b.get("name", "")
+                    if not bname:
+                        continue
+                    if "{url}" in bval:
+                        root_urls.append(bname)
+                    elif "{host}" in bval:
+                        hosts.append(bname)
+                    elif bval == "{port}":
+                        mapped_ports.append(bname)
+                v3_groups.append({
+                    "service": svc_name,
+                    "resolved_port": port,
+                    "protocol": (p_item.get("protocol") or "tcp").lower(),
+                    "public": p_item.get("public", True),
+                    "rootUrl": root_urls,
+                    "host": hosts,
+                    "mappedPort": mapped_ports,
+                    "endpoints": p_item.get("endpoints") or [],
+                })
+        return v3_groups
     if not isinstance(variables.get("access"), list):
         return None
     groups = [group for group in variables["access"] if isinstance(group, dict)]

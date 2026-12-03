@@ -203,6 +203,10 @@ jobs:
         if: steps.scope.outputs.run_tests == 'true'
         run: python -m pytest cli/tests -q
 
+      - name: Verify service-centric app packages
+        if: steps.scope.outputs.run_tests == 'true'
+        run: python -m libs app-check --batch --json
+
       - name: Run build tests
         if: steps.scope.outputs.run_tests == 'true'
         run: python -m pytest tests/build -q
@@ -210,12 +214,6 @@ jobs:
       - name: Run skill tests
         if: steps.scope.outputs.run_tests == 'true'
         run: python -m pytest tests/skills -q
-
-      - name: Validate i18n keys for changed apps
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: make i18n-check ARGS="--base $BASE_SHA --head $HEAD_SHA --github-annotations --warn-only"
 
       - name: Verify AI command adapters are up to date
         run: make build-ai-commands ARGS="--check"

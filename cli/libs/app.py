@@ -151,12 +151,28 @@ def collect_app_info(app_name: str) -> dict:
     from libs.validate import _database_metadata_result, _database_result
 
     database_lifecycle = _database_result(target)
-    database_connections = variables.get("database")
-    declared_secrets = (variables.get("env") or {}).get("secrets")
+    is_v3 = isinstance(variables, dict) and "services" in variables
+    if is_v3:
+        svcs_meta = variables.get("services") or {}
+        database_connections = [
+            {"service": sname, "providers": sdata["providers"], "bindings": sdata.get("bindings", [])}
+            for sname, sdata in svcs_meta.items()
+            if isinstance(sdata, dict) and "providers" in sdata
+        ]
+        declared_secrets = [
+            sec["name"]
+            for sdata in svcs_meta.values()
+            if isinstance(sdata, dict)
+            for sec in (sdata.get("secrets") or [])
+        ]
+    else:
+        database_connections = variables.get("database")
+        declared_secrets = (variables.get("env") or {}).get("secrets")
     access = access_metadata(target)
 
     return {
         "name": app_name,
+        "schema_generation": "v3" if is_v3 else "v2",
         "path": relative_repo_path(target),
         "status": metadata.status,
         "cadence": metadata.cadence,

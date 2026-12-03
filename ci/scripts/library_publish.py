@@ -349,7 +349,8 @@ def build_apps_index(
         variables = load_variables_json(app_dir)
         app_name = app_dir.name
         access = variables.get("access")
-        if not isinstance(access, list):
+        services = variables.get("services")
+        if not isinstance(access, list) and not isinstance(services, dict):
             raise SystemExit(
                 f"app {app_name} requires an access port-group array before publishing; run libs app-check --gate access"
             )

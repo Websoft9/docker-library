@@ -1,8 +1,7 @@
 services:
 
   rethinkdb:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: rethinkdb:2.4
     restart: unless-stopped
     env_file: .env
     command:
@@ -10,7 +9,7 @@ services:
       - -c
       - |
         if [ ! -f /data/rethinkdb_data/metadata ]; then
-          rethinkdb create --initial-password "${W9_LOGIN_PASSWORD}"
+          rethinkdb create --initial-password "$$RETHINKDB_INITIAL_PASSWORD"
         fi
         exec rethinkdb --bind all
     ports:
@@ -27,8 +26,3 @@ services:
 
 volumes:
   rethinkdb_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

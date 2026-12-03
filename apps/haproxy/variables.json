@@ -1,29 +1,5 @@
 {
   "name": "haproxy",
-  "access": [
-    {
-      "id": "stats",
-      "service": "haproxy",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/stats"
-        },
-        {
-          "roles": [
-            "gateway"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "HAProxy",
   "release": true,
   "upstream": {
@@ -42,8 +18,38 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 4
+  },
+  "services": {
+    "haproxy": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/stats"
+            },
+            {
+              "roles": [
+                "gateway"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

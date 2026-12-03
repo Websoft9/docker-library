@@ -293,7 +293,6 @@ def test_restore_preserves_valid_access_metadata(app_factory):
 def test_v2_rejects_deprecated_w9_residuals_across_env_compose_and_src(app_factory, repo_fixture):
     from libs.validate import check_app
 
-    (repo_fixture / "i18n" / "translation.json").write_text('{"W9_DEEPSEEK_API_KEY_SET": ["", ""]}\n', encoding="utf-8")
     clean = app_factory(
         "clean",
         env="W9_ID=clean\nW9_VERSION=1.0\nW9_DEEPSEEK_API_KEY_SET=''\n",

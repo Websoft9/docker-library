@@ -1,36 +1,5 @@
 {
   "name": "neo4j",
-  "access": [
-    {
-      "id": "web",
-      "service": "neo4j",
-      "port": 7474,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/browser/"
-        }
-      ]
-    },
-    {
-      "id": "db",
-      "service": "neo4j",
-      "port": 7687,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "bolt"
-        }
-      ]
-    }
-  ],
   "trademark": "Neo4j",
   "release": true,
   "edition": [
@@ -45,9 +14,9 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 1
   },
   "upstream": {
     "image": "https://hub.docker.com/_/neo4j",
@@ -57,10 +26,56 @@
       "https://neo4j.com/release-notes/database/neo4j-2026-10-0/"
     ]
   },
-  "env": {
-    "first_startup_only": [
-      "W9_LOGIN_PASSWORD",
-      "NEO4J_AUTH"
-    ]
+  "services": {
+    "neo4j": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 7474,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/browser/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "literal",
+                    "value": "neo4j"
+                  },
+                  "note": "For a new data directory, use the password after neo4j/ in NEO4J_AUTH."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "port": 7687,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "bolt"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "NEO4J_AUTH",
+          "generator": "password",
+          "prefix": "neo4j/"
+        }
+      ]
+    }
   }
 }

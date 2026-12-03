@@ -10,6 +10,11 @@
       "https://ffmpeg.org/download.html#releases"
     ]
   },
+  "requirements": {
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
+  },
   "edition": [
     {
       "dist": "community",
@@ -19,10 +24,12 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
-  },
-  "access": []
+  "services": {
+    "ffmpeg": {
+      "scope": "none",
+      "image": {
+        "tagFrom": "edition"
+      }
+    }
+  }
 }

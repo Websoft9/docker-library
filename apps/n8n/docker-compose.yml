@@ -1,7 +1,6 @@
 services:
   n8n:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: n8nio/n8n:2.43.4
     restart: unless-stopped
     env_file:
       - .env
@@ -9,11 +8,6 @@ services:
       - "9001:5678" # Web Console
     volumes:
       - n8n:/home/node/.n8n
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   n8n:

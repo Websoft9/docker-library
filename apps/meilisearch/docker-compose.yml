@@ -3,8 +3,7 @@
 
 services:
   meilisearch:
-    image: getmeili/meilisearch:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: getmeili/meilisearch:v1.16
     restart: unless-stopped
     ports:
       - "9001:7700" # HTTP API and Search UI
@@ -21,8 +20,3 @@ services:
 
 volumes:
   meilisearch_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

@@ -6,8 +6,7 @@
 version: '3.8'
 services:
   homeassistant:
-    container_name: ${W9_ID}
-    image: ${W9_REPO}:${W9_VERSION}
+    image: homeassistant/home-assistant:2026.10
     ports:
       - "9009:8123" # Web Console
     volumes:
@@ -18,11 +17,6 @@ services:
     # Not need for cloud server
     #privileged: true
     env_file: .env
-  
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   hs_config:

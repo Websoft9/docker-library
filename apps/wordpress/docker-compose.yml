@@ -1,13 +1,12 @@
 services:
   wordpress:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: wordpress:7.1
     restart: unless-stopped
     logging:
       driver: "json-file"
       options:
-          max-file: "5"
-          max-size: 10m
+        max-file: "5"
+        max-size: 10m
     ports:
       - "9001:80" # Web Console
     env_file: .env
@@ -17,10 +16,9 @@ services:
       - wordpress:/var/www/html
       - ./src/php_exra.ini:/usr/local/etc/php/conf.d/php_exra.ini
       - ./src/websoft9-url.php:/usr/local/share/websoft9-url.php:ro
-      
+
   mysql:
-    image: mysql:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mysql
+    image: mysql:8.4
     restart: unless-stopped
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --innodb_log_buffer_size=30M
     volumes:
@@ -28,14 +26,9 @@ services:
     environment:
       MYSQL_DATABASE: wordpress
       MYSQL_USER: wordpress
-      MYSQL_PASSWORD: ${W9_POWER_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${W9_POWER_PASSWORD}
+      MYSQL_PASSWORD: NYvghilh9Haouf2x8K4mP2qR
+      MYSQL_ROOT_PASSWORD: R7tN4vB8mL2pQ9xW5kD1fG3h
 
 volumes:
   wordpress:
   mysql_data:
-    
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

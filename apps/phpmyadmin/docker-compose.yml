@@ -1,7 +1,6 @@
 services:
   phpmyadmin:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: phpmyadmin:5.2
     restart: unless-stopped
     env_file: .env
     volumes:
@@ -11,7 +10,6 @@ services:
 
   db:
     image: mariadb:10.3
-    container_name: ${W9_ID}-mariadb
     restart: unless-stopped
     env_file: .env
     environment:
@@ -22,8 +20,3 @@ services:
       default:
         aliases:
           - mysql
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

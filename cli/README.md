@@ -66,6 +66,8 @@ py -m venv .venv
 - `libs app-check --app <name> --gate secrets` - validate `env.secrets` declarations against `metadata/secret-rules.json` (plain shape templates, comma-separated lists, `base64`/`fernet`/`jwt:<SECRET_KEY>` rules, and variable references). The dictionary's typed `generator`, `encoding`, `bytes`, and `algorithm` options drive special-template validation; missing or invalid dictionaries fail the gate. This does not generate keys, establish consumer compatibility, prove application-specific key lengths, or rotate credentials; see [the secret contract](../docs/app-secret-spec.md).
 - `libs app-check --app <name> --gate structure`
 - `libs app-check --app <name> --gate policy`
+- `libs app-check --batch [--app <name> ...] --json` - run all gates and validate both template and rendered Compose. With no app filter, discover all service-centric packages.
+- `libs app-tests --isolated --app <name> [--app <name> ...] --json` - smoke-test selected service-centric packages on a dedicated local Docker host, then clean up temporary projects. This checks startup and HTTP/TCP reachability, not app-specific functional cases. Omit `--isolated` to run the existing deployment checks for one app.
 - `libs app-report --app <name>` - generate a short readiness report
 - `libs app-archive --app <name> --dry-run` - preview archive actions
 - `libs app-restore --app <name> --dry-run` - preview restore actions and access validation; missing, invalid or unused old access blocks before file movement and must be replaced with verified entries (or confirmed no network entry)

@@ -1,7 +1,6 @@
 services:
   litellm:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: ghcr.io/berriai/litellm:v1.105.0
     restart: unless-stopped
     ports:
       - "9001:4000" # Web Console
@@ -20,12 +19,11 @@ services:
       start_period: 60s
 
   postgresql:
-    image: postgres:${W9_DB_VERSION}
-    container_name: ${W9_ID}-postgresql
+    image: postgres:16
     restart: unless-stopped
     environment:
       POSTGRES_USER: litellm
-      POSTGRES_PASSWORD: ${W9_POWER_PASSWORD}
+      POSTGRES_PASSWORD: 1PrMxExC45LsCT9mP2xQ7vN5
       POSTGRES_DB: litellm
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U litellm -d litellm"]
@@ -37,8 +35,3 @@ services:
 
 volumes:
   postgres_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

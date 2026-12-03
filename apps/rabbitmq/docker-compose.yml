@@ -1,8 +1,7 @@
 services:
 
   rabbitmq:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: rabbitmq:4.4-management
     restart: unless-stopped
     ports:
       - "4369:4369" # Erlang distribution (epmd)
@@ -15,8 +14,3 @@ services:
 
 volumes:
   rabbitmq_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

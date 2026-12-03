@@ -4,7 +4,6 @@ import json
 import types
 
 import requests
-import typer
 from typer.testing import CliRunner
 
 from libs import app_tests, main
@@ -356,8 +355,6 @@ def test_scrub_ssh_warning_removes_known_hosts_noise():
 
 
 def test_app_tests_cli_contract_progress_to_stderr(monkeypatch):
-    output = []
-
     def fake_run_app_tests(app_name=None, **kwargs):
         assert callable(kwargs["progress"])
         assert kwargs["verbose"] is False
@@ -365,25 +362,11 @@ def test_app_tests_cli_contract_progress_to_stderr(monkeypatch):
         return {"app": app_name, "target": "local", "ok": True, "results": []}
 
     monkeypatch.setattr(app_tests, "run_app_tests", fake_run_app_tests)
-    monkeypatch.setattr(typer, "echo", lambda message, err=False: output.append((message, err)))
+    result = runner.invoke(main.app, ["app-tests", "--app", "demo", "--progress", "--json"])
 
-    main.app_tests_command(
-        app_name="demo",
-        base_url=None,
-        target=None,
-        ssh_host=None,
-        ssh_user=None,
-        ssh_secret_path=None,
-        deploy_root=None,
-        progress=True,
-        verbose=False,
-        as_json=True,
-    )
-
-    assert output == [
-        ("[1/3] running compose-config", True),
-        (json.dumps({"app": "demo", "target": "local", "ok": True, "results": []}, indent=2, ensure_ascii=False), False),
-    ]
+    assert result.exit_code == 0, result.output
+    assert result.stderr.strip() == "[1/3] running compose-config"
+    assert json.loads(result.stdout) == {"app": "demo", "target": "local", "ok": True, "results": []}
 
 
 def test_run_app_tests_target_local_ignores_remote_default(repo_fixture, app_factory, monkeypatch):

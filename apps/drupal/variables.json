@@ -1,22 +1,5 @@
 {
   "name": "drupal",
-  "access": [
-    {
-      "id": "web",
-      "service": "drupal",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Drupal",
   "release": true,
   "edition": [
@@ -29,22 +12,10 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "2"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 2
   },
-  "database": [
-    {
-      "id": "mysql",
-      "providers": [
-        {
-          "type": "internal",
-          "service": "mysql",
-          "driver": "mysql"
-        }
-      ]
-    }
-  ],
   "upstream": {
     "image": "https://hub.docker.com/_/drupal",
     "releases": "https://www.drupal.org/project/drupal/releases",
@@ -53,16 +24,38 @@
       "https://github.com/docker-library/docs/blob/master/drupal/README.md"
     ]
   },
-  "credentials": {
-    "none": true
-  },
-  "externalDB": {
-    "11.4": {
-      "mysql": {
-        "min": "8.0",
-        "recommended": "8.4",
-        "reason": "Drupal 11 supports MySQL 8.0+; MySQL 8.4 is the current supported LTS track."
-      }
+  "services": {
+    "drupal": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    },
+    "mysql": {
+      "scope": "internal",
+      "providers": [
+        {
+          "type": "internal",
+          "driver": "mysql"
+        }
+      ],
+      "bindings": [],
+      "note": "Enter the database connection in the Drupal installer. The bundled database is MySQL 8.4; a reachable external MySQL 8.0 or later may be entered manually."
     }
   }
 }

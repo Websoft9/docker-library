@@ -1,24 +1,18 @@
 {
   "name": "erpnext",
-  "access": [
-    {
-      "id": "web",
-      "service": "frontend",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "ERPNext",
   "release": true,
+  "upstream": {
+    "image": "https://hub.docker.com/r/frappe/erpnext",
+    "docs": [
+      "https://github.com/frappe/frappe_docker"
+    ]
+  },
+  "requirements": {
+    "cpu": 2,
+    "memory": 8,
+    "disk": 1
+  },
   "edition": [
     {
       "dist": "community",
@@ -27,69 +21,169 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "8",
-    "disk": "1"
-  },
-  "database": [
-    {
-      "id": "mariadb",
+  "services": {
+    "frontend": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "literal",
+                    "value": "Administrator"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "ERPNEXT_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "bindings": [
+        {
+          "name": "BACKEND",
+          "value": "{service.backend}:8000"
+        },
+        {
+          "name": "SOCKETIO",
+          "value": "{service.websocket}:9000"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "ERPNEXT_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    },
+    "backend": {
+      "scope": "none",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "configurator": {
+      "scope": "none",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "create-site": {
+      "scope": "none",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "queue-long": {
+      "scope": "none",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "queue-short": {
+      "scope": "none",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "scheduler": {
+      "scope": "none",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "websocket": {
+      "scope": "none",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "mariadb": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mariadb",
           "driver": "mariadb"
         }
       ],
-      "name": [],
+      "databases": [],
       "users": [
         {
-          "user": "root",
-          "password": "${MYSQL_ROOT_PASSWORD}",
+          "user": {
+            "source": "literal",
+            "value": "root"
+          },
+          "password": {
+            "source": "env",
+            "value": "MYSQL_ROOT_PASSWORD"
+          },
           "usage": [
             "initialization",
             "administration"
           ]
         }
+      ],
+      "bindings": [
+        {
+          "name": "DB_HOST",
+          "value": "{host}",
+          "usage": "initialization"
+        },
+        {
+          "name": "DB_PORT",
+          "value": "{port}",
+          "usage": "initialization"
+        }
+      ],
+      "note": "ERPNext requires MariaDB 10.6+ and Redis. This package bundles MariaDB 11.8 and Redis 6.2 for a single-node deployment and does not offer external databases. Metadata lists known internal services and the provisioning root account only; Frappe generates site databases and business accounts."
+    },
+    "redis-cache": {
+      "scope": "internal",
+      "providers": [
+        {
+          "type": "internal",
+          "driver": "redis"
+        }
+      ],
+      "users": [],
+      "bindings": [
+        {
+          "name": "REDIS_CACHE",
+          "value": "{host}:{port}"
+        }
       ]
     },
-    {
-      "id": "redis-cache",
+    "redis-queue": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "redis-cache",
           "driver": "redis"
         }
       ],
-      "users": []
-    },
-    {
-      "id": "redis-queue",
-      "providers": [
+      "users": [],
+      "bindings": [
         {
-          "type": "internal",
-          "service": "redis-queue",
-          "driver": "redis"
+          "name": "REDIS_QUEUE",
+          "value": "{host}:{port}"
         }
-      ],
-      "users": []
+      ]
     }
-  ],
-  "upstream": {
-    "image": "https://hub.docker.com/r/frappe/erpnext",
-    "docs": [
-      "https://github.com/frappe/frappe_docker"
-    ]
-  },
-  "env": {
-    "first_startup_only": [
-      "W9_LOGIN_PASSWORD",
-      "W9_POWER_PASSWORD"
-    ]
-  },
-  "help": {
-    "db": "ERPNext requires MariaDB 10.6+ and Redis. This package bundles MariaDB 11.8 and Redis 6.2 for a single-node deployment and does not offer external databases. Metadata lists known internal services and the provisioning root account only; Frappe generates site databases and business accounts."
   }
 }

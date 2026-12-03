@@ -5,15 +5,14 @@
 ### Deploy Verification
 
 1. In the [Websoft9](https://www.websoft9.com) console, open **My Apps** and select **Redis**.
-2. In the **Access** tab, get the login URL and credentials.
+2. In the **Access** tab, get the Redis endpoint and credentials.
 
-3. Open the login URL in a browser and sign in to confirm the app works.
+3. Connect with a Redis client, not a browser.
 
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the Redis admin console.
-2. Try a core feature.
+Run `redis-cli -h <host> -p <port> --askpass ping` with the instance password. Redis returns `PONG` after authentication.
 
 ### Change Password
 
@@ -54,7 +53,7 @@ Data is persisted in the `redis_data` volume, mounted at `/data`.
 
 ### Environment Variables
 
-Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
+Before exposing a standalone instance, replace `REDIS_PASSWORD` in `.env` and run `docker compose up -d`. Connect to port `6379` as the Redis ACL `default` user with that password. Keep the existing password and Compose project name when recreating an existing instance.
 
 
 ### Configuration Files

@@ -2,23 +2,6 @@
   "name": "youtrack",
   "trademark": "YouTrack",
   "release": true,
-  "access": [
-    {
-      "id": "web",
-      "service": "youtrack",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "upstream": {
     "image": "https://hub.docker.com/r/jetbrains/youtrack",
     "docs": [
@@ -34,22 +17,41 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "1.5",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 1.5,
+    "disk": 10
   },
-  "credentials": {
-    "token": {
-      "source": "container-file",
-      "path": "/opt/youtrack/conf/internal/services/configurationWizard/wizard_token.txt",
-      "format": "text"
+  "services": {
+    "youtrack": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "token": {
+                    "source": "file",
+                    "value": "/opt/youtrack/conf/internal/services/configurationWizard/wizard_token.txt"
+                  },
+                  "note": "Enter the first-run wizard token and create the first administrator account."
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
-  },
-  "env": {
-    "first_startup_only": []
-  },
-  "help": {
-    "init": "The first-run wizard token is written to `/opt/youtrack/conf/internal/services/configurationWizard/wizard_token.txt` inside the container once YouTrack has started.",
-    "login": "Open YouTrack, paste the wizard token into the setup screen, and create the first administrator account."
   }
 }

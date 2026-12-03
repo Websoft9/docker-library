@@ -54,7 +54,7 @@ Data is persisted in the `consul-data` volume, mounted at `/consul/data`.
 
 ### Environment Variables
 
-Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
+The default deployment does not require environment variables. Run `docker compose up -d` and open `http://localhost:9185/ui/`. Server settings are mounted from `src/consul-config/`. The default setup does not enable ACLs; restrict access to trusted clients.
 
 
 ### Configuration Files

@@ -1,7 +1,6 @@
 services:
   backend:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-backend
+    image: frappe/erpnext:v16
     depends_on:
       create-site:
         condition: service_completed_successfully
@@ -13,9 +12,10 @@ services:
       - logs:/home/frappe/frappe-bench/logs
 
   configurator:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-configurator
-    restart: none
+    image: frappe/erpnext:v16
+    restart: "no"
+    env_file:
+      - .env
     entrypoint:
       - bash
       - -c
@@ -24,11 +24,11 @@ services:
       - >
         ls -1 apps > sites/apps.txt; bench set-config -g db_host "$${DB_HOST}"; bench set-config -gp db_port "$${DB_PORT}"; bench set-config -g redis_cache "redis://$${REDIS_CACHE}"; bench set-config -g redis_queue "redis://$${REDIS_QUEUE}"; bench set-config -g redis_socketio "redis://$${REDIS_QUEUE}"; bench set-config -gp socketio_port $${SOCKETIO_PORT};
     environment:
-      DB_HOST: ${W9_ID}-mariadb
-      DB_PORT: "3306"
-      REDIS_CACHE: ${W9_ID}-redis-cache:6379
-      REDIS_QUEUE: ${W9_ID}-redis-queue:6379
-      SOCKETIO_PORT: "9000"
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      REDIS_CACHE: ${REDIS_CACHE}
+      REDIS_QUEUE: ${REDIS_QUEUE}
+      SOCKETIO_PORT: ${SOCKETIO_PORT}
     volumes:
       - apps:/home/frappe/frappe-bench/apps
       - env:/home/frappe/frappe-bench/env
@@ -36,9 +36,8 @@ services:
       - logs:/home/frappe/frappe-bench/logs
 
   create-site:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-create-site
-    restart: none
+    image: frappe/erpnext:v16
+    restart: "no"
     env_file:
       - .env
     volumes:
@@ -53,8 +52,7 @@ services:
       - /usr/local/bin/create-site.sh
 
   mariadb:
-    image: mariadb:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mariadb
+    image: mariadb:11.8
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 1s
@@ -65,13 +63,12 @@ services:
       - --collation-server=utf8mb4_unicode_ci
       - --skip-character-set-client-handshake
     environment:
-      MYSQL_ROOT_PASSWORD: ${W9_POWER_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
     volumes:
       - db-data:/var/lib/mysql
 
   frontend:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: frappe/erpnext:v16
     depends_on:
       create-site:
         condition: service_completed_successfully
@@ -89,9 +86,9 @@ services:
           cp -a apps/hrms/hrms/public/. sites/assets/hrms/;
         fi; exec nginx-entrypoint.sh
     environment:
-      BACKEND: ${W9_ID}-backend:8000
+      BACKEND: ${BACKEND}
       FRAPPE_SITE_NAME_HEADER: frontend
-      SOCKETIO: ${W9_ID}-websocket:9000
+      SOCKETIO: ${SOCKETIO}
       UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1
       UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
       UPSTREAM_REAL_IP_RECURSIVE: "off"
@@ -106,8 +103,7 @@ services:
       - "9001:8080" # Web Console
 
   queue-long:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-queue-long
+    image: frappe/erpnext:v16
     depends_on:
       create-site:
         condition: service_completed_successfully
@@ -124,8 +120,7 @@ services:
       - logs:/home/frappe/frappe-bench/logs
 
   queue-short:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-queue-short
+    image: frappe/erpnext:v16
     depends_on:
       create-site:
         condition: service_completed_successfully
@@ -143,21 +138,18 @@ services:
 
   redis-queue:
     image: redis:6.2-alpine
-    container_name: ${W9_ID}-redis-queue
     restart: unless-stopped
     volumes:
       - redis-queue-data:/data
 
   redis-cache:
     image: redis:6.2-alpine
-    container_name: ${W9_ID}-redis-cache
     restart: unless-stopped
     volumes:
       - redis-cache-data:/data
 
   scheduler:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-scheduler
+    image: frappe/erpnext:v16
     depends_on:
       create-site:
         condition: service_completed_successfully
@@ -172,8 +164,7 @@ services:
       - logs:/home/frappe/frappe-bench/logs
 
   websocket:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-websocket
+    image: frappe/erpnext:v16
     depends_on:
       create-site:
         condition: service_completed_successfully
@@ -195,9 +186,3 @@ volumes:
   redis-cache-data:
   sites:
   logs:
-
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

@@ -7,6 +7,8 @@ description: Use when the user wants to add one new application package, create 
 
 Create one new repository app package from official upstream deployment references.
 
+Preserve upstream Compose and environment configuration where possible. Change only what is needed for a runnable package and the repository contract; do not add interpolation guards or rewrite upstream variables just for consistency. See `docs/app-package-redesign-spec.md`.
+
 This skill follows `docs/ai-sdlc/04-new-app-pipeline.md`, `docs/ai-sdlc/05-quality-gates.md`, and `docs/ai-sdlc/06-test-report-format.md`.
 
 Supporting files in this skill:

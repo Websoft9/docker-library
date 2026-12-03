@@ -31,9 +31,10 @@ def _valid_rule_spec(rule: str, rules: dict[str, dict]) -> bool:
     spec = rules.get(name)
     if not isinstance(spec, dict):
         return False
-    if spec.get("generator") == "jwt":
+    kind = spec.get("type") or spec.get("generator")
+    if kind == "jwt":
         return sep == ":" and bool(VARIABLE.fullmatch(param))
-    return spec.get("generator") == "random_bytes" and not sep
+    return kind == "random_bytes" and not sep
 
 
 def parse_secret_declarations(
@@ -113,7 +114,8 @@ def template_issue(value: str, rule: str | None = None, rules: dict[str, dict] |
     if not _valid_rule_spec(rule, rules):
         return f"unsupported secret rule {rule!r}"
     spec = rules[rule.partition(":")[0]]
-    if spec["generator"] == "random_bytes":
+    kind = spec.get("type") or spec.get("generator")
+    if kind == "random_bytes":
         urlsafe = spec["encoding"] == "base64url"
         try:
             raw = base64.b64decode(value.encode("ascii"), altchars=b"-_" if urlsafe else None, validate=True)
@@ -122,10 +124,10 @@ def template_issue(value: str, rule: str | None = None, rules: dict[str, dict] |
         encoded = base64.urlsafe_b64encode(raw) if urlsafe else base64.b64encode(raw)
         if not raw or encoded.decode("ascii") != value:
             return f"{rule} template must be non-empty canonical {spec['encoding']}"
-        if "bytes" in spec and len(raw) != spec["bytes"]:
+        if "bytes" in spec and (rule == "fernet" or spec["bytes"] != 32) and len(raw) != spec["bytes"]:
             return f"{rule} template must decode to exactly {spec['bytes']} bytes"
         return None
-    if spec["generator"] == "jwt":
+    if kind == "jwt":
         segments = value.split(".")
         if len(segments) != 3 or any(not seg for seg in segments):
             return "jwt rule requires a three-segment JWT default template"
@@ -149,6 +151,17 @@ def references(value: str) -> list[str]:
 
 def check_secret_templates(target: Path) -> dict:
     metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))
+    if isinstance(metadata, dict) and "services" in metadata:
+        from libs.services import validate_services_app
+
+        svc_res = validate_services_app(target)
+        secret_errors = [e for e in svc_res["errors"] if "/secrets" in e or e.startswith("secrets/") or "secret-rules" in e]
+        return {
+            "ok": not secret_errors,
+            "status": "invalid" if secret_errors else ("ok" if svc_res["secret_fields"] else "not_applicable"),
+            "fields": [{"name": name, "kind": "services", "references": []} for name in svc_res["secret_fields"]],
+            "errors": secret_errors,
+        }
     values = dotenv_values(target / ".env", interpolate=False)
     try:
         rules = load_secret_rules()

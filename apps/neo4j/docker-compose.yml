@@ -1,8 +1,7 @@
 services:
 
   neo4j:
-    container_name: ${W9_ID}
-    image: ${W9_REPO}:${W9_VERSION}
+    image: neo4j:2026.10
     env_file: .env
     ports:
       - '9001:7474' # Web Console
@@ -10,11 +9,6 @@ services:
     restart: unless-stopped
     volumes:
       - neo4j:/data
-  
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
-    
+
 volumes:
   neo4j:

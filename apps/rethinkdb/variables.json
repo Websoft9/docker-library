@@ -1,36 +1,5 @@
 {
   "name": "rethinkdb",
-  "access": [
-    {
-      "id": "admin",
-      "service": "rethinkdb",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    },
-    {
-      "id": "db",
-      "service": "rethinkdb",
-      "port": 28015,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "rethinkdb"
-        }
-      ]
-    }
-  ],
   "trademark": "RethinkDB",
   "release": true,
   "upstream": {
@@ -51,26 +20,63 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
   },
-  "credentials": {
-    "username": {
-      "source": "container-env",
-      "name": "W9_LOGIN_USER"
-    },
-    "password": {
-      "source": "container-env",
-      "name": "W9_LOGIN_PASSWORD"
+  "services": {
+    "rethinkdb": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        },
+        {
+          "port": 28015,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "rethinkdb",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "literal",
+                    "value": "admin"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "RETHINKDB_INITIAL_PASSWORD"
+                  },
+                  "note": "The password initializes a new data directory only."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "RETHINKDB_INITIAL_PASSWORD",
+          "generator": "password"
+        }
+      ]
     }
-  },
-  "env": {
-    "first_startup_only": [
-      "W9_LOGIN_PASSWORD"
-    ]
-  },
-  "help": {
-    "db": "Connect database drivers to port 28015 and open the admin console on port 8080."
   }
 }

@@ -1,25 +1,5 @@
 {
   "name": "django",
-  "access": [
-    {
-      "id": "admin",
-      "service": "django",
-      "port": 8000,
-      "public": true,
-      "rootUrl": [
-        "CSRF_TRUSTED_ORIGINS"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/admin/"
-        }
-      ]
-    }
-  ],
   "trademark": "Django",
   "release": true,
   "upstream": {
@@ -31,6 +11,11 @@
       "https://docs.djangoproject.com/en/5.2/howto/deployment/wsgi/gunicorn/"
     ]
   },
+  "requirements": {
+    "cpu": 2,
+    "memory": 2,
+    "disk": 5
+  },
   "edition": [
     {
       "dist": "community",
@@ -41,14 +26,54 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "2",
-    "disk": "5"
-  },
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "django": {
+      "scope": "public",
+      "versionEnv": "DJANGO_VERSION",
+      "ports": [
+        {
+          "port": 8000,
+          "public": true,
+          "bindings": [
+            {
+              "name": "CSRF_TRUSTED_ORIGINS",
+              "value": "{url}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/admin/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "DJANGO_SUPERUSER_USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "DJANGO_SUPERUSER_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "SECRET_KEY",
+          "generator": "secretKey"
+        },
+        {
+          "name": "DJANGO_SUPERUSER_PASSWORD",
+          "generator": "password"
+        }
+      ],
       "providers": [
         {
           "type": "external",
@@ -59,17 +84,16 @@
           ]
         }
       ],
-      "datasource": {
-        "DATABASE_URL": "${url}"
-      }
+      "bindings": [
+        {
+          "name": "DATABASE_URL",
+          "value": "{url}"
+        }
+      ],
+      "note": "Uses local SQLite by default; supports optional external PostgreSQL, MySQL, or MariaDB via DATABASE_URL."
+    },
+    "permissions": {
+      "scope": "none"
     }
-  ],
-  "env": {
-    "secrets": [
-      "SECRET_KEY"
-    ]
-  },
-  "help": {
-    "db": "No database by default (SQLite). Uncomment DATABASE_URL in .env to use an external PostgreSQL or MySQL database."
   }
 }

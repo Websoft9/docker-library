@@ -1,22 +1,5 @@
 {
   "name": "pgadmin",
-  "access": [
-    {
-      "id": "web",
-      "service": "pgadmin",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "pgAdmin",
   "release": true,
   "edition": [
@@ -29,9 +12,9 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "2"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 2
   },
   "upstream": {
     "image": "https://hub.docker.com/r/dpage/pgadmin4",
@@ -40,20 +23,47 @@
       "https://www.pgadmin.org/docs/pgadmin4/9.19/release_notes.html"
     ]
   },
-  "credentials": {
-    "username": {
-      "source": "inline",
-      "value": "user@domain.com"
-    },
-    "password": {
-      "source": "container-env",
-      "name": "W9_LOGIN_PASSWORD"
+  "services": {
+    "pgadmin": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "PGADMIN_DEFAULT_EMAIL"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "PGADMIN_DEFAULT_PASSWORD"
+                  },
+                  "note": "These values initialize a new configuration database. Changing them does not reset an existing administrator login."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "PGADMIN_DEFAULT_PASSWORD",
+          "generator": "password"
+        }
+      ]
     }
-  },
-  "env": {
-    "first_startup_only": [
-      "PGADMIN_DEFAULT_EMAIL",
-      "PGADMIN_DEFAULT_PASSWORD"
-    ]
   }
 }

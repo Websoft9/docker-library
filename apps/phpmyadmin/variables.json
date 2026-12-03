@@ -1,22 +1,5 @@
 {
   "name": "phpmyadmin",
-  "access": [
-    {
-      "id": "web",
-      "service": "phpmyadmin",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "phpMyAdmin",
   "release": true,
   "edition": [
@@ -29,36 +12,61 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 1
   },
-  "database": [
-    {
-      "id": "mariadb",
+  "services": {
+    "phpmyadmin": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    },
+    "db": {
+      "scope": "internal",
+      "profile": "db",
       "providers": [
         {
           "type": "internal",
-          "service": "db",
           "driver": "mariadb"
         }
       ],
-      "name": [],
+      "databases": [],
       "users": [
         {
-          "user": "root",
-          "password": "${MYSQL_ROOT_PASSWORD}",
+          "user": {
+            "source": "literal",
+            "value": "root"
+          },
+          "password": {
+            "source": "env",
+            "value": "MYSQL_ROOT_PASSWORD"
+          },
           "usage": [
             "administration"
           ]
         }
       ],
-      "datasource": {
-        "PMA_HOST": "${host}",
-        "PMA_PORT": "${port}"
-      }
+      "bindings": [],
+      "note": "Optional MariaDB for the db profile. phpMyAdmin uses the mysql network alias by default."
     }
-  ],
+  },
   "upstream": {
     "image": "https://hub.docker.com/_/phpmyadmin",
     "docs": [

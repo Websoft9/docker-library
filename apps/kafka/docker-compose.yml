@@ -1,15 +1,14 @@
 services:
   kafka:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
-    hostname: ${W9_ID}
+    image: apache/kafka:4.4.0
+    hostname: kafka
     restart: unless-stopped
     # Listener ports (defined in .env):
     #   9092  PLAINTEXT_HOST - external clients, published below
     #   19092 PLAINTEXT      - in-network clients such as Redpanda Console; internal only
     #   29093 CONTROLLER     - KRaft controller quorum; internal only
     # Only the external listener is published. 19092 and 29093 intentionally stay on
-    # the websoft9 network and must not be exposed to the host.
+    # the Compose network and must not be exposed to the host.
     ports:
       - "9092:9092" # Kafka broker (external clients)
 
@@ -25,8 +24,3 @@ services:
 
 volumes:
   kafka_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

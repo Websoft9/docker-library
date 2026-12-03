@@ -1,14 +1,99 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Contract for active apps/<app>/variables.json. Access is required; unused development access formats are not supported.",
+  "$comment": "Dual-track contract for active apps/<app>/variables.json: supports service-centric V3 (services) and transition V2 (access).",
   "type": "object",
   "required": [
     "name",
     "trademark",
     "release",
     "edition",
-    "requirements",
-    "access"
+    "requirements"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "access"
+      ],
+      "not": {
+        "required": [
+          "services"
+        ]
+      }
+    },
+    {
+      "required": [
+        "services"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "access"
+            ]
+          },
+          {
+            "required": [
+              "database"
+            ]
+          },
+          {
+            "required": [
+              "externalDB"
+            ]
+          },
+          {
+            "required": [
+              "env"
+            ]
+          },
+          {
+            "required": [
+              "credentials"
+            ]
+          },
+          {
+            "required": [
+              "help"
+            ]
+          },
+          {
+            "required": [
+              "runtime"
+            ]
+          },
+          {
+            "required": [
+              "scope"
+            ]
+          }
+        ]
+      },
+      "properties": {
+        "requirements": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cpu",
+            "memory",
+            "disk"
+          ],
+          "properties": {
+            "cpu": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "memory": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "disk": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      }
+    }
   ],
   "additionalProperties": false,
   "properties": {
@@ -217,6 +302,17 @@
         "type": "string",
         "minLength": 1
       }
+    },
+    "services": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-zA-Z0-9._-]+$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/serviceItem"
+      },
+      "description": "Service-centric declaration keyed 1:1 by Compose service name."
     }
   },
   "$defs": {
@@ -378,9 +474,10 @@
         "additionalProperties": false,
         "required": [
           "images",
-          "host",
           "port",
-          "url"
+          "url",
+          "databases",
+          "users"
         ],
         "properties": {
           "images": {
@@ -392,9 +489,6 @@
               "minLength": 1
             }
           },
-          "host": {
-            "const": ""
-          },
           "port": {
             "type": "integer",
             "minimum": 1,
@@ -404,11 +498,17 @@
             "type": "string",
             "minLength": 1
           },
-          "name": {
-            "$ref": "#/$defs/databaseNames"
+          "databases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/valueSource"
+            }
           },
           "users": {
-            "$ref": "#/$defs/databaseUsers"
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/serviceDatabaseUser"
+            }
           }
         }
       }
@@ -417,15 +517,39 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "password",
+        "secretKey",
+        "hex",
         "base64",
         "fernet",
-        "jwt"
+        "jwt",
+        "sha256"
       ],
       "properties": {
+        "password": {
+          "$ref": "#/$defs/randomCharsetRule"
+        },
+        "secretKey": {
+          "$ref": "#/$defs/randomCharsetRule"
+        },
+        "hex": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/randomBytesRule"
+            },
+            {
+              "properties": {
+                "encoding": {
+                  "const": "hex"
+                }
+              }
+            }
+          ]
+        },
         "base64": {
           "allOf": [
             {
-              "$ref": "#/$defs/secretByteRule"
+              "$ref": "#/$defs/randomBytesRule"
             },
             {
               "properties": {
@@ -439,12 +563,9 @@
         "fernet": {
           "allOf": [
             {
-              "$ref": "#/$defs/secretByteRule"
+              "$ref": "#/$defs/randomBytesRule"
             },
             {
-              "required": [
-                "bytes"
-              ],
               "properties": {
                 "encoding": {
                   "const": "base64url"
@@ -457,24 +578,91 @@
           ]
         },
         "jwt": {
-          "$ref": "#/$defs/secretJwtRule"
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "algorithm",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "jwt"
+            },
+            "algorithm": {
+              "const": "HS256"
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "sha256": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "algorithm",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "hash"
+            },
+            "algorithm": {
+              "const": "sha256"
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
         }
       }
     },
-    "secretByteRule": {
+    "randomCharsetRule": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "generator",
-        "encoding",
+        "type",
+        "charset",
+        "length",
         "description"
       ],
       "properties": {
-        "generator": {
+        "type": {
+          "const": "random"
+        },
+        "charset": {
+          "const": "alphanumeric"
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 8
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "randomBytesRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "encoding",
+        "bytes",
+        "description"
+      ],
+      "properties": {
+        "type": {
           "const": "random_bytes"
         },
         "encoding": {
           "enum": [
+            "hex",
             "base64",
             "base64url"
           ]
@@ -488,28 +676,6 @@
           "minLength": 1
         }
       }
-    },
-    "secretJwtRule": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "generator",
-        "algorithm",
-        "description"
-      ],
-      "properties": {
-        "generator": {
-          "const": "jwt"
-        },
-        "algorithm": {
-          "const": "HS256"
-        },
-        "description": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "description": "JWT signing requires a secret variable argument in the application declaration."
     },
     "legacyDatabase": {
       "deprecated": true,
@@ -1126,6 +1292,550 @@
           }
         }
       }
+    },
+    "valueSource": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "value"
+          ],
+          "properties": {
+            "source": {
+              "const": "literal"
+            },
+            "value": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "value"
+          ],
+          "properties": {
+            "source": {
+              "const": "env"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "value"
+          ],
+          "properties": {
+            "source": {
+              "enum": [
+                "file",
+                "log"
+              ]
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "serviceCredential": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "initial",
+            "login",
+            "token",
+            "apiKey"
+          ]
+        },
+        "username": {
+          "$ref": "#/$defs/valueSource"
+        },
+        "password": {
+          "$ref": "#/$defs/valueSource"
+        },
+        "token": {
+          "$ref": "#/$defs/valueSource"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "username"
+          ]
+        },
+        {
+          "required": [
+            "password"
+          ]
+        },
+        {
+          "required": [
+            "token"
+          ]
+        },
+        {
+          "required": [
+            "note"
+          ]
+        }
+      ]
+    },
+    "serviceBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "value"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1
+        },
+        "usage": {
+          "enum": [
+            "application",
+            "initialization",
+            "administration"
+          ]
+        }
+      }
+    },
+    "serviceEndpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "roles",
+        "scheme"
+      ],
+      "properties": {
+        "roles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "scheme": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "query": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "credentials": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/serviceCredential"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "scheme": {
+            "enum": [
+              "http",
+              "https",
+              "ws",
+              "wss"
+            ]
+          }
+        },
+        "required": [
+          "scheme"
+        ]
+      },
+      "then": {
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "servicePort": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "port",
+        "public"
+      ],
+      "properties": {
+        "port": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            {
+              "type": "string",
+              "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+            }
+          ]
+        },
+        "protocol": {
+          "type": "string",
+          "enum": [
+            "tcp",
+            "udp"
+          ],
+          "default": "tcp"
+        },
+        "public": {
+          "type": "boolean"
+        },
+        "requireDomain": {
+          "type": "boolean"
+        },
+        "requireHttps": {
+          "type": "boolean"
+        },
+        "bindings": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/serviceBinding"
+          }
+        },
+        "endpoints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/serviceEndpoint"
+          }
+        }
+      }
+    },
+    "serviceProvider": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "driver"
+          ],
+          "properties": {
+            "type": {
+              "const": "internal"
+            },
+            "driver": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "drivers"
+          ],
+          "properties": {
+            "type": {
+              "const": "external"
+            },
+            "drivers": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "serviceDatabaseUser": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "user"
+      ],
+      "properties": {
+        "user": {
+          "$ref": "#/$defs/valueSource"
+        },
+        "password": {
+          "$ref": "#/$defs/valueSource"
+        },
+        "usage": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "application",
+              "initialization",
+              "administration"
+            ]
+          }
+        }
+      }
+    },
+    "serviceSecret": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "generator"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "generator": {
+          "enum": [
+            "password",
+            "secretKey",
+            "hex",
+            "base64",
+            "fernet",
+            "jwt",
+            "sha256"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 8
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "prefix": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        }
+      },
+      "if": {
+        "properties": {
+          "generator": {
+            "enum": [
+              "jwt",
+              "sha256"
+            ]
+          }
+        },
+        "required": [
+          "generator"
+        ]
+      },
+      "then": {
+        "required": [
+          "from"
+        ]
+      }
+    },
+    "serviceParameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "required"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "required": {
+          "type": "boolean"
+        }
+      }
+    },
+    "serviceItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "public",
+            "internal",
+            "none"
+          ]
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tagFrom"
+          ],
+          "properties": {
+            "tagFrom": {
+              "const": "edition"
+            },
+            "template": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "versionEnv": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "profile": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+        },
+        "ports": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/servicePort"
+          }
+        },
+        "providers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/serviceProvider"
+          }
+        },
+        "databases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/valueSource"
+          }
+        },
+        "users": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/serviceDatabaseUser"
+          }
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/serviceBinding"
+          }
+        },
+        "secrets": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/serviceSecret"
+          }
+        },
+        "parameters": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/serviceParameter"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "none"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "ports"
+              ]
+            }
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "image",
+              "versionEnv"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "providers": {
+                "contains": {
+                  "properties": {
+                    "type": {
+                      "const": "external"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "providers"
+            ]
+          },
+          "then": {
+            "required": [
+              "bindings"
+            ]
+          }
+        }
+      ]
     }
   }
 }

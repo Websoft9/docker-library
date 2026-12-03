@@ -1,36 +1,5 @@
 {
   "name": "prometheus",
-  "access": [
-    {
-      "id": "web",
-      "service": "prometheus",
-      "port": 9090,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/api/v1/"
-        },
-        {
-          "roles": [
-            "metrics"
-          ],
-          "scheme": "http",
-          "path": "/metrics"
-        }
-      ]
-    }
-  ],
   "trademark": "Prometheus",
   "release": true,
   "upstream": {
@@ -51,13 +20,51 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 4
   },
-  "credentials": {},
-  "env": {
-    "first_startup_only": []
-  },
-  "help": {}
+  "services": {
+    "prometheus": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 9090,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/"
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/api/v1/"
+            },
+            {
+              "roles": [
+                "metrics"
+              ],
+              "scheme": "http",
+              "path": "/metrics"
+            }
+          ]
+        }
+      ]
+    },
+    "prometheus-pushgateway": {
+      "scope": "internal"
+    },
+    "prometheus-alertmanager": {
+      "scope": "internal"
+    }
+  }
 }

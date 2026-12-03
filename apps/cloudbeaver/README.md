@@ -12,14 +12,14 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. CloudBeaver creates the administrator account from `W9_LOGIN_USER` / `W9_LOGIN_PASSWORD` on first start.
+1. CloudBeaver creates the administrator account from `CB_ADMIN_NAME` / `CB_ADMIN_PASSWORD` on first start.
 2. Sign in and create a database connection.
 3. Try a core feature, such as the SQL editor.
 
 ### Change Password
 
 1. Sign in to CloudBeaver and change the password from the user profile.
-2. `W9_LOGIN_PASSWORD` seeds the administrator password on first startup; changing `.env` later does not change an existing password.
+2. `CB_ADMIN_PASSWORD` seeds the administrator password on first startup; changing `.env` later does not change an existing password.
 3. If you cannot sign in, reset the password with the upstream admin password recovery procedure.
 <!-- W9_GUIDE_END -->
 
@@ -35,7 +35,7 @@ Apps run as containers; rebuild after any configuration change.
 
 ### Version Support
 
-Supported versions: 26.2, latest.
+Supported versions: 26.2.0, latest.
 
 The `latest` tag is not guaranteed to remain valid; pin a specific version for production.
 
@@ -55,10 +55,7 @@ Data is persisted in the `cloudbeaver` volume, mounted at `/opt/cloudbeaver/work
 
 ### Environment Variables
 
-Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
-
-
-Note: `W9_LOGIN_PASSWORD` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
+For standalone Compose, set `CB_ADMIN_PASSWORD` before starting a new workspace. Set `CB_SERVER_URL` to the URL clients will use when it differs from `http://localhost:9090`.
 
 
 ### Configuration Files

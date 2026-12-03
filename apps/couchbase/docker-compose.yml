@@ -3,14 +3,8 @@ version: '3.8'
 services:
 
   couchbase-server:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: couchbase/server:8.0.3
     restart: unless-stopped
     ports:
       - "9027:8091" # Web Console
     env_file: .env
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

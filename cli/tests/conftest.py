@@ -19,7 +19,7 @@ def clear_repo_root_cache():
 
 @pytest.fixture
 def repo_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    for marker in ("apps", "metadata", "i18n", "archive/apps"):
+    for marker in ("apps", "metadata", "archive/apps"):
         (tmp_path / marker).mkdir(parents=True, exist_ok=True)
     (tmp_path / "metadata" / "maintenance.yaml").write_text(
         yaml.safe_dump(
@@ -44,8 +44,12 @@ def repo_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         ),
         encoding="utf-8",
     )
-    (tmp_path / "i18n" / "translation.json").write_text("{}\n", encoding="utf-8")
-    for name in ("variables.schema.json", "database-types.json", "secret-rules.json", "access-types.json"):
+    for name in (
+        "variables.schema.json",
+        "database-types.json",
+        "secret-rules.json",
+        "access-types.json",
+    ):
         shutil.copy2(Path(__file__).resolve().parents[2] / "metadata" / name, tmp_path / "metadata" / name)
     monkeypatch.chdir(tmp_path)
     return tmp_path

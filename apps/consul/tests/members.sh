@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-container_name="${W9_ID}"
-members_output="$(docker exec "${container_name}" consul members)"
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+members_output="$(docker compose exec -T consul-server consul members)"
 
 if [[ -z "${members_output}" ]]; then
   echo "consul members returned empty output"

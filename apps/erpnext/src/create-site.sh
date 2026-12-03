@@ -9,9 +9,9 @@
 set -e
 
 # ── 1. Wait for infrastructure ────────────────────────────────────────────────
-wait-for-it -t 120 "${W9_ID}-mariadb:3306"
-wait-for-it -t 120 "${W9_ID}-redis-cache:6379"
-wait-for-it -t 120 "${W9_ID}-redis-queue:6379"
+wait-for-it -t 120 "${DB_HOST}:${DB_PORT}"
+wait-for-it -t 120 "${REDIS_CACHE}"
+wait-for-it -t 120 "${REDIS_QUEUE}"
 
 # ── 2. Wait for configurator to write common_site_config.json ─────────────────
 export start=$(date +%s)
@@ -31,9 +31,9 @@ echo "common_site_config.json ready"
 if [ ! -d sites/frontend ]; then
   bench new-site \
     --mariadb-user-host-login-scope='%' \
-    --admin-password="${W9_LOGIN_PASSWORD}" \
+    --admin-password="${ERPNEXT_ADMIN_PASSWORD}" \
     --db-root-username=root \
-    --db-root-password="${W9_POWER_PASSWORD}" \
+    --db-root-password="${MYSQL_ROOT_PASSWORD}" \
     --install-app erpnext \
     --set-default frontend
 else

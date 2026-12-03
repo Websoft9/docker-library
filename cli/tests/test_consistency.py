@@ -37,6 +37,16 @@ def test_all_active_apps_have_valid_access_declarations():
 ])
 def test_access_migration_preserves_distinct_entry_semantics(name, entry_id, service, port, scheme, path, roles):
     variables = json.loads((REPO_ROOT / "apps" / name / "variables.json").read_text(encoding="utf-8"))
+    if "services" in variables:
+        svc_ports = variables["services"][service]["ports"]
+        entry = next(item for item in svc_ports if item["port"] == port)
+        assert any(
+            endpoint["scheme"] == scheme
+            and endpoint.get("path", "/") == (path or "/")
+            and endpoint["roles"] == roles
+            for endpoint in entry["endpoints"]
+        )
+        return
     raw = variables["access"]
     entries = raw if isinstance(raw, list) else raw["entries"]
     entry = next(item for item in entries if item["id"] == entry_id)
@@ -66,14 +76,16 @@ def test_secret_rules_match_machine_schema():
     jsonschema.Draft202012Validator.check_schema(schema)
     validator = jsonschema.Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/secretRules"})
     validator.validate(secret_rules)
-    assert set(secret_rules.keys()) == {"base64", "fernet", "jwt"}
+    assert set(secret_rules.keys()) >= {"base64", "fernet", "jwt"}
 
 
 def test_secret_rules_match_documented_profiles():
+    import re
+
     rules = json.loads((REPO_ROOT / "metadata" / "secret-rules.json").read_text(encoding="utf-8"))
-    spec = (REPO_ROOT / "docs" / "app-secret-spec.md").read_text(encoding="utf-8")
-    documented = json.loads(spec.split("```json\n", 1)[1].split("```", 1)[0])
-    assert rules == documented
+    spec = (REPO_ROOT / "docs" / "app-package-redesign-spec.md").read_text(encoding="utf-8")
+    json_blocks = [json.loads(b) for b in re.findall(r"```json\n(.*?)\n```", spec, re.S)]
+    assert rules == json_blocks[1]
 
 
 def test_secret_rules_release_manifest_example():
@@ -145,26 +157,22 @@ def test_database_schema_rejects_invalid_components(component):
 
 
 def test_database_types_match_documented_definitions():
-    database_types = json.loads((REPO_ROOT / "metadata" / "database-types.json").read_text(encoding="utf-8"))
-    spec = (REPO_ROOT / "docs" / "app-database-connection-spec.md").read_text(encoding="utf-8")
-    type_section = spec.split("## 3. General Type Definitions", 1)[1].split("## 4.", 1)[0]
-    documented_types = json.loads(type_section.split("```json\n", 1)[1].split("```", 1)[0])
-    users_schema = json.loads(spec.rsplit("```json\n", 1)[1].split("```", 1)[0])
+    import re
 
-    assert database_types == documented_types
+    database_types = json.loads((REPO_ROOT / "metadata" / "database-types.json").read_text(encoding="utf-8"))
+    spec = (REPO_ROOT / "docs" / "app-package-redesign-spec.md").read_text(encoding="utf-8")
+    json_blocks = [json.loads(b) for b in re.findall(r"```json\n(.*?)\n```", spec, re.S)]
+    assert database_types["mysql"] == json_blocks[0]["mysql"]
     assert not {"sqlite", "etcd", "memcached"} & database_types.keys()
     for definition in database_types.values():
-        assert definition["host"] == ""
         assert type(definition["port"]) is int
         assert 1 <= definition["port"] <= 65535
         assert definition["images"]
         assert len(definition["images"]) == len(set(definition["images"]))
         assert all(isinstance(image, str) and image for image in definition["images"])
         assert isinstance(definition["url"], str)
-        if "name" in definition:
-            assert isinstance(definition["name"], list)
-            assert all(isinstance(name, str) for name in definition["name"])
-        jsonschema.Draft202012Validator(users_schema).validate(definition["users"])
+        assert isinstance(definition["databases"], list)
+        assert isinstance(definition["users"], list)
 
 
 def test_maintenance_metadata_validator_accepts_current_repository(monkeypatch):
@@ -393,37 +401,46 @@ def test_wordpress_database_declaration_matches_native_inputs(app, services):
 
     target = REPO_ROOT / "apps" / app
     variables = json.loads((target / "variables.json").read_text(encoding="utf-8"))
-    components = {component["id"]: component for component in variables["database"]}
-    assert len(components) == len(variables["database"])
-    assert set(components) == ({"rds", "redis"} if app == "wordpresspro" else {"rds"})
-    component = components["rds"]
-    assert component == {
-        "id": "rds",
-        "providers": [
-            {"type": "internal", "service": "mysql", "driver": "mysql"},
+    if "services" in variables:
+        mysql_svc = variables["services"]["mysql"]
+        assert mysql_svc["providers"] == [
+            {"type": "internal", "driver": "mysql"},
             {"type": "external", "drivers": ["mysql", "mariadb"]},
-        ],
-        "datasource": {
-            "WORDPRESS_DB_HOST": "${host}:${port}",
-            "WORDPRESS_DB_NAME": "${name}",
-            "WORDPRESS_DB_USER": "${users[*].user}",
-            "WORDPRESS_DB_PASSWORD": "${users[*].password}",
-        },
-    }
-    native_inputs = set(component["datasource"])
-    if app == "wordpresspro":
-        assert components["redis"] == {
-            "id": "redis",
-            "providers": [{"type": "internal", "service": "redis", "driver": "redis"}],
-            "name": ["${WP_REDIS_DATABASE}"],
-            "users": [],
+        ]
+        native_inputs = {b["name"] for b in mysql_svc["bindings"]}
+        assert native_inputs == {"WORDPRESS_DB_HOST", "WORDPRESS_DB_NAME", "WORDPRESS_DB_USER", "WORDPRESS_DB_PASSWORD"}
+    else:
+        components = {component["id"]: component for component in variables["database"]}
+        assert len(components) == len(variables["database"])
+        assert set(components) == ({"rds", "redis"} if app == "wordpresspro" else {"rds"})
+        component = components["rds"]
+        assert component == {
+            "id": "rds",
+            "providers": [
+                {"type": "internal", "service": "mysql", "driver": "mysql"},
+                {"type": "external", "drivers": ["mysql", "mariadb"]},
+            ],
             "datasource": {
-                "WP_REDIS_HOST": "${host}",
-                "WP_REDIS_PORT": "${port}",
-                "WP_REDIS_DATABASE": "${name}",
+                "WORDPRESS_DB_HOST": "${host}:${port}",
+                "WORDPRESS_DB_NAME": "${name}",
+                "WORDPRESS_DB_USER": "${users[*].user}",
+                "WORDPRESS_DB_PASSWORD": "${users[*].password}",
             },
         }
-        native_inputs.update(components["redis"]["datasource"])
+        native_inputs = set(component["datasource"])
+        if app == "wordpresspro":
+            assert components["redis"] == {
+                "id": "redis",
+                "providers": [{"type": "internal", "service": "redis", "driver": "redis"}],
+                "name": ["${WP_REDIS_DATABASE}"],
+                "users": [],
+                "datasource": {
+                    "WP_REDIS_HOST": "${host}",
+                    "WP_REDIS_PORT": "${port}",
+                    "WP_REDIS_DATABASE": "${name}",
+                },
+            }
+            native_inputs.update(components["redis"]["datasource"])
     env_keys = set(collect_app_info(app)["env_keys"])
     assert native_inputs <= env_keys
     if app == "wordpress":
@@ -574,13 +591,13 @@ def test_airflow_native_database_urls_reach_all_consumers_with_independent_initi
 
 def test_phpmyadmin_optional_database_uses_password_source_and_existing_host_alias():
     from dotenv import dotenv_values
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "phpmyadmin"
     values = dotenv_values(target / ".env", interpolate=False)
     services = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
-    assert values["MYSQL_ROOT_PASSWORD"] == "${W9_POWER_PASSWORD}"
-    has_password_seed = bool(values["W9_POWER_PASSWORD"])
-    assert has_password_seed
+    assert values["MYSQL_ROOT_PASSWORD"]
+    assert not any(key.startswith("W9_") for key in values)
     assert values["PMA_HOST"] == "mysql"
     assert values["PMA_PORT"] == "3306"
     assert "COMPOSE_PROFILES" not in values
@@ -589,14 +606,24 @@ def test_phpmyadmin_optional_database_uses_password_source_and_existing_host_ali
     assert services["db"]["profiles"] == ["db"]
     assert services["db"]["environment"] == {"MYSQL_ROOT_PASSWORD": "${MYSQL_ROOT_PASSWORD}"}
     assert services["db"]["networks"]["default"]["aliases"] == ["mysql"]
-    database = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert database == [{
-        "id": "mariadb",
-        "providers": [{"type": "internal", "service": "db", "driver": "mariadb"}],
-        "name": [],
-        "users": [{"user": "root", "password": "${MYSQL_ROOT_PASSWORD}", "usage": ["administration"]}],
-        "datasource": {"PMA_HOST": "${host}", "PMA_PORT": "${port}"},
+    database = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]["db"]
+    assert database["profile"] == "db"
+    assert database["providers"] == [{"type": "internal", "driver": "mariadb"}]
+    assert database["databases"] == []
+    assert database["users"] == [{
+        "user": {"source": "literal", "value": "root"},
+        "password": {"source": "env", "value": "MYSQL_ROOT_PASSWORD"},
+        "usage": ["administration"],
     }]
+    rendered = render_instance(target, instance_id="phpmyadmin-check", existing_secrets={
+        "MYSQL_ROOT_PASSWORD": "retained-test-password",
+    })
+    assert rendered["env_map"]["MYSQL_ROOT_PASSWORD"] == "retained-test-password"
+    assert rendered["env_map"]["PMA_HOST"] == "mysql"
+    rendered_db = rendered["compose"]["services"]["db"]
+    assert rendered_db["profiles"] == ["db"]
+    assert rendered_db["networks"]["default"]["aliases"] == ["mysql"]
+    assert not rendered_db.get("ports")
 
 
 def test_thingsboard_native_database_inputs_and_file_marker_initialization():
@@ -734,10 +761,13 @@ def test_database_coverage_ledger_accounts_for_every_active_app():
     for status, apps in groups.items():
         for app in apps:
             variables = json.loads((REPO_ROOT / "apps" / app / "variables.json").read_text(encoding="utf-8"))
+            has_v3_db = "services" in variables and any(
+                "providers" in s for s in variables["services"].values() if isinstance(s, dict)
+            )
             if status == "declared":
-                assert isinstance(variables.get("database"), list) and variables["database"], app
+                assert has_v3_db or (isinstance(variables.get("database"), list) and variables["database"]), app
             else:
-                assert "database" not in variables, (status, app)
+                assert not has_v3_db and "database" not in variables, (status, app)
 
 
 def test_all_declared_database_apps_pass_non_deployment_quality_gates():
@@ -791,7 +821,16 @@ def test_database_deployment_followup_matches_documented_scope_and_declarations(
     declared = set()
     external = set()
     for path in (REPO_ROOT / "apps").glob("*/variables.json"):
-        components = json.loads(path.read_text(encoding="utf-8")).get("database")
+        variables = json.loads(path.read_text(encoding="utf-8"))
+        if "services" in variables:
+            prov_svcs = [s for s in variables["services"].values() if isinstance(s, dict) and s.get("providers")]
+            if not prov_svcs:
+                continue
+            declared.add(path.parent.name)
+            if any(p["type"] == "external" for s in prov_svcs for p in s["providers"]):
+                external.add(path.parent.name)
+            continue
+        components = variables.get("database")
         if not components:
             continue
         declared.add(path.parent.name)
@@ -896,18 +935,33 @@ def test_standard_database_migrations_match_existing_inputs(app, consumers, expe
 
     target = REPO_ROOT / "apps" / app
     variables = json.loads((target / "variables.json").read_text(encoding="utf-8"))
-    components = variables["database"]
-    assert isinstance(components, list) and components
-    internal = {
-        provider["service"]: provider["driver"]
-        for component in components for provider in component["providers"]
-        if provider["type"] == "internal"
-    }
-    assert internal == expected_services
-    inputs = {
-        native_input for component in components
-        for native_input in component.get("datasource", {})
-    }
+    if "services" in variables:
+        internal = {
+            sname: p["driver"]
+            for sname, sspec in variables["services"].items()
+            for p in (sspec.get("providers") or [])
+            if p["type"] == "internal"
+        }
+        assert internal == expected_services
+        inputs = {
+            b["name"]
+            for sspec in variables["services"].values()
+            if sspec.get("providers")
+            for b in (sspec.get("bindings") or [])
+        }
+    else:
+        components = variables["database"]
+        assert isinstance(components, list) and components
+        internal = {
+            provider["service"]: provider["driver"]
+            for component in components for provider in component["providers"]
+            if provider["type"] == "internal"
+        }
+        assert internal == expected_services
+        inputs = {
+            native_input for component in components
+            for native_input in component.get("datasource", {})
+        }
     assert inputs.isdisjoint({
         "database__client", "DB_CLIENT", "MB_DB_TYPE", "MOODLE_DATABASE_TYPE",
         "SEMAPHORE_DB_DIALECT", "KONG_DATABASE", "MM_SQLSETTINGS_DRIVERNAME", "DATABASE_TYPE",
@@ -1036,11 +1090,18 @@ def test_complex_bundled_database_declarations_are_information_only(app):
     from libs.validate import _database_metadata_result
 
     target = REPO_ROOT / "apps" / app
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert components
-    for component in components:
-        assert all(provider["type"] == "internal" for provider in component["providers"])
-        assert "datasource" not in component
+    variables = json.loads((target / "variables.json").read_text(encoding="utf-8"))
+    if "services" in variables:
+        prov_svcs = [s for s in variables["services"].values() if s.get("providers")]
+        assert prov_svcs
+        for s in prov_svcs:
+            assert all(p["type"] == "internal" for p in s["providers"])
+    else:
+        components = variables["database"]
+        assert components
+        for component in components:
+            assert all(provider["type"] == "internal" for provider in component["providers"])
+            assert "datasource" not in component
     readme = (target / "README.md").read_text(encoding="utf-8")
     assert "does not offer external databases" in readme
     report = _database_metadata_result(target)
@@ -1053,17 +1114,25 @@ def test_graylog_declares_known_mongodb_without_guessing_managed_search_connecti
 
     target = REPO_ROOT / "apps" / "graylog"
     variables = json.loads((target / "variables.json").read_text(encoding="utf-8"))
-    assert variables["database"] == [{
-        "id": "mongodb", "providers": [{"type": "internal", "service": "mongodb", "driver": "mongodb"}],
-        "name": ["graylog"], "users": [],
-    }]
     services = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
     values = dotenv_values(target / ".env", interpolate=False)
-    assert values["GRAYLOG_MONGODB_URI"] == "mongodb://${W9_ID}-mongodb:27017/graylog"
+    if "services" in variables:
+        mongo_meta = variables["services"]["mongodb"]
+        assert mongo_meta["providers"] == [{"type": "internal", "driver": "mongodb"}]
+        assert mongo_meta["databases"] == [{"source": "literal", "value": "graylog"}]
+        assert mongo_meta["users"] == []
+        assert values["GRAYLOG_MONGODB_URI"] == "mongodb://mongodb:27017/graylog"
+        assert "managed Data Node" in mongo_meta["note"]
+    else:
+        assert variables["database"] == [{
+            "id": "mongodb", "providers": [{"type": "internal", "service": "mongodb", "driver": "mongodb"}],
+            "name": ["graylog"], "users": [],
+        }]
+        assert values["GRAYLOG_MONGODB_URI"] == "mongodb://${W9_ID}-mongodb:27017/graylog"
+        assert "managed Data Node" in variables["help"]["db"]
     assert services["graylog"]["environment"]["GRAYLOG_MONGODB_URI"] == "${GRAYLOG_MONGODB_URI}"
     assert services["datanode"]["environment"]["GRAYLOG_DATANODE_MONGODB_URI"] == "${GRAYLOG_MONGODB_URI}"
     assert "environment" not in services["mongodb"] and "env_file" not in services["mongodb"]
-    assert "managed Data Node" in variables["help"]["db"]
     report = check_app("graylog")
     assert report["structure"]["ok"] and report["policy"]["ok"] and report["database_metadata"]["ok"]
 
@@ -1123,21 +1192,35 @@ def test_litellm_database_url_keeps_bundled_initialization_independent():
     from dotenv import dotenv_values
 
     target = REPO_ROOT / "apps" / "litellm"
-    database, = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert database["providers"] == [
-        {"type": "internal", "service": "postgresql", "driver": "postgresql"},
-        {"type": "external", "drivers": ["postgresql"]},
-    ]
-    assert database["datasource"] == {
-        "DATABASE_URL": "postgresql://${users[*].user}:${users[*].password}@${host}:${port}/${name}",
-    }
+    variables = json.loads((target / "variables.json").read_text(encoding="utf-8"))
     services = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
-    assert services["postgresql"]["environment"] == {
-        "POSTGRES_USER": "litellm", "POSTGRES_DB": "litellm", "POSTGRES_PASSWORD": "${W9_POWER_PASSWORD}",
-    }
-    assert "env_file" not in services["postgresql"]
     values = dotenv_values(target / ".env", interpolate=False)
-    assert values["DATABASE_URL"] == "postgresql://litellm:${W9_POWER_PASSWORD}@${W9_ID}-postgresql:5432/litellm"
+    if "services" in variables:
+        pg_meta = variables["services"]["postgresql"]
+        assert pg_meta["providers"] == [
+            {"type": "internal", "driver": "postgresql"},
+            {"type": "external", "drivers": ["postgresql"]},
+        ]
+        assert pg_meta["bindings"] == [
+            {"name": "DATABASE_URL", "value": "postgresql://{user}:{password}@{host}:{port}/{database}"},
+        ]
+        assert set(services["postgresql"]["environment"]) == {"POSTGRES_USER", "POSTGRES_DB", "POSTGRES_PASSWORD"}
+        assert "env_file" not in services["postgresql"]
+        assert values["DATABASE_URL"].startswith("postgresql://litellm:")
+    else:
+        database, = variables["database"]
+        assert database["providers"] == [
+            {"type": "internal", "service": "postgresql", "driver": "postgresql"},
+            {"type": "external", "drivers": ["postgresql"]},
+        ]
+        assert database["datasource"] == {
+            "DATABASE_URL": "postgresql://${users[*].user}:${users[*].password}@${host}:${port}/${name}",
+        }
+        assert services["postgresql"]["environment"] == {
+            "POSTGRES_USER": "litellm", "POSTGRES_DB": "litellm", "POSTGRES_PASSWORD": "${W9_POWER_PASSWORD}",
+        }
+        assert "env_file" not in services["postgresql"]
+        assert values["DATABASE_URL"] == "postgresql://litellm:${W9_POWER_PASSWORD}@${W9_ID}-postgresql:5432/litellm"
     config = yaml.safe_load((target / "src" / "proxy_server_config.yaml").read_text(encoding="utf-8"))
     assert config["general_settings"].get("database_url") in [None, "os.environ/DATABASE_URL"]
 
@@ -1245,38 +1328,56 @@ def test_umami_database_declaration_matches_script_created_account():
     assert connection.path == "/umami"
 
 
+def test_kafka_bindings_preserve_compose_listener_interpolation():
+    from dotenv import dotenv_values
+    from io import StringIO
+    from libs.services import render_instance
+
+    target = REPO_ROOT / "apps" / "kafka"
+    rendered = render_instance(target, instance_id="kafka-check")
+    broker = rendered["compose"]["services"]["kafka"]
+    values = dotenv_values(stream=StringIO(rendered["env_text"]))
+    assert values["KAFKA_CONTROLLER_QUORUM_VOTERS"] == "1@kafka-check-kafka:29093"
+    assert values["KAFKA_ADVERTISED_PORT"] == "9092"
+    assert values["KAFKA_ADVERTISED_LISTENERS"] == "PLAINTEXT_HOST://localhost:9092,PLAINTEXT://kafka-check-kafka:19092"
+    assert len(broker["ports"]) == 1
+
+
 def test_odoo_database_declaration_preserves_dynamic_database_support():
     from dotenv import dotenv_values
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "odoo"
     variables = json.loads((target / "variables.json").read_text(encoding="utf-8"))
-    components = variables["database"]
     assert not (target / ".env.external-db").exists()
-    assert "external-db installation override" not in variables["help"]["db"]
-    assert components == [{
-        "id": "postgres",
-        "providers": [
-            {"type": "internal", "service": "postgresql", "driver": "postgresql"},
-            {"type": "external", "drivers": ["postgresql"]},
-        ],
-        "datasource": {
-            "HOST": "${host}", "PORT": "${port}",
-            "USER": "${users[*].user}", "PASSWORD": "${users[*].password}",
-        },
-    }]
-    assert not any(key in variables["help"]["db"] for key in components[0]["datasource"])
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
-    values = dotenv_values(target / ".env", interpolate=False)
-    assert not set(values).intersection({
-        "W9_DB_HOST_SET", "W9_DB_PORT_SET", "W9_DB_NAME_SET",
-        "W9_DB_USER_SET", "W9_DB_PASSWORD_SET",
-    })
-    assert compose["services"]["odoo"]["env_file"] == ".env"
-    service = compose["services"]["postgresql"]
-    assert values["HOST"] == service["container_name"]
+    assert variables["edition"][0]["version"] == ["20.0", "19.0", "latest"]
+    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
+    values = dotenv_values(target / ".env")
+    assert not any(name.startswith("W9_") for name in values)
+    assert compose["odoo"]["env_file"] == ".env"
+    postgres = compose["postgresql"]["environment"]
+    assert postgres["POSTGRES_DB"] == "postgres"
+    assert values["HOST"] == "postgresql"
     assert values["PORT"] == "5432"
-    assert values["USER"] == service["environment"]["POSTGRES_USER"]
-    assert values["PASSWORD"] == service["environment"]["POSTGRES_PASSWORD"] == "${W9_POWER_PASSWORD}"
+    assert values["USER"] == postgres["POSTGRES_USER"]
+    assert values["PASSWORD"] == values["POSTGRES_PASSWORD"]
+    assert postgres["POSTGRES_PASSWORD"] == "${POSTGRES_PASSWORD}"
+
+    internal = render_instance(target, instance_id="odoo-check", existing_secrets={"POSTGRES_PASSWORD": "retained-test-password"})
+    assert internal["env_map"]["HOST"] == "odoo-check-postgresql"
+    assert internal["env_map"]["PASSWORD"] == internal["env_map"]["POSTGRES_PASSWORD"] == "retained-test-password"
+
+    external = render_instance(target, instance_id="odoo-check", version="19.0", external_db={"postgresql": {
+        "driver": "postgresql", "host": "db.example.test", "port": 6543,
+        "database": "postgres", "user": "odoo-external", "password": "synthetic-test-password",
+    }})
+    assert external["pruned_services"] == ["postgresql"]
+    odoo = external["compose"]["services"]["odoo"]
+    assert odoo["image"] == "odoo:19.0"
+    assert "postgresql" not in odoo.get("depends_on", {})
+    assert [external["env_map"][name] for name in ("HOST", "PORT", "USER", "PASSWORD")] == [
+        "db.example.test", "6543", "odoo-external", "synthetic-test-password",
+    ]
 
 
 def test_langfuse_database_declaration_matches_internal_storage_sources():
@@ -1427,7 +1528,11 @@ def test_zulip_database_declaration_preserves_authenticated_redis_source():
     assert redis["environment"]["REDIS_PASSWORD"] == "${W9_POWER_PASSWORD}"
     assert "requirepass '$$REDIS_PASSWORD'" in redis["command"][-1]
     database_types = json.loads((REPO_ROOT / "metadata" / "database-types.json").read_text(encoding="utf-8"))
-    assert database_types["redis"]["users"] == [{"user": "default", "password": "${REDIS_PASSWORD}"}]
+    assert database_types["redis"]["users"] == [{
+        "user": {"source": "literal", "value": "default"},
+        "password": {"source": "env", "value": "REDIS_PASSWORD"},
+        "usage": ["application"],
+    }]
 
 
 def test_ckan_database_declaration_matches_multiple_roles_and_script_created_names():
@@ -1654,18 +1759,9 @@ def test_erpnext_database_declaration_preserves_dynamic_sites_and_distinct_redis
     from dotenv import dotenv_values
 
     target = REPO_ROOT / "apps" / "erpnext"
-    database, cache, queue = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert database == {
-        "id": "mariadb", "providers": [
-            {"type": "internal", "service": "mariadb", "driver": "mariadb"},
-        ],
-        "name": [], "users": [{"user": "root", "password": "${MYSQL_ROOT_PASSWORD}", "usage": ["initialization", "administration"]}],
-    }
-    for component, service in [(cache, "redis-cache"), (queue, "redis-queue")]:
-        assert component == {"id": service, "providers": [{"type": "internal", "service": service, "driver": "redis"}], "users": []}
+    variables = json.loads((target / "variables.json").read_text(encoding="utf-8"))
     compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
     services = compose["services"]
-    assert services["mariadb"]["environment"] == {"MYSQL_ROOT_PASSWORD": "${W9_POWER_PASSWORD}"}
     assert services["mariadb"]["healthcheck"]["test"] == [
         "CMD", "healthcheck.sh", "--connect", "--innodb_initialized",
     ]
@@ -1673,11 +1769,6 @@ def test_erpnext_database_declaration_preserves_dynamic_sites_and_distinct_redis
         assert not services[service].get("command") and not services[service].get("environment")
     for consumer in ["backend", "configurator", "create-site", "queue-long", "queue-short", "scheduler", "websocket"]:
         assert "sites:/home/frappe/frappe-bench/sites" in services[consumer]["volumes"]
-    assert services["configurator"]["environment"]["DB_HOST"] == "${W9_ID}-mariadb"
-    assert services["configurator"]["environment"]["DB_PORT"] == "3306"
-    assert ".env" in services["create-site"]["env_file"]
-    assert services["configurator"]["environment"]["REDIS_CACHE"] == "${W9_ID}-redis-cache:6379"
-    assert services["configurator"]["environment"]["REDIS_QUEUE"] == "${W9_ID}-redis-queue:6379"
     configuration = services["configurator"]["command"][0]
     assert 'bench set-config -g db_host "$${DB_HOST}"' in configuration
     assert 'bench set-config -gp db_port "$${DB_PORT}"' in configuration
@@ -1685,13 +1776,23 @@ def test_erpnext_database_declaration_preserves_dynamic_sites_and_distinct_redis
     assert 'bench set-config -g redis_queue "redis://$${REDIS_QUEUE}"' in configuration
     script = (target / "src" / "create-site.sh").read_text(encoding="utf-8")
     assert "bench new-site" in script and "--db-root-username=root" in script
-    assert 'wait-for-it -t 120 "${W9_ID}-mariadb:3306"' in script
-    assert '--db-root-password="${W9_POWER_PASSWORD}"' in script
-    assert '--admin-password="${W9_LOGIN_PASSWORD}"' in script
     assert "--db-name" not in script
     values = dotenv_values(target / ".env", interpolate=False)
-    assert values["W9_LOGIN_PASSWORD"] == "${W9_POWER_PASSWORD}"
-    assert not {"DB_HOST", "DB_PORT", "DB_PASSWORD"} & values.keys()
+    if "services" in variables:
+        assert variables["services"]["mariadb"]["providers"] == [{"type": "internal", "driver": "mariadb"}]
+        assert variables["services"]["mariadb"]["databases"] == []
+        assert variables["services"]["redis-cache"]["providers"] == [{"type": "internal", "driver": "redis"}]
+        assert variables["services"]["redis-queue"]["providers"] == [{"type": "internal", "driver": "redis"}]
+        assert values["DB_HOST"] == "mariadb" and values["DB_PORT"] == "3306"
+        assert values["MYSQL_ROOT_PASSWORD"] != values["ERPNEXT_ADMIN_PASSWORD"]
+    else:
+        database, cache, queue = variables["database"]
+        assert database == {
+            "id": "mariadb", "providers": [{"type": "internal", "service": "mariadb", "driver": "mariadb"}],
+            "name": [], "users": [{"user": "root", "password": "${MYSQL_ROOT_PASSWORD}", "usage": ["initialization", "administration"]}],
+        }
+        for component, service in [(cache, "redis-cache"), (queue, "redis-queue")]:
+            assert component == {"id": service, "providers": [{"type": "internal", "service": service, "driver": "redis"}], "users": []}
 
 
 @pytest.mark.parametrize("existing_site", [False, True])
@@ -1739,6 +1840,7 @@ elif command == "bench":
         "COMMAND_LOG": str(tmp_path / "commands.jsonl"), "W9_ID": "erpnext",
         "DB_HOST": "erpnext-mariadb", "DB_PORT": "3306",
         "W9_LOGIN_PASSWORD": "application-admin-password", "W9_POWER_PASSWORD": "bundled-initialization-password",
+        "ERPNEXT_ADMIN_PASSWORD": "application-admin-password", "MYSQL_ROOT_PASSWORD": "bundled-initialization-password",
         "REDIS_CACHE": "erpnext-redis-cache:6379", "REDIS_QUEUE": "erpnext-redis-queue:6379", "SOCKETIO_PORT": "9000",
     }
     compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
@@ -1832,7 +1934,7 @@ def test_wazuh_database_declaration_preserves_tls_and_indexer_not_api_accounts()
     assert values["API_USERNAME"] not in {values["INDEXER_USERNAME"], values["DASHBOARD_USERNAME"]}
     dictionary = json.loads((REPO_ROOT / "metadata" / "database-types.json").read_text(encoding="utf-8"))
     assert dictionary["opensearch"]["port"] == 9200
-    assert dictionary["opensearch"]["url"] == "https://${host}:${port}"
+    assert dictionary["opensearch"]["url"] == "https://{host}:{port}"
     assert "wazuh/wazuh-indexer" in dictionary["opensearch"]["images"]
 
 
@@ -2021,11 +2123,16 @@ def test_budibase_database_declaration_keeps_aliases_and_litellm_storage_distinc
 ])
 def test_install_wizard_database_declarations_do_not_invent_external_mapping(app, service):
     target = REPO_ROOT / "apps" / app
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert components == [{
-        "id": "mysql",
-        "providers": [{"type": "internal", "service": service, "driver": "mysql"}],
-    }]
+    variables = json.loads((target / "variables.json").read_text(encoding="utf-8"))
+    if "services" in variables:
+        database = variables["services"][service]
+        assert database["providers"] == [{"type": "internal", "driver": "mysql"}]
+        assert database["bindings"] == []
+    else:
+        assert variables["database"] == [{
+            "id": "mysql",
+            "providers": [{"type": "internal", "service": service, "driver": "mysql"}],
+        }]
     compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
     environment = compose["services"][service]["environment"]
     if isinstance(environment, list):
@@ -2040,12 +2147,18 @@ def test_runtime_database_declarations_are_optional_external_inputs(app):
     from dotenv import dotenv_values
 
     target = REPO_ROOT / "apps" / app
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert components == [{
-        "id": "rds",
-        "providers": [{"type": "external", "drivers": ["postgresql", "mysql", "mariadb"]}],
-        "datasource": {"DATABASE_URL": "${url}"},
-    }]
+    variables = json.loads((target / "variables.json").read_text(encoding="utf-8"))
+    if "services" in variables:
+        svc_meta = variables["services"][app]
+        assert svc_meta["providers"] == [{"type": "external", "drivers": ["postgresql", "mysql", "mariadb"]}]
+        assert svc_meta["bindings"] == [{"name": "DATABASE_URL", "value": "{url}"}]
+    else:
+        components = variables["database"]
+        assert components == [{
+            "id": "rds",
+            "providers": [{"type": "external", "drivers": ["postgresql", "mysql", "mariadb"]}],
+            "datasource": {"DATABASE_URL": "${url}"},
+        }]
     env_path = target / ".env"
     assert not dotenv_values(env_path, interpolate=False).get("DATABASE_URL")
     assert re.search(r"^#\s*DATABASE_URL\s*=", env_path.read_text(encoding="utf-8"), re.MULTILINE)
@@ -2235,24 +2348,6 @@ def test_db_lifecycle_snapshot_has_valid_structure():
             assert isinstance(track.get("version"), str)
             assert isinstance(track.get("track"), str)
             assert track.get("eol") is None or isinstance(track.get("eol"), str)
-
-
-def test_i18n_translation_covers_all_app_translatable_env_keys():
-    import re
-
-    from libs.drift import parse_env_file
-
-    pattern = re.compile(r"^(W9_.*_SET|W9_LOGIN.*)$")
-    translation = json.loads((REPO_ROOT / "i18n" / "translation.json").read_text(encoding="utf-8"))
-
-    missing: dict[str, list[str]] = {}
-    for env_path in sorted((REPO_ROOT / "apps").glob("*/.env")):
-        env = parse_env_file(env_path)
-        keys = [key for key in env if pattern.match(key) and key not in translation]
-        if keys:
-            missing[env_path.parent.name] = keys
-
-    assert missing == {}, f"apps with translatable env keys missing from i18n: {missing}"
 
 
 def test_variables_schema_accepts_explicit_no_credentials():

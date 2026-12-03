@@ -14,14 +14,10 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the Drupal admin console.
-2. Try a core feature.
+1. Select the language and installation profile in the setup wizard.
+2. Enter the MySQL connection details and create the Drupal administrator account.
 
-### Change Password
-
-1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update the password in `.env` and save.
-3. Rebuild the app.
+Changing `.env` does not rotate passwords in an initialized MySQL database. Rotate the account in MySQL and update Drupal's saved connection settings together.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference
@@ -60,7 +56,9 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 
 ### Environment Variables
 
-Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
+For standalone Compose, change `MYSQL_ROOT_PASSWORD` and `MYSQL_PASSWORD` in `.env` before first startup. Run `docker compose up -d` and open `http://localhost:9001`. In the Drupal installer, use `mysql` as the database host and enter the values of `MYSQL_DATABASE`, `MYSQL_USER`, and `MYSQL_PASSWORD`.
+
+For a rendered instance, use its database service hostname and generated application credentials. When installing against external MySQL, enter that server's connection details in the installer instead. Keep the existing database credentials, storage, and Compose project when recreating an installed site.
 
 
 ### Configuration Files

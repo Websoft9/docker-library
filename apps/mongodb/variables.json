@@ -1,21 +1,5 @@
 {
   "name": "mongodb",
-  "access": [
-    {
-      "id": "db",
-      "service": "mongo",
-      "port": 27017,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "mongodb"
-        }
-      ]
-    }
-  ],
   "trademark": "MongoDB",
   "release": true,
   "edition": [
@@ -31,9 +15,9 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
   },
   "upstream": {
     "image": "https://hub.docker.com/_/mongo",
@@ -43,10 +27,46 @@
       "https://www.mongodb.com/docs/manual/reference/versioning/"
     ]
   },
-  "env": {
-    "first_startup_only": [
-      "MONGO_INITDB_ROOT_USERNAME",
-      "MONGO_INITDB_ROOT_PASSWORD"
-    ]
+  "services": {
+    "mongo": {
+      "scope": "public",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 27017,
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "mongodb",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "MONGO_INITDB_ROOT_USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "MONGO_INITDB_ROOT_PASSWORD"
+                  },
+                  "note": "Authenticate against admin. These values initialize an empty data directory only."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "MONGO_INITDB_ROOT_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }
