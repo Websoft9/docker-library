@@ -588,7 +588,15 @@ Stable artifacts are published only to R2, with the GitHub Release updated along
 
 After all stable-release uploads and the GitHub Release update succeed, send a WeCom notification using the same `WECOM_WEBHOOK` as maintenance scans, including the version, release-note summary, full Release, Appstore artifacts, and run links. Do not notify for dev/rc. Truncate summaries by UTF-8 byte limits. Shared `ci/scripts/wecom_notify.py` handles Markdown messages, API `errcode` checks, and bounded retries; each use case owns its message template. A missing webhook or failed notification produces a warning without affecting release success. Successful reruns send notifications again.
 
-### 6.3 Upload Strategy
+### 6.3 Catalog-only refresh (`appstore-catalog-publish.yml`)
+
+Run **Appstore Catalog Publish** manually from `main` to refresh the `release` catalog without creating a GitHub Release. It shares the `appstore-release` concurrency group with stable publishing.
+
+The workflow verifies the published root manifest, library manifest and full library archive with their checksums. It reads app `distribution` inputs from the published archive, not the working tree. It builds the current production Contentful catalog using the same catalog builder as a full publication. If the catalog content is unchanged, no R2 objects are written.
+
+When the catalog changes, the workflow uploads only `catalog/` and the root manifest with its checksum, preserving the root's library reference. It does not rebuild or upload any library object, promote images or update GitHub Releases. The same backup and rollback policy applies. A consumer pulls the new catalog on its next sync; publication does not start that sync.
+
+### 6.4 Upload Strategy
 
 | Target | Command | R2 Path |
 |------|------|--------|

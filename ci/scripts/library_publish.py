@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -540,14 +541,15 @@ def load_json(path: Path) -> object:
         return json.load(handle)
 
 
-def build_distribution_map() -> dict[str, list[dict[str, object]]]:
+def build_distribution_map_from_variables(
+    app_variables: Iterable[tuple[str, dict]],
+) -> dict[str, list[dict[str, object]]]:
     distribution_map: dict[str, list[dict[str, object]]] = {}
-    for app_dir in sorted(path for path in APPS_DIR.iterdir() if path.is_dir()):
-        variables = load_variables_json(app_dir)
+    for app_name, variables in app_variables:
         edition_list = variables.get("edition", [])
         if not edition_list:
             continue
-        distribution_map[app_dir.name] = [
+        distribution_map[app_name] = [
             {
                 "key": edition.get("dist"),
                 "value": edition.get("version", []),
@@ -556,6 +558,13 @@ def build_distribution_map() -> dict[str, list[dict[str, object]]]:
             if edition.get("dist")
         ]
     return distribution_map
+
+
+def build_distribution_map() -> dict[str, list[dict[str, object]]]:
+    return build_distribution_map_from_variables(
+        (app_dir.name, load_variables_json(app_dir))
+        for app_dir in sorted(path for path in APPS_DIR.iterdir() if path.is_dir())
+    )
 
 
 def merge_product_distribution(product_entries: list[dict], distribution_map: dict[str, list[dict[str, object]]]) -> list[dict]:
@@ -754,32 +763,14 @@ def build_legacy_media_artifacts(output_dir: Path, catalog_source_dir: Path, cha
     }
 
 
-def build_v2_appstore_artifacts(
-    output_dir: Path,
+def build_catalog_artifacts(
+    catalog_dir: Path,
     catalog_source_dir: Path,
-    package_name: str,
-    packaged_library_json: dict,
-    dataset_version: str,
-    from_ref: str | None,
-    from_version: str,
-    channel: str,
     generated_at: str,
-    all_apps: bool = False,
-    previous_apps_index: dict | None = None,
+    distribution_map: dict[str, list[dict[str, object]]],
 ) -> dict:
-    if packaged_library_json.get("schemaVersion") != library_schema_version():
-        raise SystemExit("mismatched packaged library contract")
-    catalog_dir = output_dir / "catalog"
-    library_dir = output_dir / "library"
-    manifests_dir = output_dir / "manifests"
     catalog_dir.mkdir(parents=True, exist_ok=True)
-    library_dir.mkdir(parents=True, exist_ok=True)
-    manifests_dir.mkdir(parents=True, exist_ok=True)
-    if channel == "dev":
-        write_json(output_dir / "apps-verson.json", build_apps_version_summary())
-
     catalog_sources = ensure_catalog_source(catalog_source_dir)
-    distribution_map = build_distribution_map()
     catalog_checksums: dict[str, str] = {}
     for file_name, source_path in catalog_sources.items():
         destination = catalog_dir / file_name
@@ -819,6 +810,33 @@ def build_v2_appstore_artifacts(
     write_json(catalog_dir / "manifest.json", catalog_manifest)
     write_checksum_file(catalog_dir / "manifest.json")
     validate_catalog_artifacts(catalog_dir, catalog_manifest)
+    return catalog_manifest
+
+
+def build_v2_appstore_artifacts(
+    output_dir: Path,
+    catalog_source_dir: Path,
+    package_name: str,
+    packaged_library_json: dict,
+    dataset_version: str,
+    from_ref: str | None,
+    from_version: str,
+    channel: str,
+    generated_at: str,
+    all_apps: bool = False,
+    previous_apps_index: dict | None = None,
+) -> dict:
+    if packaged_library_json.get("schemaVersion") != library_schema_version():
+        raise SystemExit("mismatched packaged library contract")
+    catalog_manifest = build_catalog_artifacts(
+        output_dir / "catalog", catalog_source_dir, generated_at, build_distribution_map(),
+    )
+    catalog_dsv = catalog_manifest["datasetVersion"]
+    library_dir = output_dir / "library"
+    manifests_dir = output_dir / "manifests"
+    manifests_dir.mkdir(parents=True, exist_ok=True)
+    if channel == "dev":
+        write_json(output_dir / "apps-verson.json", build_apps_version_summary())
 
     full_dir = library_dir / "full"
     apps_packages_dir = library_dir / "apps"
@@ -933,7 +951,7 @@ def build_v2_appstore_artifacts(
         "catalog": {
             "manifest": "catalog/manifest.json",
             "files": list(CATALOG_FILE_NAMES),
-            "checksum": catalog_checksums,
+            "checksum": catalog_manifest["checksum"],
             "datasetVersion": catalog_dsv,
         },
         "library": {
