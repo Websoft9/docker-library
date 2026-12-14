@@ -15,12 +15,15 @@ RESTORE_HEADERS = (
 )
 
 
-def upload_plan(output_dir: Path, channel: str) -> list[tuple[Path, str, dict]]:
+def upload_plan(output_dir: Path, channel: str, *, catalog_only: bool = False) -> list[tuple[Path, str, dict]]:
     if channel not in {"dev", "rc", "release"}:
         raise ValueError("invalid Appstore channel")
+    if catalog_only and channel != "release":
+        raise ValueError("catalog-only publishing requires the release channel")
     plan = []
     appstore = output_dir / "appstore" / channel
-    for name in ("catalog", "library", "manifests"):
+    components = ("catalog", "manifests") if catalog_only else ("catalog", "library", "manifests")
+    for name in components:
         directory = appstore / name
         if not directory.is_dir() or not any(directory.rglob("*")):
             raise ValueError(f"missing Appstore upload directory: {directory}")
@@ -46,8 +49,9 @@ def upload_plan(output_dir: Path, channel: str) -> list[tuple[Path, str, dict]]:
         return 0, key
 
     keys = {entry[1] for entry in plan}
-    for key in (f"appstore/{channel}/catalog/manifest.json", f"appstore/{channel}/library/manifest.json",
-                f"appstore/{channel}/manifests/appstore-manifest.json"):
+    for component in components:
+        name = "appstore-manifest.json" if component == "manifests" else "manifest.json"
+        key = f"appstore/{channel}/{component}/{name}"
         if key not in keys:
             raise ValueError(f"missing upload manifest: {key}")
         source = output_dir / key
@@ -60,8 +64,10 @@ def upload_plan(output_dir: Path, channel: str) -> list[tuple[Path, str, dict]]:
     return sorted(plan, key=priority)
 
 
-def upload_artifacts(client, output_dir: Path, channel: str, backup_dir: Path, bucket: str = "artifact") -> int:
-    plan = upload_plan(output_dir, channel)
+def upload_artifacts(
+    client, output_dir: Path, channel: str, backup_dir: Path, bucket: str = "artifact", *, catalog_only: bool = False,
+) -> int:
+    plan = upload_plan(output_dir, channel, catalog_only=catalog_only)
     backup_dir.mkdir(parents=True, exist_ok=True)
     if any(backup_dir.iterdir()):
         raise ValueError("upload backup directory must be empty")
@@ -115,6 +121,7 @@ def main() -> None:
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--channel", required=True, choices=("dev", "rc", "release"))
     parser.add_argument("--backup-dir", required=True, type=Path)
+    parser.add_argument("--catalog-only", action="store_true")
     args = parser.parse_args()
 
     def interrupt(signum, frame):
@@ -125,7 +132,7 @@ def main() -> None:
         "s3", endpoint_url=os.environ["AWS_ENDPOINT_URL"], region_name="auto",
         config=Config(request_checksum_calculation="when_required", response_checksum_validation="when_required"),
     )
-    count = upload_artifacts(client, args.output_dir, args.channel, args.backup_dir)
+    count = upload_artifacts(client, args.output_dir, args.channel, args.backup_dir, catalog_only=args.catalog_only)
     print(f"Published {count} Appstore objects in {args.channel}")
 
 
