@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import types
 
 import pytest
@@ -61,6 +62,29 @@ def test_build_plan_uses_root_dockerfile_and_env_version(repo_fixture, app_facto
     assert payload["primary_image"] == "demo-repo:latest"
     assert payload["tags"] == ["demo-repo:latest", "demo-repo:v1", "demo-repo:v1.2", "demo-repo:v1.2.3"]
     assert payload["source_image"] is None
+
+
+@pytest.mark.parametrize("image", ["org/demo:v2.0", "org/demo:${VERSION}", "org/demo@sha256:example"])
+def test_build_plan_reads_v3_source_without_legacy_markers(repo_fixture, app_factory, image):
+    app_path = app_factory(
+        "demo",
+        compose=f"services:\n  db:\n    image: postgres:16\n  web:\n    image: {image}\n",
+        env="DEMO_PORT=8080\n",
+        variables={"services": {"db": {}, "web": {"image": {"tagFrom": "edition"}}}},
+    )
+    (app_path / "Dockerfile").write_text("ARG DEMO_VERSION=v2.0\nFROM alpine\n", encoding="utf-8")
+    legacy_marker = repo_fixture / "i18n"
+    if legacy_marker.exists():
+        shutil.rmtree(legacy_marker)
+
+    if image == "org/demo:v2.0":
+        plan = app_build.build_plan("demo", channel="pr", git_sha="abcdef123456")
+        assert plan["w9_repo"] == "org/demo"
+        assert plan["w9_version"] == "v2.0"
+        assert "org/demo:dev-abcdef1" in plan["tags"]
+    else:
+        with pytest.raises(ValueError, match="fixed, tagged Compose image"):
+            app_build.build_plan("demo", channel="pr", git_sha="abcdef123456")
 
 
 def test_build_plan_promote_uses_dev_latest_source(repo_fixture, app_factory):

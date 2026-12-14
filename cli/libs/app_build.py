@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import platform as _host
 import re
@@ -290,24 +291,29 @@ def _dockerfile_plan(app_name: str, org: str | None = None) -> dict:
     w9_version = _env_value(target, "W9_VERSION")
     w9_repo = _env_value(target, "W9_REPO")
     if not w9_version or not w9_repo:
-        compose_path = target / "docker-compose.yml"
         variables_path = target / "variables.json"
-        if compose_path.exists() and variables_path.exists():
-            import json as _json
-
-            variables = _json.loads(variables_path.read_text(encoding="utf-8"))
-            compose = yaml.safe_load(compose_path.read_text(encoding="utf-8")) or {}
-            svcs_meta = variables.get("services") if isinstance(variables, dict) else None
-            c_svcs = compose.get("services") or {}
-            if isinstance(svcs_meta, dict):
-                for sname, sspec in svcs_meta.items():
-                    if isinstance(sspec, dict) and (sspec.get("image") or {}).get("tagFrom") == "edition":
-                        c_img = (c_svcs.get(sname) or {}).get("image")
-                        if isinstance(c_img, str) and ":" in c_img and "$" not in c_img:
-                            cand_repo, cand_tag = c_img.rsplit(":", 1)
-                            w9_repo = w9_repo or cand_repo
-                            w9_version = w9_version or cand_tag
-                            break
+        if variables_path.is_file():
+            variables = json.loads(variables_path.read_text(encoding="utf-8"))
+            declarations = variables.get("services")
+            if isinstance(declarations, dict):
+                _, compose = _load_compose(app_name)
+                candidates = set()
+                for name, spec in declarations.items():
+                    if not isinstance(spec, dict) or (spec.get("image") or {}).get("tagFrom") != "edition":
+                        continue
+                    image = (compose.get("services", {}).get(name) or {}).get("image")
+                    match = re.fullmatch(
+                        r"([a-z0-9][a-z0-9._/-]*(?::[0-9]+/[a-z0-9][a-z0-9._/-]*)?):([A-Za-z0-9_][A-Za-z0-9_.-]{0,127})",
+                        image if isinstance(image, str) else "",
+                    )
+                    if not match:
+                        raise ValueError(f"app {app_name} needs a fixed, tagged Compose image for {name}")
+                    candidates.add(match.groups())
+                if len(candidates) != 1:
+                    raise ValueError(f"app {app_name} needs one distinct Compose image with tagFrom: edition")
+                repo, version = candidates.pop()
+                w9_repo = w9_repo or repo
+                w9_version = w9_version or version
     if not w9_version:
         raise ValueError(f"app {app_name} W9_VERSION missing in .env")
     if not w9_repo:
