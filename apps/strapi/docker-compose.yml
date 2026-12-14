@@ -1,6 +1,6 @@
 services:
   strapi:
-    image: websoft9dev/strapi:5.54.0
+    image: websoft9dev/strapi:5.66.0
     restart: unless-stopped
     env_file:
       - .env

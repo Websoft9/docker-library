@@ -39,7 +39,7 @@ Apps run as containers; rebuild after any configuration change.
 
 ### Version Support
 
-Supported versions: 5.54.0, latest.
+Supported versions: 5.66.0, latest.
 
 The `latest` tag is not guaranteed to remain valid; pin a specific version for production.
 
