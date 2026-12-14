@@ -31,12 +31,14 @@
   "services": {
     "odoo": {
       "scope": "public",
+      "purpose": "enterprise-resource-planning",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 8069,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

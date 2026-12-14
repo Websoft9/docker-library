@@ -27,16 +27,19 @@
   "services": {
     "rabbitmq": {
       "scope": "public",
+      "purpose": "message-broker",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 4369,
+          "usage": "erlang-distribution",
           "public": false
         },
         {
           "port": 15672,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {
@@ -64,6 +67,7 @@
         },
         {
           "port": 5672,
+          "usage": "messaging",
           "public": true,
           "endpoints": [
             {

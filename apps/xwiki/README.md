@@ -28,7 +28,7 @@ Websoft9 packages this app from the official [XWiki Docker image](https://hub.do
 
 <!-- W9_NOTE_START -->
 - The first visit runs the XWiki Distribution Wizard; it downloads the standard flavor, so the first install takes several minutes and needs outbound network access.
-- `DB_USER` / `DB_PASSWORD` / `DB_DATABASE` / `DB_HOST` configure the bundled MySQL service `${W9_ID}-mysql`.
+- `DB_USER`, `DB_PASSWORD`, `DB_DATABASE`, and `DB_HOST` configure the MySQL connection. Direct Compose deployments use the `db` service by default.
 - XWiki data is persisted in the `xwiki` volume (`/usr/local/xwiki`).
 - The administrator account is created interactively in the wizard and is not controlled by `.env`.
 <!-- W9_NOTE_END -->
@@ -92,8 +92,8 @@ Configuration is overridden by mounting `./src/mysql_init.sql` to `/docker-entry
 - Complete the wizard and let it download the standard flavor; it needs outbound network access.
 
 **Container stays unhealthy?**
-- XWiki can take a couple of minutes to start; check `docker compose logs ${W9_ID}`.
+- XWiki can take a couple of minutes to start; check `docker compose logs xwiki`.
 
 **Database connection error?**
-- Confirm `${W9_ID}-mysql` is running and that `DB_USER` / `DB_PASSWORD` / `DB_DATABASE` match the MySQL service.
+- Confirm the `db` service is running and that `DB_USER`, `DB_PASSWORD`, and `DB_DATABASE` match its settings.
 <!-- W9_TROUBLESHOOT_END -->

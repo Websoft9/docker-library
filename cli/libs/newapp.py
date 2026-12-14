@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import json
-import secrets
-import string
 from datetime import date
 
 import jsonschema
@@ -21,11 +19,6 @@ TEMPLATE_ENV = Environment(
     trim_blocks=True,
     lstrip_blocks=True,
 )
-
-
-def random_password(length: int = 14) -> str:
-    alphabet = string.ascii_letters + string.digits
-    return "".join(secrets.choice(alphabet) for _ in range(length))
 
 
 def load_schema() -> dict:
@@ -116,7 +109,6 @@ def scaffold(
         "has_compose_group": bool(upstream.get("compose") or upstream.get("env")),
         "has_install_url": bool(docs.get("install")),
         "has_fork_url": bool(docs.get("github")),
-        "power_password": random_password(),
         "date": date.today().isoformat(),
     }
     files = {
@@ -149,9 +141,13 @@ def scaffold(
     payload["check"] = check_app(name, gate="all")
     payload["todo"] = [
         "fill any missing upstream metadata in variables.json (releases, compose, env) when official sources exist",
-        "design compose: volumes, healthcheck, db service and its version",
-        "declare verified database[] components using docs/app-database-connection-spec.md; omit database for apps without database components",
-        "replace the scaffold access port group with verified services, container ports, transport protocols, default publishing and endpoints using docs/app-access-spec.md; run libs app-check --app <app> --gate access",
+        (
+            "use the declared upstream Compose as the baseline and document necessary differences; the scaffold did not import it"
+            if upstream.get("compose")
+            else "look for official Compose for the selected version; if none is available, use verified upstream deployment docs as the baseline, not the scaffold"
+        ),
+        "declare verified database providers and bindings on their V3 services when applicable; run libs app-check --app <app> --gate database-metadata",
+        "verify the scaffold's service port example against upstream and update Compose and services.<service>.ports together; run libs app-check --app <app> --gate access",
         "run libs app-gen-readme --app <app> after editing variables.json",
         "run the deploy-validation skill",
     ]

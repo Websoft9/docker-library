@@ -1,29 +1,5 @@
 {
   "name": "arangodb",
-  "access": [
-    {
-      "id": "admin",
-      "service": "arangodb",
-      "port": 8529,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/_db/_system/_admin/aardvark/index.html"
-        },
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "ArangoDB",
   "release": true,
   "upstream": {
@@ -44,23 +20,60 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
   },
-  "credentials": {
-    "username": {
-      "source": "inline",
-      "value": "root"
-    },
-    "password": {
-      "source": "container-env",
-      "name": "W9_LOGIN_PASSWORD"
+  "services": {
+    "arangodb": {
+      "scope": "public",
+      "purpose": "multi-model-database",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8529,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/_db/_system/_admin/aardvark/index.html",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "literal",
+                    "value": "root"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "ARANGO_ROOT_PASSWORD"
+                  },
+                  "note": "The password initializes the root account on first startup only."
+                }
+              ]
+            },
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "ARANGO_ROOT_PASSWORD",
+          "generator": "password"
+        }
+      ]
     }
-  },
-  "env": {
-    "first_startup_only": [
-      "ARANGO_ROOT_PASSWORD"
-    ]
   }
 }

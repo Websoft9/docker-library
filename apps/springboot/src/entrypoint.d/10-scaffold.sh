@@ -4,9 +4,8 @@ set -euo pipefail
 WORKSPACE="${APP_DIR:-/workspace}"
 TEMPLATE=/opt/template
 
-case "${W9_VERSION:-}" in
+case "${SPRING_BOOT_VERSION:-}" in
   ""|latest|main|stable) SPRING_BOOT_VERSION="4.1.1" ;;
-  *) SPRING_BOOT_VERSION="${W9_VERSION}" ;;
 esac
 
 mkdir -p "$WORKSPACE"

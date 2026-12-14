@@ -1,22 +1,5 @@
 {
   "name": "springboot",
-  "access": [
-    {
-      "id": "api",
-      "service": "springboot",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Spring Boot",
   "release": true,
   "upstream": {
@@ -37,13 +20,31 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "5"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 5
   },
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "springboot": {
+      "scope": "public",
+      "purpose": "web-application-runtime",
+      "versionEnv": "SPRING_BOOT_VERSION",
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "api-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ],
       "providers": [
         {
           "type": "external",
@@ -54,16 +55,13 @@
           ]
         }
       ],
-      "datasource": {
-        "DATABASE_URL": "${url}"
-      }
+      "bindings": [
+        {
+          "name": "DATABASE_URL",
+          "value": "{url}"
+        }
+      ],
+      "note": "No database is enabled by default. Configure DATABASE_URL to connect an external database."
     }
-  ],
-  "credentials": {},
-  "env": {
-    "first_startup_only": []
-  },
-  "help": {
-    "db": "No database by default. Uncomment DATABASE_URL in .env to connect an external PostgreSQL database."
   }
 }

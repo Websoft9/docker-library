@@ -1,32 +1,28 @@
 ## Grafana
 
-* 容器路径：https://grafana.com/docs/grafana/latest/administration/configure-docker/#default-paths
-* 容器用户：grafana
-* Grafana 默认采用 sqlite
-* 集成了：Loki
+* [Default container paths](https://grafana.com/docs/grafana/latest/administration/configure-docker/#default-paths)
+* Container user: `grafana`.
+* Grafana uses SQLite by default.
+* The package includes Loki.
 
-### 要点
+### Environment Overrides
 
-支持 grafana.ini 中的参数作为环境变量，格式：GF_[groupname]_itename，例如：  
+Override `grafana.ini` settings using `GF_<SECTION>_<KEY>` environment variables. For example:
    ```
-   - GF_SECURITY_ADMIN_USER=${W9_LOGIN_USER}
-   - GF_SECURITY_ADMIN_PASSWORD=${W9_LOGIN_PASSWORD}
+  GF_SECURITY_ADMIN_USER=admin
+  GF_SECURITY_ADMIN_PASSWORD=<password>
    ```
 
-### 常见问题
+### Optional Settings
 
-#### 如何为 Grafana 容器默认配置 MySQL 作为后端数据库？
+#### Use MySQL as the Grafana Database
 
-采用类似如下的环境变量
+Set an environment variable such as:
 ```
-GF_DATABASE_URL=mysql://grafana:123456@172.17.0.1:3306/grafana
+GF_DATABASE_URL=mysql://grafana:<password>@<host>:3306/grafana
 ```
 
-#### 是否可以为 Grafana 设置缓存？
-
-可以
-
-#### Grafana组合产品
+#### Related Grafana Products
 
 ```
 version: '3.1'

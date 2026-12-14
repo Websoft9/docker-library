@@ -27,11 +27,11 @@
 Websoft9 packages this app from the official [Nextcloud Docker image](https://hub.docker.com/_/nextcloud) and makes some improvements below.
 
 <!-- W9_NOTE_START -->
-This package keeps Nextcloud on the official single-node Apache image with a bundled MySQL database. The MySQL service is configured with `READ COMMITTED` isolation and row-based binlog format to match the current Nextcloud database requirements.
+This package runs the official single-node Apache image with PostgreSQL 18 for fresh installations.
 
 The package keeps `NEXTCLOUD_TRUSTED_DOMAINS="*"` by default so first access through the published IP/port works during initial setup and validation. If you deploy behind a reverse proxy, set `OVERWRITEHOST` to the browser's public host and `OVERWRITEPROTOCOL=https` as needed.
 
-When reinstalling or upgrading, keep the bundled MySQL version aligned with Nextcloud's supported database matrix, and confirm the host you use to access the site is accepted by Nextcloud's trusted domains list.
+Do not apply this Compose file in place to an existing MySQL installation. Keep the original package and volumes, and plan a separate backed-up database migration before switching engines.
 <!-- W9_NOTE_END -->
 
 Apps run as containers; rebuild after any configuration change.
@@ -55,16 +55,13 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 
 - `nextcloud` → `/var/www/html`
 - `nextcloud-data` → `/var/www/html/data`
-- `mysql` → `/var/lib/mysql`
+- `postgres` → `/var/lib/postgresql`
 
 
 
 ### Environment Variables
 
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
-
-
-Note: `NEXTCLOUD_ADMIN_USER`, `NEXTCLOUD_ADMIN_PASSWORD` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
 
 
 ### Configuration Files

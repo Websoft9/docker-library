@@ -19,7 +19,7 @@
 ### Change Password
 
 1. Change the administrator password from the user profile inside Zammad.
-2. `W9_POWER_PASSWORD` and `W9_RCODE` seed the bundled PostgreSQL credentials and only take effect on first startup; to rotate them, update the roles in PostgreSQL (or recreate the `postgresql-data` volume) and then rebuild the app.
+2. `POSTGRES_PASSWORD` and `ZAMMAD_DB_PASS` seed the bundled PostgreSQL credentials and only take effect on first startup; to rotate them, update the roles in PostgreSQL (or recreate the `postgresql-data` volume) and then rebuild the app.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference
@@ -61,7 +61,7 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
 
 
-Note: `W9_POWER_PASSWORD`, `W9_RCODE` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
+Note: `POSTGRES_PASSWORD`, `ZAMMAD_DB_PASS` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
 
 
 ### Configuration Files

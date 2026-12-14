@@ -3,12 +3,14 @@
   "services": {
     "redisinsight": {
       "scope": "public",
+      "purpose": "database-administration",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 5540,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

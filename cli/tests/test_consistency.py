@@ -9,6 +9,7 @@ import yaml
 from jinja2 import Environment, FileSystemLoader
 
 from libs.maintenance import load_maintenance_metadata
+from libs.package_layout import distribution_packages
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -19,8 +20,9 @@ def test_all_active_apps_have_valid_access_declarations():
 
     for app_dir in sorted((REPO_ROOT / "apps").iterdir()):
         if app_dir.is_dir():
-            result = access_metadata(app_dir)
-            assert result["ok"], f"{app_dir.name}: {result['status']} {result['errors']}"
+            for package in distribution_packages(app_dir).values() or [app_dir]:
+                result = access_metadata(package)
+                assert result["ok"], f"{package.relative_to(REPO_ROOT)}: {result['status']} {result['errors']}"
 
 
 @pytest.mark.parametrize("name,entry_id,service,port,scheme,path,roles", [
@@ -184,6 +186,19 @@ def test_maintenance_metadata_validator_accepts_current_repository(monkeypatch):
     assert "defaults" in data
 
 
+def test_active_packages_use_service_centric_metadata():
+    from dotenv import dotenv_values
+
+    legacy_fields = {"access", "database", "externalDB", "credentials", "env", "help"}
+    for compose_file in sorted((REPO_ROOT / "apps").glob("*/docker-compose.yml")):
+        app = compose_file.parent
+        variables = json.loads((app / "variables.json").read_text(encoding="utf-8"))
+        compose = yaml.safe_load(compose_file.read_text(encoding="utf-8"))
+        assert not legacy_fields & variables.keys(), app.name
+        assert variables["services"].keys() == compose["services"].keys(), app.name
+        assert not any(key.startswith("W9_") for key in dotenv_values(app / ".env", interpolate=False)), app.name
+
+
 def test_new_app_manifest_matches_template_files():
     manifest = json.loads((REPO_ROOT / "metadata" / "templates" / "new-app" / "manifest.json").read_text(encoding="utf-8"))
     template_root = REPO_ROOT / "metadata" / "templates" / "new-app"
@@ -233,9 +248,17 @@ def test_new_app_templates_render_and_parse():
     readme_text = env.get_template("README.md.tmpl").render(**context)
     changelog_text = env.get_template("CHANGELOG.md.tmpl").render(**context)
 
-    assert "W9_VERSION=1.0" in env_text
-    assert yaml.safe_load(compose_text)["services"]["demo-app"]["container_name"] == "${W9_ID}"
-    assert json.loads(variables_text)["name"] == "demo-app"
+    assert "W9_" not in env_text + compose_text
+    compose = yaml.safe_load(compose_text)
+    variables = json.loads(variables_text)
+    assert variables["name"] == "demo-app"
+    assert not {"access", "database", "credentials", "env"} & variables.keys()
+    assert variables["edition"][0]["version"] == ["1.0"]
+    assert compose["services"].keys() == variables["services"].keys()
+    assert compose["services"]["demo-app"]["image"] == "bitnami/demo-app:1.0"
+    assert "container_name" not in compose["services"]["demo-app"]
+    assert compose["services"]["demo-app"]["ports"] == ["9001:80"]
+    assert variables["services"]["demo-app"]["ports"][0]["port"] == 80
     assert "Demo App" in readme_text
     assert "# CHANGELOG" in changelog_text
     assert "## 2026-08-28" in changelog_text
@@ -380,14 +403,21 @@ def test_variables_schema_accepts_staged_credentials():
 def test_repository_variables_json_match_schema():
     schema = json.loads((REPO_ROOT / "metadata" / "variables.schema.json").read_text(encoding="utf-8"))
     validator = jsonschema.Draft202012Validator(schema)
+    index_validator = jsonschema.Draft202012Validator({
+        "$ref": "#/$defs/distributionIndex", "$defs": schema["$defs"], "properties": schema["properties"],
+    })
     problems: dict[str, list[str]] = {}
-    for variables_path in sorted((REPO_ROOT / "apps").glob("*/variables.json")):
-        data = json.loads(variables_path.read_text(encoding="utf-8"))
-        errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
-        if errors:
-            problems[variables_path.parent.name] = [
-                f"{'/'.join(map(str, e.path)) or '<root>'}: {e.message}" for e in errors
-            ]
+    for root_path in sorted((REPO_ROOT / "apps").glob("*/variables.json")):
+        packages = distribution_packages(root_path.parent)
+        manifests = [(root_path, index_validator if packages else validator)]
+        manifests.extend((package / "variables.json", validator) for package in packages.values())
+        for variables_path, manifest_validator in manifests:
+            data = json.loads(variables_path.read_text(encoding="utf-8"))
+            errors = sorted(manifest_validator.iter_errors(data), key=lambda e: list(e.path))
+            if errors:
+                problems[str(variables_path.relative_to(REPO_ROOT))] = [
+                    f"{'/'.join(map(str, e.path)) or '<root>'}: {e.message}" for e in errors
+                ]
     assert problems == {}, f"apps with variables.json schema violations: {problems}"
 
 
@@ -463,65 +493,69 @@ def test_wordpress_database_declaration_matches_native_inputs(app, services):
 
 
 @pytest.mark.parametrize("app,db_service,host,name,user,password", [
-    ("nextcloud", "db", "MYSQL_HOST", "MYSQL_DATABASE", "MYSQL_USER", "MYSQL_PASSWORD"),
+    ("nextcloud", "db", "POSTGRES_HOST", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"),
     ("matomo", "mysql", "MATOMO_DATABASE_HOST", "MATOMO_DATABASE_DBNAME", "MATOMO_DATABASE_USERNAME", "MATOMO_DATABASE_PASSWORD"),
 ])
 def test_native_database_inputs_preserve_defaults_and_independent_initialization(app, db_service, host, name, user, password):
-    from dotenv import dotenv_values
+    from string import Template
+
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / app
-    values = dotenv_values(target / ".env", interpolate=False)
-    services = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
-    assert {key: values[key] for key in [host, name, user, password]} == {
-        host: "${W9_ID}-mysql",
-        name: app,
-        user: app,
-        password: "${W9_POWER_PASSWORD}",
-    }
+    rendered = render_instance(target, instance_id=f"test-{app}")
+    values = rendered["env_map"]
+    services = rendered["compose"]["services"]
+    assert values[host] == f"test-{app}-{db_service}"
+    assert values[name] == values[user] == app
+    assert values[password]
     environment = services[app]["environment"]
     if isinstance(environment, list):
         environment = dict(entry.split("=", 1) for entry in environment)
     for native_input in [host, name, user, password]:
-        assert environment[native_input] == "${" + native_input + "}"
+        assert Template(environment[native_input]).substitute(values) == values[native_input]
     assert services[app]["env_file"] == ".env"
-    assert services[db_service]["environment"] == {
-        "MYSQL_DATABASE": app,
-        "MYSQL_USER": app,
-        "MYSQL_PASSWORD": "${W9_POWER_PASSWORD}",
-        "MYSQL_ROOT_PASSWORD": "${W9_POWER_PASSWORD}",
+    database_env = services[db_service]["environment"]
+    database = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"][db_service]
+    if app == "nextcloud":
+        for native_input in [name, user, password]:
+            assert Template(database_env[native_input]).substitute(values) == values[native_input]
+        assert database["providers"] == [
+            {"type": "internal", "driver": "postgresql"}, {"type": "external", "drivers": ["postgresql"]},
+        ]
+    else:
+        assert database_env["MYSQL_DATABASE"] == database_env["MYSQL_USER"] == app
+        assert Template(database_env["MYSQL_PASSWORD"]).substitute(values) == values[password]
+        assert database_env["MYSQL_ROOT_PASSWORD"]
+        assert database["providers"] == [
+            {"type": "internal", "driver": "mysql"}, {"type": "external", "drivers": ["mysql", "mariadb"]},
+        ]
+    assert {binding["name"]: binding["value"] for binding in database["bindings"]} == {
+        host: "{host}", name: "{database}", user: "{user}", password: "{password}",
     }
-    database = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert database == [{
-        "id": "mysql",
-        "providers": [
-            {"type": "internal", "service": db_service, "driver": "mysql"},
-            {"type": "external", "drivers": ["mysql", "mariadb"]},
-        ],
-        "datasource": {
-            host: "${host}", name: "${name}",
-            user: "${users[*].user}", password: "${users[*].password}",
-        },
-    }]
     if app == "matomo":
         assert values["MATOMO_DATABASE_ADAPTER"] == "mysql"
 
 
 def test_kong_database_initialization_and_healthcheck_are_independent_of_application_inputs():
+    from io import StringIO
+    from string import Template
+
     from dotenv import dotenv_values
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "kong"
-    values = dotenv_values(target / ".env", interpolate=False)
-    services = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
+    rendered = render_instance(target, instance_id="test-kong")
+    values = dotenv_values(stream=StringIO(rendered["env_text"]))
+    services = rendered["compose"]["services"]
     assert values["POSTGRES_DB"] == values["KONG_PG_DATABASE"] == "kong"
     assert values["POSTGRES_USER"] == values["KONG_PG_USER"] == "kong"
-    assert values["POSTGRES_PASSWORD"] == values["KONG_PG_PASSWORD"] == "${W9_POWER_PASSWORD}"
-    assert values["KONG_PG_HOST"] == "${W9_ID}-postgresql"
+    assert values["POSTGRES_PASSWORD"] == values["KONG_PG_PASSWORD"]
+    assert values["KONG_PG_HOST"] == "test-kong-db"
     assert values["KONG_DATABASE"] == "postgres"
-    assert services["db"]["environment"] == {
-        "POSTGRES_DB": "${POSTGRES_DB}",
-        "POSTGRES_USER": "${POSTGRES_USER}",
-        "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD}",
-    }
+    database_env = services["db"]["environment"]
+    assert set(database_env) == {"POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"}
+    for key, value in database_env.items():
+        assert Template(value).substitute(values) == values[key]
     assert services["db"]["healthcheck"]["test"] == [
         "CMD", "pg_isready", "-d", "${POSTGRES_DB}", "-U", "${POSTGRES_USER}",
     ]
@@ -531,16 +565,26 @@ def test_kong_database_initialization_and_healthcheck_are_independent_of_applica
 
 
 def test_airflow_native_database_urls_reach_all_consumers_with_independent_initialization():
+    from io import StringIO
+    from string import Template
+    from urllib.parse import unquote, urlsplit
+
     from dotenv import dotenv_values
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "airflow"
-    values = dotenv_values(target / ".env", interpolate=False)
-    services = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
+    rendered = render_instance(target, instance_id="test-airflow")
+    values = dotenv_values(stream=StringIO(rendered["env_text"]))
+    services = rendered["compose"]["services"]
     inputs = {
-        "AIRFLOW__DATABASE__SQL_ALCHEMY_CONN": "postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${W9_ID}-postgres/${POSTGRES_DB}",
-        "AIRFLOW__CELERY__RESULT_BACKEND": "db+postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${W9_ID}-postgres/${POSTGRES_DB}",
+        "AIRFLOW__DATABASE__SQL_ALCHEMY_CONN": "postgresql+psycopg2",
+        "AIRFLOW__CELERY__RESULT_BACKEND": "db+postgresql",
     }
-    assert {key: values[key] for key in inputs} == inputs
+    for key, scheme in inputs.items():
+        url = urlsplit(values[key])
+        assert (url.scheme, url.hostname, url.port, url.path) == (scheme, "test-airflow-postgres", 5432, "/airflow")
+        assert unquote(url.username) == values["POSTGRES_USER"]
+        assert unquote(url.password) == values["POSTGRES_PASSWORD"]
     consumers = {name for name in services if name.startswith("airflow-")}
     assert consumers == {
         "airflow-apiserver", "airflow-scheduler", "airflow-dag-processor", "airflow-worker",
@@ -549,13 +593,12 @@ def test_airflow_native_database_urls_reach_all_consumers_with_independent_initi
     for consumer in consumers:
         environment = services[consumer]["environment"]
         for native_input in inputs:
-            assert environment[native_input] == "${" + native_input + "}"
-        assert environment["AIRFLOW__CELERY__BROKER_URL"] == "redis://:@${W9_ID}-redis:6379/0"
-    assert services["postgres"]["environment"] == {
-        "POSTGRES_USER": "${POSTGRES_USER}",
-        "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD}",
-        "POSTGRES_DB": "${POSTGRES_DB}",
-    }
+            assert Template(environment[native_input]).substitute(values) == values[native_input]
+        assert Template(environment["AIRFLOW__CELERY__BROKER_URL"]).substitute(values) == "redis://:@test-airflow-redis:6379/0"
+    database_env = services["postgres"]["environment"]
+    assert set(database_env) == {"POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"}
+    for key, value in database_env.items():
+        assert Template(value).substitute(values) == values[key]
     assert services["airflow-init"]["environment"]["_AIRFLOW_DB_MIGRATE"] == "true"
     for service, job in (("airflow-dag-processor", "DagProcessorJob"), ("airflow-triggerer", "TriggererJob")):
         assert services[service]["healthcheck"]["test"] == [
@@ -568,25 +611,16 @@ def test_airflow_native_database_urls_reach_all_consumers_with_independent_initi
     assert worker_probe[1].endswith("'")
     assert 'inspect ping -d "celery@$${HOSTNAME}"' in worker_probe[1]
     assert services["airflow-worker"]["healthcheck"]["timeout"] == "10s"
-    database = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert database == [
-        {
-            "id": "postgres",
-            "providers": [
-                {"type": "internal", "service": "postgres", "driver": "postgresql"},
-                {"type": "external", "drivers": ["postgresql"]},
-            ],
-            "datasource": {
-                "AIRFLOW__DATABASE__SQL_ALCHEMY_CONN": "postgresql+psycopg2://${users[*].user}:${users[*].password}@${host}:${port}/${name}",
-                "AIRFLOW__CELERY__RESULT_BACKEND": "db+postgresql://${users[*].user}:${users[*].password}@${host}:${port}/${name}",
-            },
-        },
-        {
-            "id": "redis",
-            "providers": [{"type": "internal", "service": "redis", "driver": "redis"}],
-            "name": ["0"], "users": [],
-        },
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    assert metadata["postgres"]["providers"] == [
+        {"type": "internal", "driver": "postgresql"},
+        {"type": "external", "drivers": ["postgresql"]},
     ]
+    assert {binding["name"]: binding["value"] for binding in metadata["postgres"]["bindings"]} == {
+        name: scheme + "://{user}:{password}@{host}:{port}/{database}" for name, scheme in inputs.items()
+    }
+    assert metadata["redis"]["providers"] == [{"type": "internal", "driver": "redis"}]
+    assert not metadata["redis"].get("users")
 
 
 def test_phpmyadmin_optional_database_uses_password_source_and_existing_host_alias():
@@ -627,23 +661,28 @@ def test_phpmyadmin_optional_database_uses_password_source_and_existing_host_ali
 
 
 def test_thingsboard_native_database_inputs_and_file_marker_initialization():
+    from io import StringIO
+    from string import Template
+
     from dotenv import dotenv_values
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "thingsboard"
-    values = dotenv_values(target / ".env", interpolate=False)
+    rendered = render_instance(target, instance_id="test-thingsboard")
+    values = dotenv_values(stream=StringIO(rendered["env_text"]))
     services = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
     assert values["POSTGRES_DB"] == "thingsboard"
     assert values["POSTGRES_USER"] == values["SPRING_DATASOURCE_USERNAME"] == "postgres"
     password_defaults_match = values["POSTGRES_PASSWORD"] == values["SPRING_DATASOURCE_PASSWORD"]
     assert password_defaults_match
-    assert values["SPRING_DATASOURCE_URL"] == "jdbc:postgresql://${W9_ID}-postgres:5432/thingsboard"
+    assert values["SPRING_DATASOURCE_URL"] == "jdbc:postgresql://test-thingsboard-postgres:5432/thingsboard"
     assert not any(key.startswith("POSTGRESQL_") for key in values)
     assert set(services) == {"thingsboard-ce", "postgres", "tb-web-report"}
     for consumer in ["thingsboard-ce"]:
         assert services[consumer]["env_file"] == [".env"]
-        environment = dict(entry.split("=", 1) for entry in services[consumer]["environment"])
+        environment = dict(entry.split("=", 1) for entry in rendered["compose"]["services"][consumer]["environment"])
         for native_input in ["SPRING_DATASOURCE_URL", "SPRING_DATASOURCE_USERNAME", "SPRING_DATASOURCE_PASSWORD"]:
-            assert environment[native_input] == "${" + native_input + "}"
+            assert Template(environment[native_input]).substitute(values) == values[native_input]
         assert services[consumer]["depends_on"]["postgres"]["condition"] == "service_healthy"
     assert services["postgres"]["environment"] == [
         "POSTGRES_USER=${POSTGRES_USER}", "POSTGRES_DB=${POSTGRES_DB}", "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}",
@@ -656,12 +695,15 @@ def test_thingsboard_native_database_inputs_and_file_marker_initialization():
     assert "./src:/bootstrap:ro" in services["thingsboard-ce"]["volumes"]
     assert "license-data:/data" in services["thingsboard-ce"]["volumes"]
     assert not any("bootstrap-state" in volume for volume in services["thingsboard-ce"]["volumes"])
-    assert services["tb-web-report"]["image"] == "thingsboard/tb-web-report:${W9_VERSION}"
+    report_env = dict(entry.split("=", 1) for entry in rendered["compose"]["services"]["thingsboard-ce"]["environment"])
+    assert report_env["REPORTS_SERVER_ENDPOINT_URL"] == "http://test-thingsboard-tb-web-report:8383"
+    rendered_services = rendered["compose"]["services"]
+    assert rendered_services["tb-web-report"]["image"].startswith("thingsboard/tb-web-report:")
+    assert rendered_services["tb-web-report"]["image"].rsplit(":", 1)[1] == rendered_services["thingsboard-ce"]["image"].rsplit(":", 1)[1]
     assert services["tb-web-report"]["environment"]["HTTP_BIND_PORT"] == 8383
     assert services["thingsboard-ce"]["ports"] == ["9009:8080"]
     assert "/data/.tb-installed" in services["thingsboard-ce"]["healthcheck"]["test"][-1]
     assert not any(service.get("ports") for name, service in services.items() if name != "thingsboard-ce")
-    assert "REPORTS_SERVER_ENDPOINT_URL=http://${W9_ID}-web-report:8383" in services["thingsboard-ce"]["environment"]
     initializer = (target / "src" / "init.sh").read_text(encoding="utf-8")
     assert "set -euo pipefail" in initializer
     assert "INSTALL_TB=true UPGRADE_TB=false /usr/bin/start-tb-node.sh" in initializer
@@ -671,19 +713,10 @@ def test_thingsboard_native_database_inputs_and_file_marker_initialization():
     assert initializer.index("mkdir /data/.tb-installing") < initializer.index("INSTALL_TB=true UPGRADE_TB=false")
     assert initializer.index("touch /data/.tb-installed") > initializer.index("INSTALL_TB=true UPGRADE_TB=false")
     assert not (target / "src" / "InstallState.java").exists()
-    database = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert database == [{
-        "id": "postgres",
-        "providers": [
-            {"type": "internal", "service": "postgres", "driver": "postgresql"},
-            {"type": "external", "drivers": ["postgresql"]},
-        ],
-        "datasource": {
-            "SPRING_DATASOURCE_URL": "jdbc:postgresql://${host}:${port}/${name}",
-            "SPRING_DATASOURCE_USERNAME": "${users[*].user}",
-            "SPRING_DATASOURCE_PASSWORD": "${users[*].password}",
-        },
-    }]
+    database = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]["postgres"]
+    assert database["providers"] == [
+        {"type": "internal", "driver": "postgresql"}, {"type": "external", "drivers": ["postgresql"]},
+    ]
 
 
 @pytest.mark.parametrize("scenario", ["fresh_and_recreate", "installer_failure", "existing_marker", "interrupted_install"])
@@ -777,7 +810,8 @@ def test_all_declared_database_apps_pass_non_deployment_quality_gates():
     declared = []
     for path in sorted((REPO_ROOT / "apps").glob("*/variables.json")):
         variables = json.loads(path.read_text(encoding="utf-8"))
-        if not variables.get("database"):
+        has_v3_db = any(service.get("providers") for service in variables.get("services", {}).values())
+        if not has_v3_db and not variables.get("database"):
             continue
         declared.append(path.parent.name)
         report = check_app(path.parent.name)
@@ -902,7 +936,7 @@ def test_embedded_storage_apps_do_not_invent_database_services(app):
     ("xwiki", ["xwiki"], {"db": "mysql"}),
     ("sonarqube", ["app"], {"db": "postgresql"}),
     ("mattermost", ["mattermost"], {"postgres": "postgresql"}),
-    ("nextcloud", ["nextcloud"], {"db": "mysql"}),
+    ("nextcloud", ["nextcloud"], {"db": "postgresql"}),
     ("matomo", ["matomo"], {"mysql": "mysql"}),
     ("phpmyadmin", ["phpmyadmin"], {"db": "mariadb"}),
     ("thingsboard", ["thingsboard-ce"], {"postgres": "postgresql"}),
@@ -932,6 +966,7 @@ def test_embedded_storage_apps_do_not_invent_database_services(app):
 ])
 def test_standard_database_migrations_match_existing_inputs(app, consumers, expected_services):
     from libs.app import collect_app_info
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / app
     variables = json.loads((target / "variables.json").read_text(encoding="utf-8"))
@@ -949,6 +984,38 @@ def test_standard_database_migrations_match_existing_inputs(app, consumers, expe
             if sspec.get("providers")
             for b in (sspec.get("bindings") or [])
         }
+        assert inputs.isdisjoint({
+            "database__client", "DB_CLIENT", "MB_DB_TYPE", "MOODLE_DATABASE_TYPE",
+            "SEMAPHORE_DB_DIALECT", "KONG_DATABASE", "MM_SQLSETTINGS_DRIVERNAME", "DATABASE_TYPE",
+        })
+        if app == "kong":
+            assert variables["services"]["db"]["providers"] == [
+                {"type": "internal", "driver": "postgresql"},
+                {"type": "external", "drivers": ["postgresql"]},
+            ]
+        if app == "mattermost":
+            assert {"name": "MM_SQLSETTINGS_DATASOURCE", "value": "{url}?sslmode=disable&connect_timeout=10"} in (
+                variables["services"]["postgres"]["bindings"]
+            )
+        if app == "moodle":
+            database = variables["services"]["mariadb"]
+            assert database["databases"] == [{"source": "env", "value": "MYSQL_DATABASE"}]
+            assert {account["password"]["value"] for account in database["users"]} == {
+                "MYSQL_ROOT_PASSWORD", "MYSQL_PASSWORD",
+            }
+        rendered = render_instance(target, instance_id=f"{app}-check")
+        effective = set()
+        for consumer in consumers:
+            service = rendered["compose"]["services"][consumer]
+            env_files = service.get("env_file", [])
+            if ".env" in ([env_files] if isinstance(env_files, str) else env_files):
+                effective.update(key for key, value in rendered["env_map"].items() if value)
+            environment = service.get("environment") or {}
+            if isinstance(environment, list):
+                environment = dict(entry.split("=", 1) for entry in environment if "=" in entry)
+            effective.update(key for key, value in environment.items() if value)
+        assert inputs <= effective
+        return
     else:
         components = variables["database"]
         assert isinstance(components, list) and components
@@ -991,96 +1058,111 @@ def test_standard_database_migrations_match_existing_inputs(app, consumers, expe
 
 
 def test_mautic_database_declaration_uses_existing_consumers_and_independent_initialization():
+    from libs.services import render_instance
     from libs.validate import check_app
 
     target = REPO_ROOT / "apps" / "mautic"
-    database, = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
+    database = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]["db"]
     assert database["providers"] == [
-        {"type": "internal", "service": "db", "driver": "mysql"},
+        {"type": "internal", "driver": "mysql"},
         {"type": "external", "drivers": ["mysql"]},
     ]
-    assert database["datasource"] == {
-        "MAUTIC_DB_HOST": "${host}", "MAUTIC_DB_PORT": "${port}", "MAUTIC_DB_DATABASE": "${name}",
-        "MAUTIC_DB_USER": "${users[*].user}", "MAUTIC_DB_PASSWORD": "${users[*].password}",
-    }
-    services = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
-    assert services["db"]["environment"] == {
-        "MYSQL_DATABASE": "mautic", "MYSQL_USER": "mautic",
-        "MYSQL_PASSWORD": "${W9_POWER_PASSWORD}", "MYSQL_ROOT_PASSWORD": "${W9_POWER_PASSWORD}",
-    }
+    rendered = render_instance(target, instance_id="test-mautic")
+    services = rendered["compose"]["services"]
+    env = rendered["env_map"]
+    database_env = services["db"]["environment"]
+    assert env["MAUTIC_DB_HOST"] == "test-mautic-db"
+    assert env["MAUTIC_DB_PORT"] == "3306"
+    assert env["MAUTIC_DB_DATABASE"] == database_env["MYSQL_DATABASE"] == "mautic"
+    assert env["MAUTIC_DB_USER"] == database_env["MYSQL_USER"] == "mautic"
+    assert env["MAUTIC_DB_PASSWORD"] == database_env["MYSQL_PASSWORD"]
+    assert database_env["MYSQL_ROOT_PASSWORD"]
+    external = render_instance(target, instance_id="test-mautic", external_db={"db": {
+        "driver": "mysql", "host": "db.example", "port": 3307,
+        "database": "external_mautic", "user": "fixture", "password": "fixture-only",
+    }})
+    assert "db" not in external["compose"]["services"]
+    assert [external["env_map"][f"MAUTIC_DB_{suffix}"] for suffix in ("HOST", "PORT", "DATABASE", "USER", "PASSWORD")] == [
+        "db.example", "3307", "external_mautic", "fixture", "fixture-only",
+    ]
     report = check_app("mautic")
     assert report["structure"]["ok"] and report["policy"]["ok"] and report["database_metadata"]["ok"]
 
 
 def test_typo3_database_inputs_preserve_first_install_and_login_pair():
-    from dotenv import dotenv_values
+    from libs.services import render_instance
     from libs.validate import check_app
 
     target = REPO_ROOT / "apps" / "typo3"
     variables = json.loads((target / "variables.json").read_text(encoding="utf-8"))
-    database, = variables["database"]
+    database = variables["services"]["mysql"]
     assert database["providers"] == [
-        {"type": "internal", "service": "mysql", "driver": "mysql"},
+        {"type": "internal", "driver": "mysql"},
         {"type": "external", "drivers": ["mysql"]},
     ]
-    assert database["datasource"] == {
-        "TYPO3_DB_HOST": "${host}", "TYPO3_DB_PORT": "${port}", "TYPO3_DB_DBNAME": "${name}",
-        "TYPO3_DB_USERNAME": "${users[*].user}", "TYPO3_DB_PASSWORD": "${users[*].password}",
-    }
-    assert set(database["datasource"]) <= set(variables["env"]["first_startup_only"])
-    values = dotenv_values(target / ".env", interpolate=False)
-    assert values["W9_LOGIN_USER"] == "admin"
-    assert values["TYPO3_SETUP_ADMIN_USERNAME"] == "${W9_LOGIN_USER}"
-    assert values["TYPO3_SETUP_ADMIN_PASSWORD"] == "${W9_LOGIN_PASSWORD}"
-    assert values["TYPO3_DB_DRIVER"] == "mysqli" and "TYPO3_DB_DRIVER" not in database["datasource"]
-    services = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
-    assert services["mysql"]["environment"] == {
-        "MYSQL_DATABASE": "typo3", "MYSQL_USER": "typo3",
-        "MYSQL_PASSWORD": "${W9_POWER_PASSWORD}", "MYSQL_ROOT_PASSWORD": "${W9_POWER_PASSWORD}",
-    }
+    rendered = render_instance(target, instance_id="test-typo3")
+    values = rendered["env_map"]
+    database_env = rendered["compose"]["services"]["mysql"]["environment"]
+    assert values["TYPO3_DB_HOST"] == "test-typo3-mysql"
+    assert values["TYPO3_DB_PORT"] == "3306"
+    assert values["TYPO3_DB_DBNAME"] == database_env["MYSQL_DATABASE"] == "typo3"
+    assert values["TYPO3_DB_USERNAME"] == database_env["MYSQL_USER"] == "typo3"
+    assert values["TYPO3_DB_PASSWORD"] == database_env["MYSQL_PASSWORD"]
+    assert values["TYPO3_SETUP_ADMIN_USERNAME"] == "admin"
+    assert values["TYPO3_SETUP_ADMIN_PASSWORD"]
+    assert values["TYPO3_DB_DRIVER"] == "mysqli"
+    assert all(binding["name"] != "TYPO3_DB_DRIVER" for binding in database["bindings"])
     report = check_app("typo3")
     assert report["structure"]["ok"] and report["policy"]["ok"] and report["database_metadata"]["ok"]
 
 
 def test_dify_internal_database_sources_keep_main_and_plugin_databases_distinct():
+    from io import StringIO
+    from string import Template
+
     from dotenv import dotenv_values
+    from libs.services import render_instance
     from libs.validate import check_app
 
     target = REPO_ROOT / "apps" / "dify"
-    database, redis, vector = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert database["providers"] == [
-        {"type": "internal", "service": "db", "driver": "postgresql"},
-    ]
-    assert database["name"] == ["${POSTGRES_DB}", "${DB_PLUGIN_DATABASE}"]
-    assert database["users"] == [{"user": "postgres", "password": "${POSTGRES_PASSWORD}"}]
-    assert all("datasource" not in component for component in [database, redis, vector])
-    assert redis["providers"] == [{"type": "internal", "service": "redis", "driver": "redis"}]
-    assert redis["name"] == ["0", "1"] and "users" not in redis
-    assert vector == {
-        "id": "weaviate", "providers": [{"type": "internal", "service": "weaviate", "driver": "weaviate"}],
-    }
-    services = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    for service, driver in (("db", "postgresql"), ("redis", "redis"), ("weaviate", "weaviate")):
+        assert metadata[service]["providers"] == [{"type": "internal", "driver": driver}]
+        assert not metadata[service].get("bindings")
+    assert metadata["db"]["users"] == [{
+        "user": {"source": "literal", "value": "postgres"},
+        "password": {"source": "env", "value": "DB_PASSWORD"},
+    }]
+    password = "fixture-dify-only"
+    rendered = render_instance(target, instance_id="test-dify", existing_secrets={"DB_PASSWORD": password})
+    services = rendered["compose"]["services"]
+    values = dotenv_values(stream=StringIO(rendered["env_text"]))
     for consumer in ["api", "worker", "plugin_daemon"]:
+        environment = services[consumer]["environment"]
         for native_input in ["DB_HOST", "DB_PORT", "DB_USERNAME", "DB_PASSWORD"]:
-            assert services[consumer]["environment"][native_input] == "${" + native_input + "}"
-    for consumer in ["api", "worker"]:
-        assert services[consumer]["environment"]["DB_DATABASE"] == "${DB_DATABASE}"
-    assert services["plugin_daemon"]["environment"]["DB_DATABASE"] == "${DB_PLUGIN_DATABASE}"
-    assert services["db"]["environment"] == {
-        "PGUSER": "${PGUSER}", "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD}",
-        "POSTGRES_DB": "${POSTGRES_DB}", "PGDATA": "${PGDATA:-/var/lib/postgresql/data/pgdata}",
-    }
+            assert Template(environment[native_input]).substitute(values) == values[native_input]
+        database_input = "DB_PLUGIN_DATABASE" if consumer == "plugin_daemon" else "DB_DATABASE"
+        assert Template(environment["DB_DATABASE"]).substitute(values) == values[database_input]
+    database_env = services["db"]["environment"]
+    assert set(database_env) == {"PGUSER", "POSTGRES_PASSWORD", "POSTGRES_DB", "PGDATA"}
+    for name in ("PGUSER", "POSTGRES_PASSWORD", "POSTGRES_DB"):
+        assert Template(database_env[name]).substitute(values) == values[name]
+    assert database_env["PGDATA"] == "${PGDATA:-/var/lib/postgresql/data/pgdata}"
     assert "env_file" not in services["db"]
     assert "env_file" not in services["redis"]
-    assert services["redis"]["environment"] == {
-        "REDIS_PASSWORD": "${REDIS_PASSWORD}", "REDISCLI_AUTH": "${REDIS_PASSWORD:-difyai123456}",
-    }
-    values = dotenv_values(target / ".env", interpolate=False)
+    redis_env = services["redis"]["environment"]
+    assert set(redis_env) == {"REDIS_PASSWORD", "REDISCLI_AUTH"}
+    assert Template(redis_env["REDIS_PASSWORD"]).substitute(values) == values["REDIS_PASSWORD"]
+    assert redis_env["REDISCLI_AUTH"] == "${REDIS_PASSWORD:-difyai123456}"
+    assert values["DB_HOST"] == "test-dify-db"
     assert values["DB_PORT"] == "5432"
+    assert values["REDIS_HOST"] == "test-dify-redis"
     assert values["REDIS_PORT"] == "6379"
-    assert values["WEAVIATE_ENDPOINT"] == "http://${W9_ID}-weaviate:8080"
-    assert values["PGUSER"] == "${DB_USERNAME}" and values["POSTGRES_DB"] == "${DB_DATABASE}"
-    assert values["POSTGRES_PASSWORD"] == "${DB_PASSWORD}"
+    assert values["WEAVIATE_ENDPOINT"] == "http://test-dify-weaviate:8080"
+    assert values["PGUSER"] == values["DB_USERNAME"] == "postgres"
+    assert values["POSTGRES_DB"] == values["DB_DATABASE"] == "dify"
+    assert values["DB_PLUGIN_DATABASE"] == "dify_plugin"
+    assert values["POSTGRES_PASSWORD"] == values["REDIS_PASSWORD"] == values["DB_PASSWORD"] == password
     report = check_app("dify")
     assert report["structure"]["ok"] and report["policy"]["ok"] and report["database_metadata"]["ok"]
 
@@ -1139,14 +1221,15 @@ def test_graylog_declares_known_mongodb_without_guessing_managed_search_connecti
 
 def test_kibana_optional_backend_preserves_unconfigured_default_and_native_host_array():
     from dotenv import dotenv_values
+    from libs.services import render_instance
     from libs.validate import check_app
 
     target = REPO_ROOT / "apps" / "kibana"
-    database, = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert database == {
-        "id": "elasticsearch", "providers": [{"type": "external", "drivers": ["elasticsearch"]}],
-        "datasource": {"ELASTICSEARCH_HOSTS": '["${url}"]'},
-    }
+    database = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]["kibana"]
+    assert database["providers"] == [{"type": "external", "drivers": ["elasticsearch"]}]
+    assert database["bindings"] == [{"name": "ELASTICSEARCH_HOSTS", "value": '["{url}"]'}]
+    rendered = render_instance(target, instance_id="test-kibana")
+    assert "ELASTICSEARCH_HOSTS" not in rendered["env_map"]
     values = dotenv_values(target / ".env", interpolate=False)
     assert "ELASTICSEARCH_HOSTS" not in values
     assert "ELASTICSEARCH_SERVICEACCOUNTTOKEN" not in values
@@ -1160,32 +1243,43 @@ def test_kibana_optional_backend_preserves_unconfigured_default_and_native_host_
 
 
 def test_activepieces_database_initialization_is_independent_of_application_inputs():
-    from dotenv import dotenv_values
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "activepieces"
-    database, redis = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert database["providers"] == [
-        {"type": "internal", "service": "postgres", "driver": "postgresql"},
-        {"type": "external", "drivers": ["postgresql"]},
-    ]
-    assert database["datasource"] == {
-        "AP_POSTGRES_HOST": "${host}", "AP_POSTGRES_PORT": "${port}",
-        "AP_POSTGRES_DATABASE": "${name}", "AP_POSTGRES_USERNAME": "${users[*].user}",
-        "AP_POSTGRES_PASSWORD": "${users[*].password}",
-    }
-    services = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
+    instance = "activepieces-check"
+    retained = {"POSTGRES_PASSWORD": "retained-db-password", "AP_ENCRYPTION_KEY": "a" * 32}
+    internal = render_instance(target, instance_id=instance, existing_secrets=retained)
+    services = internal["compose"]["services"]
+    assert services["postgres"]["image"] == "pgvector/pgvector:0.8.0-pg14"
     assert services["postgres"]["environment"] == {
-        "POSTGRES_DB": "activepieces", "POSTGRES_USER": "postgres", "POSTGRES_PASSWORD": "${W9_POWER_PASSWORD}",
+        "POSTGRES_DB": "activepieces", "POSTGRES_USER": "postgres", "POSTGRES_PASSWORD": retained["POSTGRES_PASSWORD"],
     }
     assert "env_file" not in services["postgres"]
-    values = dotenv_values(target / ".env", interpolate=False)
-    assert values["AP_POSTGRES_DATABASE"] == "activepieces"
-    assert values["AP_POSTGRES_USERNAME"] == "postgres"
-    assert values["AP_POSTGRES_PASSWORD"] == "${W9_POWER_PASSWORD}"
-    assert values["AP_DB_TYPE"] == "POSTGRES" and "AP_DB_TYPE" not in database["datasource"]
-    assert redis["providers"] == [{"type": "internal", "service": "redis", "driver": "redis"}]
-    assert redis["users"] == []
     assert "command" not in services["redis"]
+    internal_env = internal["env_map"]
+    assert internal_env["AP_POSTGRES_HOST"] == f"{instance}-postgres"
+    assert internal_env["AP_POSTGRES_DATABASE"] == "activepieces"
+    assert internal_env["AP_POSTGRES_USERNAME"] == "postgres"
+    assert internal_env["AP_POSTGRES_PASSWORD"] == retained["POSTGRES_PASSWORD"]
+    assert internal_env["POSTGRES_PASSWORD"] == retained["POSTGRES_PASSWORD"]
+
+    external = render_instance(target, instance_id=instance, existing_secrets=retained, external_db={"postgres": {
+        "driver": "postgresql", "host": "db.example", "port": 5544, "database": "existing_db",
+        "user": "existing_user", "password": "external-password",
+    }})
+    assert "postgres" not in external["compose"]["services"]
+    assert "postgres_data" not in external["compose"]["volumes"]
+    assert "redis" in external["compose"]["services"]
+    for key, value in {
+        "AP_DB_TYPE": "POSTGRES", "AP_REDIS_HOST": f"{instance}-redis", "AP_REDIS_PORT": "6379",
+        "AP_ENCRYPTION_KEY": retained["AP_ENCRYPTION_KEY"],
+    }.items():
+        assert internal_env[key] == external["env_map"][key] == value
+    for key, value in {
+        "AP_POSTGRES_HOST": "db.example", "AP_POSTGRES_PORT": "5544", "AP_POSTGRES_DATABASE": "existing_db",
+        "AP_POSTGRES_USERNAME": "existing_user", "AP_POSTGRES_PASSWORD": "external-password",
+    }.items():
+        assert external["env_map"][key] == value
 
 
 def test_litellm_database_url_keeps_bundled_initialization_independent():
@@ -1226,105 +1320,111 @@ def test_litellm_database_url_keeps_bundled_initialization_independent():
 
 
 def test_lobehub_database_url_preserves_extensions_and_auxiliary_stores():
-    from dotenv import dotenv_values
+    from string import Template
+    from urllib.parse import unquote, urlsplit
+
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "lobehub"
-    database, redis = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    database, redis = metadata["postgresql"], metadata["redis"]
     assert database["providers"] == [
-        {"type": "internal", "service": "postgresql", "driver": "postgresql"},
+        {"type": "internal", "driver": "postgresql"},
         {"type": "external", "drivers": ["postgresql"]},
     ]
-    assert database["datasource"] == {
-        "DATABASE_URL": "postgresql://${users[*].user}:${users[*].password}@${host}:${port}/${name}",
-    }
-    services = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
-    assert services["postgresql"]["environment"] == {
-        "POSTGRES_DB": "${LOBE_DB_NAME}", "POSTGRES_USER": "postgres", "POSTGRES_PASSWORD": "${W9_POWER_PASSWORD}",
-    }
+    assert database["bindings"] == [{
+        "name": "DATABASE_URL", "value": "postgresql://{user}:{password}@{host}:{port}/{database}",
+    }]
+    rendered = render_instance(target, instance_id="test-lobehub")
+    services = rendered["compose"]["services"]
+    values = rendered["env_map"]
+    init = services["postgresql"]["environment"]
+    connection = urlsplit(values["DATABASE_URL"])
+    assert (connection.scheme, connection.hostname, connection.port) == ("postgresql", "test-lobehub-postgresql", 5432)
+    assert connection.path == "/lobechat"
+    assert Template(init["POSTGRES_DB"]).substitute(values) == "lobechat"
+    assert connection.username == init["POSTGRES_USER"] == "postgres"
+    assert unquote(connection.password) == Template(init["POSTGRES_PASSWORD"]).substitute(values)
     assert "env_file" not in services["postgresql"]
     assert services["postgresql"]["command"] == ["postgres", "-c", "shared_preload_libraries=pg_search,pg_cron"]
-    values = dotenv_values(target / ".env", interpolate=False)
-    assert values["DATABASE_URL"] == "postgresql://postgres:${W9_POWER_PASSWORD}@${W9_ID}-postgresql:5432/lobechat"
-    assert values["LOBE_DB_NAME"] == "lobechat"
-    assert redis["providers"] == [{"type": "internal", "service": "redis", "driver": "redis"}]
+    assert redis["providers"] == [{"type": "internal", "driver": "redis"}]
     assert redis["users"] == []
-    assert redis["datasource"] == {"REDIS_URL": "redis://${host}:${port}"}
+    assert values["REDIS_URL"] == "redis://test-lobehub-redis:6379"
     assert services["redis"]["command"] == "redis-server --save 60 1000 --appendonly yes"
     assert services["rustfs-init"]["depends_on"] == {"rustfs": {"condition": "service_healthy"}}
 
 
 def test_seafile_database_declaration_preserves_multiple_names_and_initialization():
+    from io import StringIO
+    from string import Template
+
     from dotenv import dotenv_values
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "seafile"
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    database, cache = components
+    services = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    database, cache = services["db"], services["redis"]
     assert database["providers"] == [
-        {"type": "internal", "service": "db", "driver": "mariadb"},
+        {"type": "internal", "driver": "mariadb"},
         {"type": "external", "drivers": ["mariadb", "mysql"]},
     ]
-    assert database["name"] == [
-        "${SEAFILE_MYSQL_DB_CCNET_DB_NAME}",
-        "${SEAFILE_MYSQL_DB_SEAFILE_DB_NAME}",
-        "${SEAFILE_MYSQL_DB_SEAHUB_DB_NAME}",
+    names = [f"SEAFILE_MYSQL_DB_{name}_DB_NAME" for name in ("CCNET", "SEAFILE", "SEAHUB")]
+    assert database["databases"] == [{"source": "env", "value": name} for name in names]
+    assert [(role["user"]["value"], role["password"]["value"], role["usage"]) for role in database["users"]] == [
+        ("root", "INIT_SEAFILE_MYSQL_ROOT_PASSWORD", ["initialization", "administration"]),
+        ("SEAFILE_MYSQL_DB_USER", "SEAFILE_MYSQL_DB_PASSWORD", ["application"]),
     ]
-    assert database["users"] == [
-        {"user": "root", "password": "${INIT_SEAFILE_MYSQL_ROOT_PASSWORD}", "usage": ["initialization", "administration"]},
-        {"user": "${SEAFILE_MYSQL_DB_USER}", "password": "${SEAFILE_MYSQL_DB_PASSWORD}", "usage": ["application"]},
-    ]
-    assert database["datasource"] == {
-        "SEAFILE_MYSQL_DB_HOST": "${host}",
-        "SEAFILE_MYSQL_DB_PORT": "${port}",
-        "SEAFILE_MYSQL_DB_USER": "${users[*].user}",
-        "SEAFILE_MYSQL_DB_PASSWORD": "${users[*].password}",
+    assert {binding["name"]: binding["value"] for binding in database["bindings"]} == {
+        "SEAFILE_MYSQL_DB_HOST": "{host}", "SEAFILE_MYSQL_DB_PORT": "{port}",
+        "SEAFILE_MYSQL_DB_USER": "{user}", "SEAFILE_MYSQL_DB_PASSWORD": "{password}",
     }
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
-    assert "MYSQL_ROOT_PASSWORD=${INIT_SEAFILE_MYSQL_ROOT_PASSWORD}" in compose["services"]["db"]["environment"]
-    values = dotenv_values(target / ".env", interpolate=False)
-    assert values["INIT_SEAFILE_MYSQL_ROOT_PASSWORD"] == "${W9_POWER_PASSWORD}"
-    assert values["SEAFILE_MYSQL_DB_PASSWORD"] == "${W9_POWER_PASSWORD}"
+    rendered = render_instance(target, instance_id="test-seafile")
+    compose = rendered["compose"]
+    values = dotenv_values(stream=StringIO(rendered["env_text"]))
+    init = dict(entry.split("=", 1) for entry in compose["services"]["db"]["environment"])
+    assert Template(init["MYSQL_ROOT_PASSWORD"]).substitute(values) == values["INIT_SEAFILE_MYSQL_ROOT_PASSWORD"]
+    assert values["SEAFILE_MYSQL_DB_PASSWORD"]
+    assert len({values[name] for name in names}) == 3 and all(values[name] for name in names)
+    assert values["SEAFILE_MYSQL_DB_HOST"] == "test-seafile-db"
     assert values["CACHE_PROVIDER"] == "redis"
-    assert cache["providers"] == [{"type": "internal", "service": "redis", "driver": "redis"}]
-    assert "users" not in cache
-    assert cache["datasource"] == {
-        "REDIS_HOST": "${host}", "REDIS_PORT": "${port}", "REDIS_PASSWORD": "${users[*].password}",
-    }
+    assert cache["providers"] == [{"type": "internal", "driver": "redis"}]
+    assert cache["users"] == []
+    assert (values["REDIS_HOST"], values["REDIS_PORT"], values["REDIS_PASSWORD"]) == ("test-seafile-redis", "6379", "")
     assert compose["services"]["redis"]["environment"] == ["REDIS_PASSWORD=${REDIS_PASSWORD}"]
     assert '--requirepass "$${REDIS_PASSWORD}"' in compose["services"]["redis"]["command"][-1]
 
 
 def test_umami_database_declaration_matches_script_created_account():
-    from dotenv import dotenv_values
-    from urllib.parse import urlsplit
+    from urllib.parse import unquote, urlsplit
+
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "umami"
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert len(components) == 1
-    database = components[0]
+    database = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]["postgresql"]
     assert database["providers"] == [
-        {"type": "internal", "service": "postgresql", "driver": "postgresql"},
+        {"type": "internal", "driver": "postgresql"},
         {"type": "external", "drivers": ["postgresql"]},
     ]
-    assert "name" not in database
-    assert database["users"] == [
-        {"user": "${POSTGRES_USER}", "password": "${POSTGRES_PASSWORD}", "usage": ["initialization", "administration"]},
-        {"user": "umami", "password": "${W9_RCODE}", "usage": ["application"]},
+    assert [(role["user"]["value"], role["password"]["value"], role["usage"]) for role in database["users"]] == [
+        ("POSTGRES_USER", "POSTGRES_PASSWORD", ["initialization", "administration"]),
+        ("umami", "POSTGRES_UMAMI_PASSWORD", ["application"]),
     ]
-    assert database["datasource"] == {"DATABASE_URL": "${url}"}
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
-    service = compose["services"]["postgresql"]
-    assert service["environment"] == {
-        "POSTGRES_DB": "umami", "POSTGRES_USER": "postgres",
-        "POSTGRES_PASSWORD": "${W9_POWER_PASSWORD}", "POSTGRES_UMAMI_PASSWORD": "${W9_RCODE}",
-    }
+    assert database["bindings"] == [{"name": "DATABASE_URL", "value": "{url}"}]
+    rendered = render_instance(target, instance_id="test-umami")
+    service = rendered["compose"]["services"]["postgresql"]
+    environment = service["environment"]
+    assert environment["POSTGRES_DB"] == "umami"
+    assert environment["POSTGRES_USER"] == "postgres"
+    assert environment["POSTGRES_PASSWORD"] != environment["POSTGRES_UMAMI_PASSWORD"]
     assert "./src/postgresql_init.sh:/docker-entrypoint-initdb.d/postgresql_init.sh" in service["volumes"]
     script = (target / "src" / "postgresql_init.sh").read_text(encoding="utf-8")
     assert '--username "$POSTGRES_USER"' in script
     assert "CREATE USER umami WITH PASSWORD '${POSTGRES_UMAMI_PASSWORD}'" in script
-    values = dotenv_values(target / ".env", interpolate=False)
+    values = rendered["env_map"]
     connection = urlsplit(values["DATABASE_URL"])
     assert connection.username == "umami"
-    assert connection.password == "${W9_RCODE}"
+    assert connection.hostname == "test-umami-postgresql"
+    assert unquote(connection.password) == environment["POSTGRES_UMAMI_PASSWORD"]
     assert connection.path == "/umami"
 
 
@@ -1381,27 +1481,29 @@ def test_odoo_database_declaration_preserves_dynamic_database_support():
 
 
 def test_langfuse_database_declaration_matches_internal_storage_sources():
-    from dotenv import dotenv_values
+    from string import Template
+
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "langfuse"
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert components == [
-        {"id": "postgres", "providers": [{"type": "internal", "service": "postgres", "driver": "postgresql"}]},
-        {"id": "clickhouse", "providers": [{"type": "internal", "service": "clickhouse", "driver": "clickhouse"}]},
-        {
-            "id": "redis", "providers": [{"type": "internal", "service": "redis", "driver": "redis"}],
-            "users": [{"user": "default", "password": "${REDIS_AUTH}", "usage": ["application"]}],
-        },
-    ]
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
-    services = compose["services"]
-    values = dotenv_values(target / ".env", interpolate=False)
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    assert {name: spec["providers"] for name, spec in metadata.items() if spec.get("providers")} == {
+        name: [{"type": "internal", "driver": driver}]
+        for name, driver in (("postgres", "postgresql"), ("clickhouse", "clickhouse"), ("redis", "redis"))
+    }
+    assert metadata["redis"]["users"] == [{
+        "user": {"source": "literal", "value": "default"},
+        "password": {"source": "env", "value": "REDIS_AUTH"}, "usage": ["application"],
+    }]
+    rendered = render_instance(target, instance_id="test-langfuse")
+    services = rendered["compose"]["services"]
+    values = rendered["env_map"]
     for service, keys in [
         ("postgres", ["POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"]),
         ("clickhouse", ["CLICKHOUSE_DB", "CLICKHOUSE_USER", "CLICKHOUSE_PASSWORD"]),
     ]:
         for key in keys:
-            assert services[service]["environment"][key] == "${" + key + "}"
+            assert Template(services[service]["environment"][key]).substitute(values) == values[key]
             assert values[key]
     assert "--requirepass ${REDIS_AUTH}" in services["redis"]["command"]
     assert "REDIS_AUTH" not in services["redis"].get("environment", {})
@@ -1409,37 +1511,33 @@ def test_langfuse_database_declaration_matches_internal_storage_sources():
 
 
 def test_vaultwarden_database_declaration_preserves_mysql_aliases_and_password_source():
-    from dotenv import dotenv_values
-    from urllib.parse import urlsplit
+    from string import Template
+    from urllib.parse import unquote, urlsplit
+
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "vaultwarden"
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert components == [{
-        "id": "mariadb",
-        "providers": [
-            {"type": "internal", "service": "mariadb", "driver": "mariadb"},
-            {"type": "external", "drivers": ["mysql", "mariadb"]},
-        ],
-        "name": ["${MYSQL_DATABASE}"],
-        "users": [
-            {"user": "root", "password": "${MYSQL_ROOT_PASSWORD}", "usage": ["administration"]},
-            {"user": "${MYSQL_USER}", "password": "${MYSQL_PASSWORD}", "usage": ["application"]},
-        ],
-        "datasource": {"DATABASE_URL": "mysql://${users[*].user}:${users[*].password}@${host}:${port}/${name}"},
-    }]
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
-    service = compose["services"]["mariadb"]
+    database = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]["mariadb"]
+    assert database["providers"] == [
+        {"type": "internal", "driver": "mariadb"}, {"type": "external", "drivers": ["mysql", "mariadb"]},
+    ]
+    assert [(role["user"]["value"], role["password"]["value"], role["usage"]) for role in database["users"]] == [
+        ("root", "MYSQL_ROOT_PASSWORD", ["initialization", "administration"]),
+        ("MYSQL_USER", "MYSQL_PASSWORD", ["application"]),
+    ]
+    assert database["bindings"] == [{"name": "DATABASE_URL", "value": "{url}"}]
+    rendered = render_instance(target, instance_id="test-vaultwarden")
+    service = rendered["compose"]["services"]["mariadb"]
     environment = dict(entry.split("=", 1) for entry in service["environment"])
-    assert environment == {
-        "MYSQL_ROOT_PASSWORD": "${W9_RCODE}", "MYSQL_PASSWORD": "${W9_RCODE}",
-        "MYSQL_DATABASE": "vaultwarden", "MYSQL_USER": "vaultwarden",
-    }
-    connection = urlsplit(dotenv_values(target / ".env", interpolate=False)["DATABASE_URL"])
+    assert environment["MYSQL_DATABASE"] == environment["MYSQL_USER"] == "vaultwarden"
+    values = rendered["env_map"]
+    connection = urlsplit(values["DATABASE_URL"])
     assert connection.scheme == "mysql"
     assert connection.username == environment["MYSQL_USER"]
-    assert connection.password == environment["MYSQL_PASSWORD"]
+    assert unquote(connection.password) == Template(environment["MYSQL_PASSWORD"]).substitute(values)
     assert connection.path == "/" + environment["MYSQL_DATABASE"]
-    assert connection.netloc.rsplit("@", 1)[1] == service["container_name"] + ":3306"
+    assert connection.hostname == "test-vaultwarden-mariadb"
+    assert connection.port == 3306
 
 
 @pytest.mark.parametrize("app,service,expected_datasource", [
@@ -1450,116 +1548,156 @@ def test_vaultwarden_database_declaration_preserves_mysql_aliases_and_password_s
     ("inngest", "postgresql", {"INNGEST_POSTGRES_URI": "${url}"}),
 ])
 def test_native_postgresql_declarations_keep_redis_independent(app, service, expected_datasource):
+    from io import StringIO
+    from string import Template
+    from urllib.parse import unquote, urlsplit
+
     from dotenv import dotenv_values
-    from urllib.parse import urlsplit
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / app
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    database, cache = components
-    assert database == {
-        "id": "postgres",
-        "providers": [
-            {"type": "internal", "service": service, "driver": "postgresql"},
-            {"type": "external", "drivers": ["postgresql"]},
-        ],
-        "datasource": expected_datasource,
-    }
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    assert metadata[service]["providers"] == [
+        {"type": "internal", "driver": "postgresql"},
+        {"type": "external", "drivers": ["postgresql"]},
+    ]
+    expected_inputs = set(expected_datasource)
+    if app == "chatwoot":
+        expected_inputs.add("POSTGRES_PORT")
+    assert {binding["name"] for binding in metadata[service]["bindings"]} == expected_inputs
     cache_input = "REDIS_URL" if app == "chatwoot" else "INNGEST_REDIS_URI"
-    assert cache == {
-        "id": "redis", "providers": [{"type": "internal", "service": "redis", "driver": "redis"}],
-        "users": [], "datasource": {cache_input: "redis://${host}:${port}"},
-    }
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
+    assert metadata["redis"]["providers"] == [{"type": "internal", "driver": "redis"}]
+    assert metadata["redis"]["users"] == []
+    assert metadata["redis"]["bindings"] == [{"name": cache_input, "value": "redis://{host}:{port}"}]
+    rendered = render_instance(target, instance_id=f"test-{app}")
+    compose = rendered["compose"]
     environment = compose["services"][service]["environment"]
     if isinstance(environment, list):
         environment = dict(entry.split("=", 1) for entry in environment)
-    assert environment["POSTGRES_DB"] == app
-    assert environment["POSTGRES_PASSWORD"] == "${W9_POWER_PASSWORD}"
-    values = dotenv_values(target / ".env", interpolate=False)
+    values = dotenv_values(stream=StringIO(rendered["env_text"]))
+    init = {key: Template(str(environment[key])).substitute(values) for key in ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD")}
+    assert init["POSTGRES_DB"] == app
+    consumer = compose["services"]["inngest" if app == "inngest" else "rails"]
+    assert consumer["env_file"] == ".env"
+    native = consumer.get("environment", {})
+    if isinstance(native, list):
+        native = dict(entry.split("=", 1) for entry in native)
+
+    def effective(key):
+        return Template(str(native.get(key, values.get(key, "")))).substitute(values)
+
     if app == "chatwoot":
-        assert values["POSTGRES_HOST"] == compose["services"][service]["container_name"]
-        assert values["POSTGRES_DATABASE"] == environment["POSTGRES_DB"]
-        assert values["POSTGRES_USERNAME"] == environment["POSTGRES_USER"]
-        assert values["POSTGRES_PASSWORD"] == environment["POSTGRES_PASSWORD"]
+        assert compose["services"]["sidekiq"]["env_file"] == ".env"
+        assert effective("POSTGRES_HOST") == f"test-{app}-{service}"
+        assert effective("POSTGRES_PORT") == "5432"
+        assert effective("POSTGRES_DATABASE") == init["POSTGRES_DB"]
+        assert effective("POSTGRES_USERNAME") == init["POSTGRES_USER"]
+        assert effective("POSTGRES_PASSWORD") == init["POSTGRES_PASSWORD"]
     else:
-        connection = urlsplit(values["INNGEST_POSTGRES_URI"])
-        assert connection.username == environment["POSTGRES_USER"]
-        assert connection.password == environment["POSTGRES_PASSWORD"]
-        assert connection.path == "/" + environment["POSTGRES_DB"]
+        connection = urlsplit(effective("INNGEST_POSTGRES_URI"))
+        assert connection.hostname == f"test-{app}-{service}"
+        assert unquote(connection.username) == init["POSTGRES_USER"]
+        assert unquote(connection.password) == init["POSTGRES_PASSWORD"]
+        assert connection.path == "/" + init["POSTGRES_DB"]
         assert not connection.query
-    assert urlsplit(values[cache_input]).password is None
+    assert effective(cache_input) == f"redis://test-{app}-redis:6379"
     assert "--requirepass" not in json.dumps(compose["services"]["redis"].get("command", []))
+    external = render_instance(target, instance_id=f"test-{app}", external_db={service: {
+        "driver": "postgresql", "host": "fixture.example", "database": "fixture", "user": "fixture", "password": "fixture-only",
+    }})
+    assert "redis" in external["compose"]["services"]
+    assert service not in external["compose"]["services"]
 
 
 def test_zentao_database_declaration_matches_root_only_native_inputs():
-    from dotenv import dotenv_values
+    from string import Template
+
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "zentao"
-    database = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"][0]
+    database = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]["mysql"]
     assert database["providers"] == [
-        {"type": "internal", "service": "mysql", "driver": "mysql"},
+        {"type": "internal", "driver": "mysql"},
         {"type": "external", "drivers": ["mysql"]},
     ]
     assert database["users"] == [
-        {"user": "root", "password": "${MYSQL_ROOT_PASSWORD}", "usage": ["application", "administration"]},
+        {"user": {"source": "literal", "value": "root"},
+         "password": {"source": "env", "value": "MYSQL_ROOT_PASSWORD"},
+         "usage": ["application", "administration"]},
     ]
-    assert database["datasource"] == {
-        "ZT_MYSQL_HOST": "${host}", "ZT_MYSQL_PORT": "${port}", "ZT_MYSQL_DB": "${name}",
-        "ZT_MYSQL_USER": "${users[*].user}", "ZT_MYSQL_PASSWORD": "${users[*].password}",
-    }
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
-    environment = compose["services"]["mysql"]["environment"]
-    assert environment == {"MYSQL_DATABASE": "zentao", "MYSQL_ROOT_PASSWORD": "${W9_POWER_PASSWORD}"}
-    values = dotenv_values(target / ".env", interpolate=False)
+    rendered = render_instance(target, instance_id="test-zentao")
+    environment = rendered["compose"]["services"]["mysql"]["environment"]
+    assert set(environment) == {"MYSQL_DATABASE", "MYSQL_ROOT_PASSWORD"}
+    values = rendered["env_map"]
+    assert values["ZT_MYSQL_HOST"] == "test-zentao-mysql"
+    assert values["ZT_MYSQL_PORT"] == "3306"
     assert values["ZT_MYSQL_USER"] == "root"
-    assert values["ZT_MYSQL_DB"] == environment["MYSQL_DATABASE"]
-    assert values["ZT_MYSQL_PASSWORD"] == environment["MYSQL_ROOT_PASSWORD"]
+    assert values["ZT_MYSQL_DB"] == environment["MYSQL_DATABASE"] == "zentao"
+    assert values["ZT_MYSQL_PASSWORD"] == Template(environment["MYSQL_ROOT_PASSWORD"]).substitute(values)
 
 
 def test_zulip_database_declaration_preserves_authenticated_redis_source():
+    from io import StringIO
+    from string import Template
+
+    from dotenv import dotenv_values
+    from libs.services import render_instance
+
     target = REPO_ROOT / "apps" / "zulip"
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert components == [
-        {"id": "postgres", "providers": [{"type": "internal", "service": "database", "driver": "postgresql"}]},
-        {"id": "redis", "providers": [{"type": "internal", "service": "redis", "driver": "redis"}]},
-    ]
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
-    redis = compose["services"]["redis"]
-    assert redis["environment"]["REDIS_PASSWORD"] == "${W9_POWER_PASSWORD}"
+    services = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    assert services["database"]["providers"] == [{"type": "internal", "driver": "postgresql"}]
+    assert services["redis"]["providers"] == [{"type": "internal", "driver": "redis"}]
+    password = "fixture-zulip-redis-only"
+    rendered = render_instance(target, instance_id="test-zulip", existing_secrets={"SECRETS_postgres_password": password})
+    values = dotenv_values(stream=StringIO(rendered["env_text"]))
+    compose = rendered["compose"]["services"]
+    redis = compose["redis"]
+    assert Template(redis["environment"]["REDIS_PASSWORD"]).substitute(values) == password
+    assert Template(compose["database"]["environment"]["POSTGRES_PASSWORD"]).substitute(values) == password
+    assert Template(compose["memcached"]["environment"]["MEMCACHED_PASSWORD"]).substitute(values) == password
+    assert compose["zulip"]["env_file"] == ".env"
+    assert values["SECRETS_redis_password"] == values["SECRETS_memcached_password"] == password
     assert "requirepass '$$REDIS_PASSWORD'" in redis["command"][-1]
-    database_types = json.loads((REPO_ROOT / "metadata" / "database-types.json").read_text(encoding="utf-8"))
-    assert database_types["redis"]["users"] == [{
+    assert services["redis"]["users"] == [{
         "user": {"source": "literal", "value": "default"},
-        "password": {"source": "env", "value": "REDIS_PASSWORD"},
+        "password": {"source": "env", "value": "SECRETS_postgres_password"},
         "usage": ["application"],
     }]
 
 
 def test_ckan_database_declaration_matches_multiple_roles_and_script_created_names():
-    from dotenv import dotenv_values
+    from io import StringIO
     from urllib.parse import urlsplit
 
+    from dotenv import dotenv_values
+    from libs.services import render_instance
+
     target = REPO_ROOT / "apps" / "ckan"
-    database, search, cache = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert database["name"] == ["${CKAN_POSTGRES_DB}", "${CKAN_DATASTORE_POSTGRES_DB}", "ckan_test", "datastore_test"]
-    assert database["users"] == [
-        {"user": "${POSTGRES_USER}", "password": "${POSTGRES_PASSWORD}", "usage": ["initialization", "administration"]},
-        {"user": "${CKAN_POSTGRES_USER}", "password": "${CKAN_POSTGRES_USER_PWD}", "usage": ["application"]},
-        {"user": "${CKAN_DATASTORE_POSTGRES_WRITE_USER}", "password": "${CKAN_DATASTORE_POSTGRES_WRITE_PWD}", "usage": ["application"]},
-        {"user": "${CKAN_DATASTORE_POSTGRES_READ_USER}", "password": "${CKAN_DATASTORE_POSTGRES_READ_PWD}", "usage": ["application"]},
+    services = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    database, search, cache = services["db"], services["solr"], services["redis"]
+    assert [(item["source"], item["value"]) for item in database["databases"]] == [
+        ("env", "CKAN_POSTGRES_DB"), ("env", "CKAN_DATASTORE_POSTGRES_DB"),
+        ("literal", "ckan_test"), ("literal", "datastore_test"),
+    ]
+    assert [(role["user"]["value"], role["password"]["value"], role["usage"]) for role in database["users"]] == [
+        ("POSTGRES_USER", "POSTGRES_PASSWORD", ["initialization", "administration"]),
+        ("CKAN_POSTGRES_USER", "CKAN_POSTGRES_USER_PWD", ["application"]),
+        ("CKAN_DATASTORE_POSTGRES_WRITE_USER", "CKAN_DATASTORE_POSTGRES_WRITE_PWD", ["application"]),
+        ("CKAN_DATASTORE_POSTGRES_READ_USER", "CKAN_DATASTORE_POSTGRES_READ_PWD", ["application"]),
     ]
     assert database["providers"] == [
-        {"type": "internal", "service": "db", "driver": "postgresql"},
+        {"type": "internal", "driver": "postgresql"},
         {"type": "external", "drivers": ["postgresql"]},
     ]
-    values = dotenv_values(target / ".env", interpolate=False)
+    rendered = render_instance(target, instance_id="test-ckan")
+    values = dotenv_values(stream=StringIO(rendered["env_text"]))
     for native_input, user, password, name in [
         ("CKAN_SQLALCHEMY_URL", "CKAN_POSTGRES_USER", "CKAN_POSTGRES_USER_PWD", "CKAN_POSTGRES_DB"),
         ("CKAN_DATASTORE_WRITE_URL", "CKAN_DATASTORE_POSTGRES_WRITE_USER", "CKAN_DATASTORE_POSTGRES_WRITE_PWD", "CKAN_DATASTORE_POSTGRES_DB"),
         ("CKAN_DATASTORE_READ_URL", "CKAN_DATASTORE_POSTGRES_READ_USER", "CKAN_DATASTORE_POSTGRES_READ_PWD", "CKAN_DATASTORE_POSTGRES_DB"),
     ]:
-        assert database["datasource"][native_input] == "postgresql://${users[*].user}:${users[*].password}@${host}:${port}/${name}"
         connection = urlsplit(values[native_input])
+        assert connection.hostname == "test-ckan-db"
         assert connection.username == values[user]
         assert connection.password == values[password]
         assert connection.path == "/" + values[name]
@@ -1569,75 +1707,90 @@ def test_ckan_database_declaration_matches_multiple_roles_and_script_created_nam
     tests = (scripts / "30_setup_test_databases.sh").read_text(encoding="utf-8")
     assert "CREATE DATABASE ckan_test" in tests
     assert "CREATE DATABASE datastore_test" in tests
-    assert search["providers"] == [{"type": "internal", "service": "solr", "driver": "solr"}]
-    assert search["name"] == ["ckan"] and search["users"] == []
-    assert search["datasource"] == {"CKAN_SOLR_URL": "http://${host}:${port}/solr/${name}"}
-    assert urlsplit(values["CKAN_SOLR_URL"]).path == "/solr/ckan"
-    assert cache["providers"] == [{"type": "internal", "service": "redis", "driver": "redis"}]
+    assert search["providers"] == [{"type": "internal", "driver": "solr"}]
+    assert search["databases"] == [{"source": "literal", "value": "ckan"}] and search["users"] == []
+    assert values["CKAN_SOLR_URL"] == "http://test-ckan-solr:8983/solr/ckan"
+    assert cache["providers"] == [{"type": "internal", "driver": "redis"}]
     assert cache["users"] == []
-    assert cache["name"] == ["1", "${CKAN__HARVEST__MQ__REDIS_DB}"]
+    assert cache["databases"] == [{"source": "literal", "value": "1"}, {"source": "env", "value": "CKAN__HARVEST__MQ__REDIS_DB"}]
     assert values["CKAN__HARVEST__MQ__REDIS_DB"]
     assert urlsplit(values["CKAN_REDIS_URL"]).path == "/1"
 
 
 def test_zammad_database_declaration_matches_bootstrap_role_and_search_security():
-    from dotenv import dotenv_values
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "zammad"
-    database, search, cache = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert database["name"] == ["${ZAMMAD_DB}"]
-    assert database["users"] == [
-        {"user": "${POSTGRES_USER}", "password": "${POSTGRES_PASSWORD}", "usage": ["initialization", "administration"]},
-        {"user": "${ZAMMAD_DB_USER}", "password": "${ZAMMAD_DB_PASS}", "usage": ["application"]},
+    services = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    database = services["zammad-postgresql"]
+    search = services["zammad-elasticsearch"]
+    cache = services["zammad-redis"]
+    assert database["databases"] == [{"source": "env", "value": "ZAMMAD_DB"}]
+    assert [(role["user"]["value"], role["password"]["value"], role["usage"]) for role in database["users"]] == [
+        ("POSTGRES_USER", "POSTGRES_PASSWORD", ["initialization", "administration"]),
+        ("ZAMMAD_DB_USER", "ZAMMAD_DB_PASS", ["application"]),
     ]
     assert database["providers"] == [
-        {"type": "internal", "service": "zammad-postgresql", "driver": "postgresql"},
+        {"type": "internal", "driver": "postgresql"},
         {"type": "external", "drivers": ["postgresql"]},
     ]
-    assert database["datasource"] == {
-        "POSTGRESQL_HOST": "${host}", "POSTGRESQL_PORT": "${port}", "POSTGRESQL_DB": "${name}",
-        "POSTGRESQL_USER": "${users[*].user}", "POSTGRESQL_PASS": "${users[*].password}",
-    }
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
+    rendered = render_instance(target, instance_id="test-zammad")
+    compose = rendered["compose"]
     environment = compose["services"]["zammad-postgresql"]["environment"]
-    values = dotenv_values(target / ".env", interpolate=False)
-    assert values["POSTGRESQL_DB"] == environment["ZAMMAD_DB"]
+    values = rendered["env_map"]
+    assert values["POSTGRESQL_HOST"] == "test-zammad-zammad-postgresql"
+    assert values["POSTGRESQL_PORT"] == "5432"
+    assert values["POSTGRESQL_DB"] == environment["ZAMMAD_DB"] == "zammad_production"
     assert values["POSTGRESQL_USER"] == environment["ZAMMAD_DB_USER"]
-    assert values["POSTGRESQL_PASS"] == environment["ZAMMAD_DB_PASS"] == "${W9_RCODE}"
+    assert values["POSTGRESQL_PASS"] == environment["ZAMMAD_DB_PASS"]
+    assert values["POSTGRESQL_PASS"] != environment["POSTGRES_PASSWORD"]
+    external = render_instance(target, instance_id="test-zammad", external_db={"zammad-postgresql": {
+        "driver": "postgresql", "host": "db.example", "port": 6543,
+        "database": "external_zammad", "user": "fixture", "password": "fixture-only",
+    }})
+    assert "zammad-postgresql" not in external["compose"]["services"]
+    assert [external["env_map"][f"POSTGRESQL_{suffix}"] for suffix in ("HOST", "PORT", "DB", "USER", "PASS")] == [
+        "db.example", "6543", "external_zammad", "fixture", "fixture-only",
+    ]
     script = (target / "src" / "postgresql_init.sh").read_text(encoding="utf-8")
     assert '--variable role="${ZAMMAD_DB_USER}"' in script
     assert '--variable pass="${ZAMMAD_DB_PASS}"' in script
     assert '--variable db="${ZAMMAD_DB}"' in script
-    assert search["providers"] == [{"type": "internal", "service": "zammad-elasticsearch", "driver": "elasticsearch"}]
-    assert search["users"] == []
+    assert search["providers"] == [{"type": "internal", "driver": "elasticsearch"}]
+    assert not search.get("users")
     assert compose["services"]["zammad-elasticsearch"]["environment"]["xpack.security.enabled"] == "false"
-    assert "ELASTICSEARCH_SCHEMA" not in search["datasource"]
-    assert cache["providers"] == [{"type": "internal", "service": "zammad-redis", "driver": "redis"}]
-    assert cache["users"] == []
+    assert values["ELASTICSEARCH_HOST"] == "test-zammad-zammad-elasticsearch"
+    assert all(binding["name"] != "ELASTICSEARCH_SCHEMA" for binding in search.get("bindings", []))
+    assert cache["providers"] == [{"type": "internal", "driver": "redis"}]
+    assert not cache.get("users")
+    assert values["REDIS_URL"] == "redis://test-zammad-zammad-redis:6379"
     assert "--requirepass" not in json.dumps(compose["services"]["zammad-redis"].get("command", []))
 
 
 def test_supabase_database_declaration_matches_current_base_stack_roles_and_shared_database_instance():
+    from libs.services import render_instance
+
     target = REPO_ROOT / "apps" / "supabase"
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert len(components) == 1
-    database = components[0]
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    assert {name for name, spec in metadata.items() if spec.get("providers")} == {"db"}
+    database = metadata["db"]
     assert database["providers"] == [
-        {"type": "internal", "service": "db", "driver": "postgresql"},
+        {"type": "internal", "driver": "postgresql"},
     ]
-    assert database["name"] == ["${POSTGRES_DB}", "_supabase"]
-    assert "datasource" not in database
-    accounts = {account["user"]: account for account in database["users"]}
+    assert not database.get("bindings")
+    accounts = {account["user"]["value"]: account.get("usage", []) for account in database["users"]}
     assert len(accounts) == len(database["users"]) == 7
+    assert all(account["user"]["source"] == "literal" for account in database["users"])
+    assert all(account["password"] == {"source": "env", "value": "POSTGRES_PASSWORD"} for account in database["users"])
     assert accounts == {
-        "postgres": {"user": "postgres", "password": "${POSTGRES_PASSWORD}", "usage": ["application", "administration"]},
-        "supabase_admin": {"user": "supabase_admin", "password": "${POSTGRES_PASSWORD}", "usage": ["application"]},
-        "authenticator": {"user": "authenticator", "password": "${POSTGRES_PASSWORD}", "usage": ["application"]},
-        "pgbouncer": {"user": "pgbouncer", "password": "${POSTGRES_PASSWORD}", "usage": ["application"]},
-        "supabase_auth_admin": {"user": "supabase_auth_admin", "password": "${POSTGRES_PASSWORD}", "usage": ["application"]},
-        "supabase_functions_admin": {"user": "supabase_functions_admin", "password": "${POSTGRES_PASSWORD}"},
-        "supabase_storage_admin": {"user": "supabase_storage_admin", "password": "${POSTGRES_PASSWORD}", "usage": ["application"]},
+        "postgres": ["application", "administration"], "supabase_admin": ["application"],
+        "authenticator": ["application"], "pgbouncer": ["application"], "supabase_auth_admin": ["application"],
+        "supabase_functions_admin": [], "supabase_storage_admin": ["application"],
     }
+    password = "fixture-supabase-only"
+    rendered = render_instance(target, instance_id="test-supabase", existing_secrets={"POSTGRES_PASSWORD": password})
+    assert rendered["env_map"]["POSTGRES_PASSWORD"] == password
+    assert rendered["compose"]["services"]["db"]["environment"]["POSTGRES_PASSWORD"] == password
     compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
     services = compose["services"]
     assert services["db"]["environment"]["POSTGRES_DB"] == services["db"]["environment"]["PGDATABASE"] == "${POSTGRES_DB}"
@@ -1678,41 +1831,42 @@ def test_supabase_database_declaration_matches_current_base_stack_roles_and_shar
     assert '"db_user" => "pgbouncer"' in pooler
     assert '"db_password" => System.get_env("POSTGRES_PASSWORD")' in pooler
     assert "\\c _supabase" in (scripts / "pooler.sql").read_text(encoding="utf-8")
-    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))
-    assert metadata["env"]["first_startup_only"] == ["POSTGRES_PASSWORD"]
-    assert "external databases are not offered" in metadata["help"]["db"]
     readme = (target / "README.md").read_text(encoding="utf-8")
     assert "Note: `POSTGRES_PASSWORD`" in readme
     assert "does not offer external databases" in readme
 
 
 def test_superset_database_declaration_matches_script_created_databases_and_accounts():
+    from io import StringIO
+    from string import Template
+
     from dotenv import dotenv_values
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "superset"
-    database, cache = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    database, cache = metadata["db"], metadata["redis"]
     assert database["providers"] == [
-        {"type": "internal", "service": "db", "driver": "postgresql"},
+        {"type": "internal", "driver": "postgresql"},
         {"type": "external", "drivers": ["postgresql"]},
     ]
-    assert database["name"] == ["${POSTGRES_DB}", "${EXAMPLES_DB}", "superset_cypress"]
-    assert database["users"] == [
-        {"user": "${POSTGRES_USER}", "password": "${POSTGRES_PASSWORD}", "usage": ["application", "initialization", "administration"]},
-        {"user": "${EXAMPLES_USER}", "password": "${EXAMPLES_PASSWORD}", "usage": ["application"]},
+    assert [(item["source"], item["value"]) for item in database["databases"]] == [
+        ("env", "POSTGRES_DB"), ("env", "EXAMPLES_DB"), ("literal", "superset_cypress"),
     ]
-    assert database["datasource"] == {
-        "DATABASE_HOST": "${host}", "DATABASE_PORT": "${port}", "DATABASE_DB": "${name}",
-        "DATABASE_USER": "${users[*].user}", "DATABASE_PASSWORD": "${users[*].password}",
-        "EXAMPLES_HOST": "${host}", "EXAMPLES_PORT": "${port}", "EXAMPLES_DB": "${name}",
-        "EXAMPLES_USER": "${users[*].user}", "EXAMPLES_PASSWORD": "${users[*].password}",
-    }
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
-    initialization = compose["services"]["db"]["environment"]
-    assert initialization == [
-        "POSTGRES_DB=${POSTGRES_DB}", "POSTGRES_USER=${POSTGRES_USER}", "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}",
-        "EXAMPLES_DB=examples", "EXAMPLES_HOST=${W9_ID}-postgresql", "EXAMPLES_USER=examples",
-        "EXAMPLES_PASSWORD=${W9_POWER_PASSWORD}", "EXAMPLES_PORT=5432",
+    assert [(role["user"]["value"], role["password"]["value"], role["usage"]) for role in database["users"]] == [
+        ("POSTGRES_USER", "POSTGRES_PASSWORD", ["application", "initialization", "administration"]),
+        ("EXAMPLES_USER", "EXAMPLES_PASSWORD", ["application"]),
     ]
+    rendered = render_instance(target, instance_id="test-superset")
+    compose = rendered["compose"]
+    values = dotenv_values(stream=StringIO(rendered["env_text"]))
+    initialization = dict(entry.split("=", 1) for entry in compose["services"]["db"]["environment"])
+    for prefix, consumer, expected in (("POSTGRES", "DATABASE", "superset"), ("EXAMPLES", "EXAMPLES", "examples")):
+        for suffix in ("DB", "USER", "PASSWORD"):
+            assert Template(initialization[f"{prefix}_{suffix}"]).substitute(values) == values[f"{consumer}_{suffix}"]
+        assert values[f"{consumer}_DB"] == values[f"{consumer}_USER"] == expected
+        assert values[f"{consumer}_HOST"] == "test-superset-db"
+        assert values[f"{consumer}_PORT"] == "5432"
     assert "./src/docker/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d" in compose["services"]["db"]["volumes"]
     scripts = target / "src" / "docker" / "docker-entrypoint-initdb.d"
     examples = (scripts / "examples-init.sh").read_text(encoding="utf-8")
@@ -1720,17 +1874,13 @@ def test_superset_database_declaration_matches_script_created_databases_and_acco
     assert "CREATE DATABASE ${EXAMPLES_DB}" in examples
     assert "CREATE DATABASE superset_cypress" in (scripts / "cypress-init.sh").read_text(encoding="utf-8")
     configuration = (target / "src" / "docker" / "pythonpath_dev" / "superset_config.py").read_text(encoding="utf-8")
-    for native_input in database["datasource"]:
+    for native_input in (f"{prefix}_{suffix}" for prefix in ("DATABASE", "EXAMPLES") for suffix in ("HOST", "PORT", "DB", "USER", "PASSWORD")):
         assert 'os.getenv("' + native_input + '"' in configuration
-    values = dotenv_values(target / ".env", interpolate=False)
-    assert values["POSTGRES_DB"] == values["DATABASE_DB"] == "superset"
-    assert values["POSTGRES_USER"] == values["DATABASE_USER"] == "superset"
-    assert values["POSTGRES_PASSWORD"] == values["DATABASE_PASSWORD"] == values["EXAMPLES_PASSWORD"] == "${W9_POWER_PASSWORD}"
     assert "/app/docker/pythonpath_dev" in values["PYTHONPATH"].split(":")
-    assert cache == {
-        "id": "redis", "providers": [{"type": "internal", "service": "redis", "driver": "redis"}],
-        "name": ["0", "1"], "users": [], "datasource": {"REDIS_HOST": "${host}", "REDIS_PORT": "${port}"},
-    }
+    assert cache["providers"] == [{"type": "internal", "driver": "redis"}]
+    assert cache["databases"] == [{"source": "literal", "value": name} for name in ("0", "1")]
+    assert cache["users"] == []
+    assert (values["REDIS_HOST"], values["REDIS_PORT"]) == ("test-superset-redis", "6379")
     assert 'os.getenv("REDIS_CELERY_DB", "0")' in configuration
     assert 'os.getenv("REDIS_RESULTS_DB", "1")' in configuration
     assert not {"REDIS_CELERY_DB", "REDIS_RESULTS_DB"} & values.keys()
@@ -1867,39 +2017,44 @@ elif command == "bench":
 
 
 def test_canvas_database_inputs_match_templates_with_independent_initialization():
-    from dotenv import dotenv_values
+    from io import StringIO
+    from string import Template
     from urllib.parse import urlsplit
 
+    from dotenv import dotenv_values
+    from libs.services import render_instance
+
     target = REPO_ROOT / "apps" / "canvas"
-    database, cache = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    database, cache = metadata["postgresql"], metadata["redis"]
     assert database["providers"] == [
-        {"type": "internal", "service": "postgresql", "driver": "postgresql"},
+        {"type": "internal", "driver": "postgresql"},
         {"type": "external", "drivers": ["postgresql"]},
     ]
-    assert database["datasource"] == {
-        "CANVAS_DATABASE_HOST": "${host}", "CANVAS_DATABASE_USERNAME": "${users[*].user}",
-        "CANVAS_DATABASE_PRODUCTION": "${name}", "POSTGRES_PASSWORD": "${users[*].password}",
+    bindings = {binding["name"]: binding["value"] for binding in database["bindings"]}
+    assert bindings == {
+        "CANVAS_DATABASE_HOST": "{host}", "CANVAS_DATABASE_USERNAME": "{user}",
+        "CANVAS_DATABASE_PRODUCTION": "{database}", "POSTGRES_PASSWORD": "{password}",
     }
     configuration = (target / "src" / "database.yml").read_text(encoding="utf-8")
-    for native_input in database["datasource"]:
+    for native_input in bindings:
         assert "ENV.fetch('" + native_input + "'" in configuration
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
-    assert compose["services"]["postgresql"]["environment"] == {
-        "POSTGRES_PASSWORD": "${W9_POWER_PASSWORD}", "POSTGRES_DB": "${POSTGRES_DB}", "POSTGRES_USER": "${POSTGRES_USER}",
-    }
+    rendered = render_instance(target, instance_id="test-canvas")
+    compose = rendered["compose"]
+    init = compose["services"]["postgresql"]["environment"]
+    assert set(init) == {"POSTGRES_PASSWORD", "POSTGRES_DB", "POSTGRES_USER"}
     assert "env_file" not in compose["services"]["postgresql"]
-    values = dotenv_values(target / ".env", interpolate=False)
-    assert values["CANVAS_DATABASE_PRODUCTION"] == values["POSTGRES_DB"]
-    assert values["CANVAS_DATABASE_USERNAME"] == values["POSTGRES_USER"]
-    assert values["POSTGRES_PASSWORD"] == "${W9_POWER_PASSWORD}"
-    assert cache == {
-        "id": "redis", "providers": [{"type": "internal", "service": "redis", "driver": "redis"}],
-        "users": [], "datasource": {"CANVAS_REDIS_URL": "redis://${host}:${port}"},
-    }
+    values = dotenv_values(stream=StringIO(rendered["env_text"]))
+    assert values["CANVAS_DATABASE_HOST"] == "test-canvas-postgresql"
+    assert values["CANVAS_DATABASE_PRODUCTION"] == Template(init["POSTGRES_DB"]).substitute(values)
+    assert values["CANVAS_DATABASE_USERNAME"] == Template(init["POSTGRES_USER"]).substitute(values)
+    assert values["POSTGRES_PASSWORD"] == Template(init["POSTGRES_PASSWORD"]).substitute(values)
+    assert cache["providers"] == [{"type": "internal", "driver": "redis"}]
     assert compose["services"]["redis"]["command"] == ["redis-server", "--appendonly", "yes"]
     assert "ENV.fetch('CANVAS_REDIS_URL'" in (target / "src" / "redis.yml").read_text(encoding="utf-8")
     connection = urlsplit(values["CANVAS_REDIS_URL"])
-    assert connection.scheme == "redis" and not connection.username and not connection.password and not connection.path
+    assert (connection.scheme, connection.hostname, connection.port or 6379) == ("redis", "test-canvas-redis", 6379)
+    assert not connection.username and not connection.password and not connection.path
     script = (target / "src" / "entrypoint.sh").read_text(encoding="utf-8")
     assert "bundle exec rake db:initial_setup" in script and "bundle exec rake db:migrate" in script
     assert compose["services"]["jobs"]["environment"]["CANVAS_SKIP_BOOTSTRAP"] == "true"
@@ -1907,21 +2062,26 @@ def test_canvas_database_inputs_match_templates_with_independent_initialization(
 
 def test_wazuh_database_declaration_preserves_tls_and_indexer_not_api_accounts():
     from dotenv import dotenv_values
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "wazuh"
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert components == [{
-        "id": "indexer", "providers": [{"type": "internal", "service": "wazuh.indexer", "driver": "opensearch"}],
-        "users": [
-            {"user": "${INDEXER_USERNAME}", "password": "${INDEXER_PASSWORD}", "usage": ["application", "administration"]},
-            {"user": "${DASHBOARD_USERNAME}", "password": "${DASHBOARD_PASSWORD}", "usage": ["application"]},
-        ],
-    }]
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    assert {name for name, spec in metadata.items() if spec.get("providers")} == {"wazuh.indexer"}
+    indexer_spec = metadata["wazuh.indexer"]
+    assert indexer_spec["providers"] == [{"type": "internal", "driver": "opensearch"}]
+    assert indexer_spec["users"] == [
+        {"user": {"source": "env", "value": "INDEXER_USERNAME"}, "usage": ["application", "administration"]},
+        {"user": {"source": "env", "value": "DASHBOARD_USERNAME"}, "usage": ["application"]},
+    ]
+    rendered = render_instance(target, instance_id="test-wazuh")
     compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
     indexer = compose["services"]["wazuh.indexer"]
     assert indexer["env_file"] == ".env"
     assert "./src/wazuh.indexer.yml:/usr/share/wazuh-indexer/config/opensearch.yml" in indexer["volumes"]
-    assert "./src/internal_users.yml:/usr/share/wazuh-indexer/config/opensearch-security/internal_users.yml" in indexer["volumes"]
+    assert "./src/internal_users.yml:/wazuh-internal-users.yml:ro" in indexer["volumes"]
+    assert "./src/init-indexer-credentials.sh:/init-indexer-credentials.sh:ro" in indexer["volumes"]
+    assert indexer["entrypoint"] == ["/bin/bash", "/init-indexer-credentials.sh"]
+    assert indexer["command"] == ["opensearchwrapper"]
     configuration = yaml.safe_load((target / "src" / "wazuh.indexer.yml").read_text(encoding="utf-8"))
     assert configuration["plugins.security.ssl.http.enabled"] is True
     dashboard = yaml.safe_load((target / "src" / "opensearch_dashboards.yml").read_text(encoding="utf-8"))
@@ -1931,6 +2091,7 @@ def test_wazuh_database_declaration_preserves_tls_and_indexer_not_api_accounts()
     for user_key, password_key in [("INDEXER_USERNAME", "INDEXER_PASSWORD"), ("DASHBOARD_USERNAME", "DASHBOARD_PASSWORD")]:
         assert accounts[values[user_key]]["hash"]
         assert values[password_key]
+        assert rendered["env_map"][password_key] == values[password_key]
     assert values["API_USERNAME"] not in {values["INDEXER_USERNAME"], values["DASHBOARD_USERNAME"]}
     dictionary = json.loads((REPO_ROOT / "metadata" / "database-types.json").read_text(encoding="utf-8"))
     assert dictionary["opensearch"]["port"] == 9200
@@ -1939,39 +2100,40 @@ def test_wazuh_database_declaration_preserves_tls_and_indexer_not_api_accounts()
 
 
 def test_librechat_database_declaration_excludes_admin_panel_and_api_key_credentials():
-    from dotenv import dotenv_values
+    from string import Template
+
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "librechat"
-    document, search, vector = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert document == {
-        "id": "mongodb", "providers": [
-            {"type": "internal", "service": "mongodb", "driver": "mongodb"},
-        ],
-        "name": ["LibreChat"], "users": [],
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    assert {name: spec["providers"] for name, spec in metadata.items() if spec.get("providers")} == {
+        name: [{"type": "internal", "driver": driver}]
+        for name, driver in (("mongodb", "mongodb"), ("meilisearch", "meilisearch"), ("vectordb", "postgresql"))
     }
-    assert search == {
-        "id": "meilisearch", "providers": [{"type": "internal", "service": "meilisearch", "driver": "meilisearch"}],
-        "users": [],
-    }
-    assert vector == {
-        "id": "postgres", "providers": [
-            {"type": "internal", "service": "vectordb", "driver": "postgresql"},
-        ],
-    }
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
-    services = compose["services"]
+    assert not metadata["mongodb"].get("users")
+    assert not metadata["meilisearch"].get("users")
+    rendered = render_instance(target, instance_id="test-librechat")
+    services = rendered["compose"]["services"]
+    values = rendered["env_map"]
+
+    def effective(service):
+        environment = services[service]["environment"]
+        env = dict(entry.split("=", 1) for entry in environment) if isinstance(environment, list) else environment
+        return {name: Template(value).safe_substitute(values) if isinstance(value, str) else value for name, value in env.items()}
+
     assert services["mongodb"]["command"] == "mongod --noauth"
-    assert "MONGO_URI=mongodb://${W9_ID}-mongodb:27017/LibreChat" in services["api"]["environment"]
-    assert "MEILI_HOST=http://${W9_ID}-meilisearch:7700" in services["api"]["environment"]
-    assert "MEILI_MASTER_KEY=${MEILI_MASTER_KEY}" in services["meilisearch"]["environment"]
-    assert "MEILI_HOST=http://${W9_ID}-meilisearch:7700" in services["meilisearch"]["environment"]
+    assert effective("api")["MONGO_URI"] == "mongodb://test-librechat-mongodb:27017/LibreChat"
+    assert effective("api")["MEILI_HOST"] == effective("meilisearch")["MEILI_HOST"] == "http://test-librechat-meilisearch:7700"
+    assert effective("meilisearch")["MEILI_MASTER_KEY"] == values["MEILI_MASTER_KEY"]
     assert services["meilisearch"]["env_file"] == ".env"
-    assert services["vectordb"]["environment"] == {
-        "POSTGRES_DB": "librechat", "POSTGRES_USER": "librechat", "POSTGRES_PASSWORD": "${W9_POWER_PASSWORD}",
-    }
-    assert {"DB_HOST=${W9_ID}-postgresql", "POSTGRES_DB=librechat", "POSTGRES_USER=librechat", "POSTGRES_PASSWORD=${W9_POWER_PASSWORD}"} <= set(services["rag_api"]["environment"])
-    values = dotenv_values(target / ".env", interpolate=False)
-    assert not {"DB_HOST", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"} & values.keys()
+    vector = effective("vectordb")
+    rag = effective("rag_api")
+    assert rag["DB_HOST"] == "test-librechat-vectordb"
+    assert vector["POSTGRES_DB"] == rag["POSTGRES_DB"] == "librechat"
+    assert vector["POSTGRES_USER"] == rag["POSTGRES_USER"] == "librechat"
+    assert vector["POSTGRES_PASSWORD"] == rag["POSTGRES_PASSWORD"]
+    assert not {"DB_HOST", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"} & set(services["admin-panel"].get("environment", {}))
+    assert not services["admin-panel"].get("env_file")
     assert "clickhouse" in services["admin-panel"]["image"]
     dictionary = json.loads((REPO_ROOT / "metadata" / "database-types.json").read_text(encoding="utf-8"))
     assert dictionary["meilisearch"]["port"] == 7700
@@ -1982,10 +2144,11 @@ def test_openwebui_database_declaration_preserves_optional_chroma_profile():
     from dotenv import dotenv_values
 
     target = REPO_ROOT / "apps" / "openwebui"
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert components == [{
-        "id": "chroma", "providers": [{"type": "internal", "service": "chroma", "driver": "chroma"}], "users": [],
-    }]
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    assert {name: spec["providers"] for name, spec in metadata.items() if spec.get("providers")} == {
+        "chroma": [{"type": "internal", "driver": "chroma"}],
+    }
+    assert not metadata["chroma"].get("users")
     compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
     assert compose["services"]["chroma"]["profiles"] == ["chroma"]
     assert compose["services"]["ollama"]["profiles"] == ["ollama"]
@@ -1998,35 +2161,35 @@ def test_openwebui_database_declaration_preserves_optional_chroma_profile():
 
 
 def test_akeneo_database_inputs_are_independent_of_initialization():
+    from io import StringIO
+    from string import Template
+
     from dotenv import dotenv_values
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "akeneo"
-    database, search = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    database, search = metadata["mysql"], metadata["elasticsearch"]
     assert database["providers"] == [
-        {"type": "internal", "service": "mysql", "driver": "mysql"},
+        {"type": "internal", "driver": "mysql"},
         {"type": "external", "drivers": ["mysql"]},
     ]
-    assert database["datasource"] == {
-        "APP_DATABASE_HOST": "${host}", "APP_DATABASE_PORT": "${port}", "APP_DATABASE_NAME": "${name}",
-        "APP_DATABASE_USER": "${users[*].user}", "APP_DATABASE_PASSWORD": "${users[*].password}",
-    }
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
-    services = compose["services"]
-    assert services["mysql"]["environment"] == {
-        "MYSQL_DATABASE": "${MYSQL_DATABASE}", "MYSQL_USER": "${MYSQL_USER}",
-        "MYSQL_PASSWORD": "${MYSQL_PASSWORD}", "MYSQL_ROOT_PASSWORD": "${W9_POWER_PASSWORD}",
-    }
-    values = dotenv_values(target / ".env", interpolate=False)
-    assert values["MYSQL_DATABASE"] == values["APP_DATABASE_NAME"] == "akeneo_pim"
-    assert values["MYSQL_USER"] == values["APP_DATABASE_USER"] == "akeneo_pim"
-    assert values["MYSQL_PASSWORD"] == values["APP_DATABASE_PASSWORD"] == "${W9_POWER_PASSWORD}"
+    rendered = render_instance(target, instance_id="test-akeneo")
+    services = rendered["compose"]["services"]
+    values = dotenv_values(stream=StringIO(rendered["env_text"]))
+    init = services["mysql"]["environment"]
+    assert set(init) == {"MYSQL_DATABASE", "MYSQL_USER", "MYSQL_PASSWORD", "MYSQL_ROOT_PASSWORD"}
+    assert values["APP_DATABASE_HOST"] == "test-akeneo-mysql"
+    assert values["APP_DATABASE_PORT"] == "3306"
+    assert Template(init["MYSQL_DATABASE"]).substitute(values) == values["APP_DATABASE_NAME"] == "akeneo_pim"
+    assert Template(init["MYSQL_USER"]).substitute(values) == values["APP_DATABASE_USER"] == "akeneo_pim"
+    assert Template(init["MYSQL_PASSWORD"]).substitute(values) == values["APP_DATABASE_PASSWORD"]
     for consumer in ["akeneo", "worker"]:
-        for native_input in database["datasource"]:
-            assert services[consumer]["environment"][native_input] == "${" + native_input + "}"
-    assert search == {
-        "id": "elasticsearch", "providers": [{"type": "internal", "service": "elasticsearch", "driver": "elasticsearch"}],
-        "users": [],
-    }
+        for suffix in ("HOST", "PORT", "NAME", "USER", "PASSWORD"):
+            key = "APP_DATABASE_" + suffix
+            assert Template(services[consumer]["environment"][key]).substitute(values) == values[key]
+    assert search["providers"] == [{"type": "internal", "driver": "elasticsearch"}]
+    assert not search.get("users")
     assert services["elasticsearch"]["environment"]["xpack.security.enabled"] == "false"
 
     final_build = (target / "Dockerfile").read_text(encoding="utf-8").rsplit("USER root", 1)[1]
@@ -2038,20 +2201,30 @@ def test_akeneo_database_inputs_are_independent_of_initialization():
 
 
 def test_jitsu_internal_database_sources_preserve_schema_not_database():
+    from io import StringIO
+    from string import Template
+    from urllib.parse import urlsplit
+
     from dotenv import dotenv_values
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "jitsu"
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert [component["id"] for component in components] == ["postgres", "mongodb", "clickhouse"]
-    assert components[0]["name"] == ["postgres"]
-    assert components[1]["name"] == ["admin"]
-    for component, driver in zip(components[:2], ["postgresql", "mongodb"]):
-        assert component["providers"] == [
-            {"type": "internal", "service": component["id"], "driver": driver},
-        ]
-    assert all("datasource" not in component for component in components)
-    assert components[2]["providers"] == [{"type": "internal", "service": "clickhouse", "driver": "clickhouse"}]
-    assert all("users" not in component for component in components)
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    assert {name for name, spec in metadata.items() if spec.get("providers")} == {"postgres", "mongodb", "clickhouse"}
+    for name, driver in (("postgres", "postgresql"), ("mongodb", "mongodb"), ("clickhouse", "clickhouse")):
+        assert metadata[name]["providers"] == [{"type": "internal", "driver": driver}]
+        assert not metadata[name].get("bindings")
+    password = "fixture-jitsu-only"
+    rendered = render_instance(target, instance_id="test-jitsu", existing_secrets={"JITSU_POSTGRES_PASSWORD": password})
+    effective_env = dotenv_values(stream=StringIO(rendered["env_text"]))
+    effective_services = rendered["compose"]["services"]
+
+    def effective(service, key):
+        return Template(effective_services[service]["environment"][key]).substitute(effective_env)
+
+    assert effective("postgres", "POSTGRES_PASSWORD") == password
+    assert effective("mongodb", "MONGO_INITDB_ROOT_PASSWORD") == password
+    assert effective("clickhouse", "CLICKHOUSE_PASSWORD") == password
     compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
     services = compose["services"]
     assert services["postgres"]["environment"] == {"POSTGRES_USER": "postgres", "POSTGRES_PASSWORD": "${JITSU_POSTGRES_PASSWORD}"}
@@ -2061,6 +2234,9 @@ def test_jitsu_internal_database_sources_preserve_schema_not_database():
         "CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT": 1,
     }
     for consumer in ["console", "rotor"]:
+        assert urlsplit(effective(consumer, "DATABASE_URL")).password == password
+        assert urlsplit(effective(consumer, "MONGODB_URL")).password == password
+        assert effective(consumer, "CLICKHOUSE_PASSWORD") == password
         environment = services[consumer]["environment"]
         assert environment["DATABASE_URL"] == environment["APP_DATABASE_URL"] == "postgresql://postgres:${JITSU_POSTGRES_PASSWORD}@postgres:5432/postgres?schema=newjitsu"
         assert environment["MONGODB_URL"] == "mongodb://admin:${JITSU_MONGODB_PASSWORD}@mongodb:27017/admin"
@@ -2075,43 +2251,44 @@ def test_jitsu_internal_database_sources_preserve_schema_not_database():
         assert services[consumer]["environment"][prefix + "_CLICKHOUSE_DATABASE"] == "default"
     values = dotenv_values(target / ".env", interpolate=False)
     assert not {"DATABASE_URL", "APP_DATABASE_URL", "MONGODB_URL", "CLICKHOUSE_URL", "CLICKHOUSE_HOST", "CLICKHOUSE_USERNAME", "CLICKHOUSE_PASSWORD", "CLICKHOUSE_DATABASE"} & values.keys()
-    assert values["JITSU_POSTGRES_PASSWORD"] == values["JITSU_MONGODB_PASSWORD"] == values["JITSU_CLICKHOUSE_PASSWORD"] == "${W9_POWER_PASSWORD}"
+    assert effective_env["JITSU_POSTGRES_PASSWORD"] == effective_env["JITSU_MONGODB_PASSWORD"] == effective_env["JITSU_CLICKHOUSE_PASSWORD"] == password
 
 
 def test_budibase_database_declaration_keeps_aliases_and_litellm_storage_distinct():
+    from io import StringIO
+    from string import Template
+    from urllib.parse import unquote, urlsplit
+
     from dotenv import dotenv_values
+    from libs.services import render_instance
 
     target = REPO_ROOT / "apps" / "budibase"
-    components = json.loads((target / "variables.json").read_text(encoding="utf-8"))["database"]
-    assert [component["id"] for component in components] == ["couchdb", "redis", "litellm-postgres"]
-    assert components[0]["providers"] == [
-        {"type": "internal", "service": "couchdb-service", "driver": "couchdb"},
-    ]
-    assert "datasource" not in components[0]
-    assert components[1]["providers"] == [{"type": "internal", "service": "redis-service", "driver": "redis"}]
-    assert "datasource" not in components[1]
-    assert components[2]["providers"] == [
-        {"type": "internal", "service": "litellm-db", "driver": "postgresql"},
-    ]
-    assert "datasource" not in components[2]
-    compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
-    services = compose["services"]
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))["services"]
+    assert {name: item["providers"] for name, item in metadata.items() if item.get("providers")} == {
+        name: [{"type": "internal", "driver": driver}]
+        for name, driver in (("couchdb-service", "couchdb"), ("redis-service", "redis"), ("litellm-db", "postgresql"))
+    }
+    rendered = render_instance(target, instance_id="test-budibase")
+    services = rendered["compose"]["services"]
+    values = dotenv_values(stream=StringIO(rendered["env_text"]))
     assert "COUCHDB_USER=${COUCH_DB_USER}" in services["couchdb-service"]["environment"]
     assert "COUCHDB_PASSWORD=${COUCH_DB_PASSWORD}" in services["couchdb-service"]["environment"]
     assert services["couchdb-service"]["env_file"] == services["litellm-db"]["env_file"] == ".env"
-    assert services["app-service"]["environment"]["COUCH_DB_URL"] == "http://${COUCH_DB_USER}:${COUCH_DB_PASSWORD}@${W9_ID}-couchdb:5984"
-    assert services["worker-service"]["environment"]["COUCH_DB_URL"] == "http://${COUCH_DB_USER}:${COUCH_DB_PASSWORD}@couchdb-service:5984"
+    for consumer in ("app-service", "worker-service"):
+        couch = urlsplit(Template(services[consumer]["environment"]["COUCH_DB_URL"]).substitute(values))
+        assert (couch.scheme, couch.hostname, couch.port) == ("http", "test-budibase-couchdb-service", 5984)
+        assert couch.username == values["COUCH_DB_USER"]
+        assert couch.password == values["COUCH_DB_PASSWORD"]
     assert services["worker-service"]["environment"]["COUCH_DB_USERNAME"] == "${COUCH_DB_USER}"
     assert "COUCHDB_UPSTREAM_URL=http://couchdb-service:5984" in services["proxy-service"]["environment"]
-    assert services["couchdb-service"]["container_name"] == "${W9_ID}-couchdb"
     assert services["redis-service"]["command"] == "redis-server --requirepass ${REDIS_PASSWORD}"
     assert "env_file" not in services["redis-service"]
-    assert services["litellm-db"]["environment"] == {
-        "POSTGRES_DB": "${LITELLM_DB_NAME}", "POSTGRES_USER": "${LITELLM_DB_USER}",
-        "POSTGRES_PASSWORD": "${LITELLM_DB_PASSWORD}",
-    }
-    assert services["litellm-service"]["environment"]["DATABASE_URL"] == "postgresql://${LITELLM_DB_USER}:${LITELLM_DB_PASSWORD}@litellm-db:5432/${LITELLM_DB_NAME}"
-    values = dotenv_values(target / ".env", interpolate=False)
+    database = services["litellm-db"]["environment"]
+    connection = urlsplit(services["litellm-service"]["environment"]["DATABASE_URL"])
+    assert (connection.hostname, connection.port, connection.path) == ("test-budibase-litellm-db", 5432, "/litellm")
+    assert connection.username == Template(database["POSTGRES_USER"]).substitute(values) == "llmproxy"
+    assert connection.path[1:] == Template(database["POSTGRES_DB"]).substitute(values)
+    assert unquote(connection.password) == Template(database["POSTGRES_PASSWORD"]).substitute(values)
     assert {"COUCH_DB_USER", "COUCH_DB_PASSWORD", "REDIS_PASSWORD", "LITELLM_DB_NAME", "LITELLM_DB_USER", "LITELLM_DB_PASSWORD"} <= values.keys()
     assert not {"COUCH_DB_USERNAME", "COUCH_DB_URL", "COUCHDB_UPSTREAM_URL", "DATABASE_URL"} & values.keys()
 
@@ -2127,7 +2304,7 @@ def test_install_wizard_database_declarations_do_not_invent_external_mapping(app
     if "services" in variables:
         database = variables["services"][service]
         assert database["providers"] == [{"type": "internal", "driver": "mysql"}]
-        assert database["bindings"] == []
+        assert database.get("bindings", []) == []
     else:
         assert variables["database"] == [{
             "id": "mysql",

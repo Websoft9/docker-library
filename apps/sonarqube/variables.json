@@ -1,22 +1,5 @@
 {
   "name": "sonarqube",
-  "access": [
-    {
-      "id": "web",
-      "service": "app",
-      "port": 9000,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "SonarQube",
   "release": true,
   "upstream": {
@@ -40,18 +23,53 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "15"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 15
   },
-  "credentials": {},
-  "database": [
-    {
-      "id": "postgres",
+  "services": {
+    "app": {
+      "scope": "public",
+      "purpose": "code-quality-analysis",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 9000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "literal",
+                    "value": "admin"
+                  },
+                  "password": {
+                    "source": "literal",
+                    "value": "admin"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "note": "Bundled PostgreSQL 17 stores SonarQube data; the embedded H2 database is not suitable for production."
+    },
+    "db": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "db",
           "driver": "postgresql"
         },
         {
@@ -61,17 +79,20 @@
           ]
         }
       ],
-      "datasource": {
-        "SONAR_JDBC_URL": "jdbc:postgresql://${host}:${port}/${name}",
-        "SONAR_JDBC_USERNAME": "${users[*].user}",
-        "SONAR_JDBC_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "SONAR_JDBC_URL",
+          "value": "jdbc:postgresql://{host}:{port}/{database}"
+        },
+        {
+          "name": "SONAR_JDBC_USERNAME",
+          "value": "{user}"
+        },
+        {
+          "name": "SONAR_JDBC_PASSWORD",
+          "value": "{password}"
+        }
+      ]
     }
-  ],
-  "env": {
-    "first_startup_only": []
-  },
-  "help": {
-    "db": "Bundled PostgreSQL 17 stores SonarQube data; the embedded H2 database is not suitable for production."
   }
 }

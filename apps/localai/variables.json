@@ -1,23 +1,5 @@
 {
   "name": "localai",
-  "access": [
-    {
-      "id": "web",
-      "service": "localai",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web",
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "LocalAI",
   "release": true,
   "edition": [
@@ -28,11 +10,6 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "8"
-  },
   "upstream": {
     "image": "https://hub.docker.com/r/localai/localai",
     "releases": "https://github.com/mudler/LocalAI/releases",
@@ -42,9 +19,57 @@
       "https://github.com/mudler/LocalAI"
     ]
   },
-  "env": {
-    "secrets": [
-      "LOCALAI_API_KEY"
-    ]
+  "requirements": {
+    "cpu": 2,
+    "memory": 4,
+    "disk": 8
+  },
+  "services": {
+    "localai": {
+      "scope": "public",
+      "purpose": "model-inference",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/v1/",
+              "credentials": [
+                {
+                  "type": "token",
+                  "token": {
+                    "source": "env",
+                    "value": "LOCALAI_API_KEY"
+                  },
+                  "note": "Send as an Authorization Bearer token."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "LOCALAI_API_KEY",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }

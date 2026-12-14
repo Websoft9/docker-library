@@ -1,32 +1,5 @@
 {
   "name": "typo3",
-  "access": [
-    {
-      "id": "web",
-      "service": "typo3",
-      "port": 80,
-      "public": true,
-      "rootUrl": [
-        "TYPO3_SETUP_CREATE_SITE"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        },
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/typo3/"
-        }
-      ]
-    }
-  ],
   "trademark": "Typo3",
   "release": true,
   "upstream": {
@@ -48,17 +21,72 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "1"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 1
   },
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "typo3": {
+      "scope": "public",
+      "purpose": "content-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "bindings": [
+            {
+              "name": "TYPO3_SETUP_CREATE_SITE",
+              "value": "{url}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            },
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/typo3/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "TYPO3_SETUP_ADMIN_USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "TYPO3_SETUP_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "TYPO3_SETUP_ADMIN_PASSWORD",
+          "generator": "password",
+          "prefix": "Aa1!"
+        }
+      ]
+    },
+    "mysql": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mysql",
           "driver": "mysql"
         },
         {
@@ -68,29 +96,28 @@
           ]
         }
       ],
-      "datasource": {
-        "TYPO3_DB_HOST": "${host}",
-        "TYPO3_DB_PORT": "${port}",
-        "TYPO3_DB_DBNAME": "${name}",
-        "TYPO3_DB_USERNAME": "${users[*].user}",
-        "TYPO3_DB_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "TYPO3_DB_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "TYPO3_DB_PORT",
+          "value": "{port}"
+        },
+        {
+          "name": "TYPO3_DB_DBNAME",
+          "value": "{database}"
+        },
+        {
+          "name": "TYPO3_DB_USERNAME",
+          "value": "{user}"
+        },
+        {
+          "name": "TYPO3_DB_PASSWORD",
+          "value": "{password}"
+        }
+      ]
     }
-  ],
-  "env": {
-    "first_startup_only": [
-      "TYPO3_DB_DRIVER",
-      "TYPO3_DB_HOST",
-      "TYPO3_DB_PORT",
-      "TYPO3_DB_DBNAME",
-      "TYPO3_DB_USERNAME",
-      "TYPO3_DB_PASSWORD",
-      "TYPO3_SETUP_ADMIN_USERNAME",
-      "TYPO3_SETUP_ADMIN_PASSWORD",
-      "TYPO3_SETUP_ADMIN_EMAIL",
-      "TYPO3_PROJECT_NAME",
-      "TYPO3_SETUP_CREATE_SITE",
-      "TYPO3_SERVER_TYPE"
-    ]
   }
 }

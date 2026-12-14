@@ -33,7 +33,7 @@ Appstore publication validates artifacts without requiring consumer-readiness ap
   - immutable: `dev-<git-sha>` (promotion target)
   - rolling alias: `dev-latest` (convenience only)
 - A published stable Release does **not** rebuild. It promotes only custom apps whose build-input hashes changed since the previous lower published stable Release tag reachable from the release (all buildable apps for the first release; bare tags are not baselines). With no changes, the image workflow is skipped. Historical missing images are backfilled manually. Main builds also record `dev-src-<Dockerfile-input-hash>`; legacy commit candidates require a successful main build and identical build inputs.
-- Stable tags come from `W9_VERSION` (see `docs/image-tag-spec.md`).
+- Stable tags come from the app build plan (see `docs/image-tag-spec.md`).
 - Promotion resolves and pins a manifest digest, never uses floating `dev-latest`, and fails with a backfill instruction when no matching candidate exists. Build a missing historical candidate manually from the main workflow with `target_ref=<release tag>`, then re-run the failed release jobs.
 
 ### Manual Runs
@@ -47,7 +47,7 @@ The image workflow (`workflow_dispatch`) targets one app and uses an explicit ch
 ### Out-of-band Stable Images
 
 A stable tag can also exist because someone pushed it directly (the `app-build --confirm-stable` backdoor).
-The next promotion overwrites the stable tags it derives from `W9_VERSION`, always including `:latest`. Promotion:
+The next promotion overwrites the stable tags selected by the build plan, which may include `:latest`. Promotion:
 
 - fails when the source `dev-<sha>` image is missing;
 - warns (does not fail) when a target stable tag already points to a different digest, naming what will be overwritten.

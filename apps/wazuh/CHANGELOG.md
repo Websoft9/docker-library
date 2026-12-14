@@ -1,8 +1,16 @@
 # CHANGELOG
 
+## 2026-12-09
+
+- Added opt-in initialization of the Indexer admin and Dashboard service account passwords for fresh data volumes. Existing security indexes are not updated.
+
+## 2026-12-04
+
+- Migrated service topology and existing connection settings to V3.
+
 ## 2026-11-20
 
-- Set the `agent` (`1514`) and `enrollment` (`1515`) port groups to `public: false` per `docs/app-access-spec.md` section 4.2, so agent ports are enabled on demand once agents are ready to enroll. The upstream compose port mappings are left unchanged.
+- Set the `agent` (`1514`) and `enrollment` (`1515`) port groups to `public: false` per the V3 minimum-exposure policy in `docs/app-package-redesign-spec.md`, so agent ports are enabled on demand once agents are ready to enroll. The upstream compose port mappings are left unchanged.
 
 ## 2026-11-17
 

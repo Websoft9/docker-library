@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated Rails, Sidekiq, PostgreSQL, and Redis to the V3 service schema without changing the existing setup flow or storage.
+
 ## 2026-11-26
 
 - Split installation guidance into `help.init` (first-start prerequisites) and `help.login` (sign-in steps).

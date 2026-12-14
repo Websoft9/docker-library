@@ -1,7 +1,6 @@
 services:
   weaviate:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: semitechnologies/weaviate:1.39.5
     command:
     - --host
     - 0.0.0.0
@@ -23,11 +22,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   weaviate_data:

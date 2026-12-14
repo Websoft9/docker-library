@@ -2,6 +2,8 @@
 
 `skills/` is the canonical source for project skills shared across agents.
 
+Find the appropriate workflow in the [maintainer entry points](../README.md#maintainer-entry-points). Skills describe decisions and handoffs; the [CLI reference](../cli/README.md#commands) documents command behavior.
+
 Rules:
 - keep skill bodies agent-agnostic
 - describe intent, inputs, outputs, and decision rules

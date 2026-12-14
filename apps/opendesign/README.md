@@ -12,13 +12,13 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the OpenDesign admin console.
-2. Try a core feature.
+1. Sign in with HTTP Basic Auth using `open-design` and the value of `OD_API_TOKEN`.
+2. Open the project list from the console.
 
 ### Change Password
 
 1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update the password in `.env` and save.
+2. Update `OD_API_TOKEN` in `.env` and save.
 3. Rebuild the app.
 <!-- W9_GUIDE_END -->
 

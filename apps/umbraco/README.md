@@ -19,7 +19,7 @@
 ### Change Password
 
 1. Change the administrator password from the user profile inside the Umbraco backoffice.
-2. `W9_LOGIN_USER` and `W9_LOGIN_PASSWORD` create the administrator on first start only; changing them afterwards requires updating the user in the backoffice or removing the `umbraco_data` volume and rebuilding.
+2. Changing the bootstrap variables does not reset an existing administrator account.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference
@@ -58,7 +58,7 @@ Supported versions: 18.2.0.
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
 
 
-Note: `W9_LOGIN_USER`, `W9_LOGIN_PASSWORD` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
+`Umbraco__CMS__Unattended__UnattendedUserEmail` and `Umbraco__CMS__Unattended__UnattendedUserPassword` are used to create the administrator on first startup only.
 
 
 ### Configuration Files

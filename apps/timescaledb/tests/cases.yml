@@ -1,4 +1,9 @@
+skip:
+  - id: web-access
+    reason: TimescaleDB exposes PostgreSQL over TCP, not HTTP.
+
 custom:
-  - id: timescaledb-extension
+  - id: timescaledb-hypertable
     type: script
     script: check.sh
+    level: core

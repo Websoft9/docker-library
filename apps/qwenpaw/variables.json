@@ -1,25 +1,5 @@
 {
   "name": "qwenpaw",
-  "access": [
-    {
-      "id": "web",
-      "service": "qwenpaw",
-      "port": 8000,
-      "public": true,
-      "rootUrl": [
-        "QWENPAW_HUB_PUBLIC_BASE_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "QwenPaw",
   "release": true,
   "upstream": {
@@ -39,24 +19,66 @@
     {
       "dist": "community",
       "version": [
-        "v2.2.2",
-        "latest"
+        "latest",
+        "v2.2.2"
       ]
     }
   ],
   "requirements": {
-    "cpu": "4",
-    "memory": "8",
-    "disk": "20"
+    "cpu": 4,
+    "memory": 8,
+    "disk": 20
   },
-  "credentials": {},
-  "env": {
-    "first_startup_only": [
-      "QWENPAW_HUB_ADMIN_USER",
-      "QWENPAW_HUB_ADMIN_PASSWORD"
-    ]
-  },
-  "help": {
-    "db": "No bundled database. QwenPaw Hub runs as one control-plane container from the official agentscope/qwenpaw image and provisions one isolated QwenPaw runtime per user with the Local backend; the control database and every user workspace persist under /app/working in the qwenpaw_data volume. The first administrator is seeded from W9_LOGIN_USER / W9_LOGIN_PASSWORD on first startup. Set QWENPAW_HUB_REGISTRATION_MODE to open, invite, or closed to control self-registration."
+  "services": {
+    "qwenpaw": {
+      "scope": "public",
+      "purpose": "ai-agent",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "QWENPAW_HUB_ADMIN_USER"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "QWENPAW_HUB_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ],
+          "bindings": [
+            {
+              "name": "QWENPAW_HUB_PUBLIC_BASE_URL",
+              "value": "{url}"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "QWENPAW_HUB_ADMIN_PASSWORD",
+          "generator": "password",
+          "prefix": "Aa1!"
+        }
+      ],
+      "note": "No bundled database. QwenPaw Hub runs as one control-plane container from the official agentscope/qwenpaw image and provisions one isolated QwenPaw runtime per user with the Local backend; the control database and every user workspace persist under /app/working in the qwenpaw_data volume. The first administrator is seeded from QWENPAW_HUB_ADMIN_USER / QWENPAW_HUB_ADMIN_PASSWORD on first startup. Set QWENPAW_HUB_REGISTRATION_MODE to open, invite, or closed to control self-registration."
+    }
   }
 }

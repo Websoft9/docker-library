@@ -27,12 +27,14 @@
   "services": {
     "litellm": {
       "scope": "public",
+      "purpose": "model-gateway",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 4000,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

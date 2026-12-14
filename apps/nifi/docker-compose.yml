@@ -1,7 +1,6 @@
 services:
   nifi:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: apache/nifi:2.12.0
     restart: unless-stopped
     env_file:
       - .env
@@ -24,8 +23,3 @@ volumes:
   nifi_flowfile:
   nifi_content:
   nifi_provenance:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

@@ -26,12 +26,14 @@
   "services": {
     "app-nogpu": {
       "scope": "public",
+      "purpose": "model-inference",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 11434,
+          "usage": "api-access",
           "public": true,
           "endpoints": [
             {
@@ -47,6 +49,7 @@
     },
     "app-nvidia": {
       "scope": "public",
+      "purpose": "model-inference",
       "profile": "nvidia",
       "image": {
         "tagFrom": "edition"
@@ -54,6 +57,7 @@
       "ports": [
         {
           "port": 11434,
+          "usage": "api-access",
           "public": true,
           "endpoints": [
             {

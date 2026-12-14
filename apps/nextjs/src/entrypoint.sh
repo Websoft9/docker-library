@@ -55,7 +55,6 @@ mkdir -p "${APP_DIR}"
 cd "${APP_DIR}"
 
 export APP_DIR
-export W9_VERSION="${W9_VERSION:-latest}"
 export PORT="${PORT:-3000}"
 export NODE_IMAGE_TAG="${NODE_IMAGE_TAG:-}"
 export PACKAGE_MANAGER="$(detect_package_manager)"

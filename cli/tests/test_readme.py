@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from libs import readme
@@ -23,6 +25,26 @@ def test_render_readme_writes_rendered_output(repo_fixture, app_factory, monkeyp
     assert result["app"] == "demo"
     assert result["path"] == "apps/demo/README.md"
     assert (repo_fixture / "apps" / "demo" / "README.md").read_text(encoding="utf-8") == "# Demo App\n"
+
+
+@pytest.mark.parametrize("has_ports", [False, True])
+def test_render_readme_reports_compose_ports(app_factory, monkeypatch, has_ports):
+    compose = "services:\n  demo:\n    image: example/demo:1\n"
+    if has_ports:
+        compose += '    ports:\n      - "9001:80" # Web Console\n'
+    package = app_factory("demo", compose=compose, declare_access=False)
+    monkeypatch.setattr(readme, "TEMPLATE_ROOT", Path(__file__).resolve().parents[2] / "metadata" / "templates")
+
+    readme.render_readme("demo")
+
+    text = (package / "README.md").read_text(encoding="utf-8")
+    port_section = text.split("### Ports\n", 1)[1].split("### Data Directory", 1)[0]
+    if has_ports:
+        assert "| Web Console | 80 |" in port_section
+        assert "No ports are defined" not in port_section
+    else:
+        assert "No ports are defined in the supplied Compose file." in port_section
+        assert "| Purpose | Port |" not in port_section
 
 
 def test_render_readme_raises_for_missing_app():

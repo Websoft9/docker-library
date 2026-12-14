@@ -2,6 +2,9 @@ services:
 
   rabbitmq:
     image: rabbitmq:4.4-management
+    hostname: ${COMPOSE_PROJECT_NAME}
+    entrypoint: ["/bin/sh", "/opt/websoft9/entrypoint.sh"]
+    command: ["rabbitmq-server"]
     restart: unless-stopped
     ports:
       - "4369:4369" # Erlang distribution (epmd)
@@ -11,6 +14,7 @@ services:
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
       - ./src/rabbitmq.conf:/etc/rabbitmq/conf.d/99-websoft9.conf:ro
+      - ./src/entrypoint.sh:/opt/websoft9/entrypoint.sh:ro
 
 volumes:
   rabbitmq_data:

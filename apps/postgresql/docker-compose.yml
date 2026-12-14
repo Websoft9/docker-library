@@ -2,8 +2,7 @@
 
 services:
   postgres:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: postgres:18
     restart: unless-stopped
     ports:
       - "5432:5432" # PostgreSQL
@@ -14,19 +13,23 @@ services:
 
   database-backup-service:
     image: postgres:alpine
-    container_name: ${W9_ID}-backup
     volumes:
       - backup:/backup
     depends_on:
       - postgres
     profiles:
       - backup
+    environment:
+      DATABASE_BACKUP: ${DATABASE_BACKUP}
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
     command: >
-      sh -c 'if [ "${DATABASE_BACKUP}" = "true" ]; then
-        until PGPASSWORD=${W9_POWER_PASSWORD} pg_isready -h ${W9_ID} -p 5432; do
+      sh -c 'if [ "$$DATABASE_BACKUP" = "true" ]; then
+        until pg_isready -p 5432; do
           echo "Waiting for PostgreSQL to become available..." && sleep 1;
         done;
-        PGPASSWORD=${W9_POWER_PASSWORD} pg_dump --host=${W9_ID} --port=5432 --username=${W9_LOGIN_USER} --dbname=postgresql -f "/backup/dump_$(date +'%Y%m%d%H%M%S').sql" &&
+        pg_dump --port=5432 --dbname=postgresql -f "/backup/dump_$(date +'%Y%m%d%H%M%S').sql" &&
         find /backup -type f -mtime +30 -delete &&
         echo "Dump taken successfully." &&
         exit 0;
@@ -38,8 +41,3 @@ services:
 volumes:
   postgres:
   backup:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

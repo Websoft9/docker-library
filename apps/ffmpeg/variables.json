@@ -27,6 +27,7 @@
   "services": {
     "ffmpeg": {
       "scope": "none",
+      "purpose": "media-processing",
       "image": {
         "tagFrom": "edition"
       }

@@ -20,7 +20,7 @@
 
 1. Sign in to JiHu GitLab and change the password from the user profile.
 2. If you cannot sign in, reset it inside the container with `gitlab-rake "gitlab:password:reset[root]"`.
-3. `W9_LOGIN_PASSWORD` is the initial root password and only applies on first startup; changing `.env` does not change an existing password.
+3. `GITLAB_ROOT_PASSWORD` is the initial root password and only applies on first startup; changing `.env` does not change an existing password.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference
@@ -28,7 +28,7 @@
 Websoft9 packages this app from the official [Jihu GitLab Docker image](https://registry.gitlab.cn/omnibus/gitlab-jh) and makes some improvements below.
 
 <!-- W9_NOTE_START -->
-The package sets GitLab `external_url` from `GITLAB_EXTERNAL_URL` and advertises the SSH port from `GITLAB_SSH_PORT`. `W9_LOGIN_PASSWORD` seeds the initial root password on first startup only.
+The package sets GitLab `external_url` from `GITLAB_EXTERNAL_URL` and advertises the SSH port from `GITLAB_SSH_PORT`. `GITLAB_ROOT_PASSWORD` seeds the initial root password on first startup only.
 
 The omnibus container bundles PostgreSQL, Redis, Gitaly, and other services; only the web port and the Git SSH port are published. The package does not ship a JiHu license; upload a valid license from the GitLab admin area when enterprise features are required.
 <!-- W9_NOTE_END -->
@@ -66,7 +66,7 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
 
 
-Note: `W9_LOGIN_PASSWORD` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
+Note: `GITLAB_ROOT_PASSWORD` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
 
 
 ### Configuration Files

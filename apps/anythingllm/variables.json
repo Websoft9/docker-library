@@ -32,12 +32,14 @@
   "services": {
     "anythingllm": {
       "scope": "public",
+      "purpose": "ai-workspace",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 3001,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

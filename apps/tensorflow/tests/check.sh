@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
-set -uo pipefail
+set -euo pipefail
 
-mapped="$(docker port "${W9_ID:-tensorflow}" 6006/tcp 2>/dev/null | head -1 || true)"
-port="${mapped##*:}"
-port="${port:-6006}"
-code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "http://localhost:${port}/" || true)
+port=$(python3 -c 'import sys; from urllib.parse import urlsplit; url=urlsplit(sys.argv[1]); print(url.port or (443 if url.scheme == "https" else 80))' "${BASE_URL:?BASE_URL is required}")
+mapfile -t containers < <(docker ps --filter label=com.docker.compose.service=tensorflow --format '{{.ID}}' | while read -r candidate; do
+  if docker port "$candidate" 8888/tcp 2>/dev/null | grep -Eq ":${port}$"; then
+    printf '%s\n' "$candidate"
+  fi
+done)
+if [[ ${#containers[@]} != 1 ]]; then
+  echo "Expected one TensorFlow container publishing port ${port}" >&2
+  exit 1
+fi
 
-case "$code" in
-  200|302)
-    echo "tensorboard ui http://localhost:${port}/ -> ${code}"
-    exit 0
-    ;;
-esac
-
-echo "tensorboard ui http://localhost:${port}/ -> ${code}"
-exit 1
+docker exec "${containers[0]}" python -c 'from urllib.request import urlopen; assert urlopen("http://127.0.0.1:6006/", timeout=5).status == 200'
+echo "TensorBoard is reachable inside the TensorFlow container"

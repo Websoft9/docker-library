@@ -1,7 +1,6 @@
 services:
   nextjs:
-    image: ${W9_REPO}:${NODE_IMAGE_TAG}
-    container_name: ${W9_ID}
+    image: node:${NODE_IMAGE_TAG}
     restart: unless-stopped
     env_file: .env
     working_dir: /usr/src/app
@@ -35,8 +34,3 @@ services:
 
 volumes:
   nextjs_app:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

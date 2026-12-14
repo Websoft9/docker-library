@@ -1,29 +1,5 @@
 {
   "name": "vault",
-  "access": [
-    {
-      "id": "admin",
-      "service": "vault",
-      "port": 8200,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/ui/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/v1/"
-        }
-      ]
-    }
-  ],
   "trademark": "Vault",
   "release": true,
   "upstream": {
@@ -44,20 +20,50 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 1
   },
-  "credentials": {
-    "token": {
-      "source": "container-log",
-      "match": "regex",
-      "pattern": "Root Token:\\s*(.+)",
-      "group": 1
+  "services": {
+    "vault": {
+      "scope": "public",
+      "purpose": "secrets-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8200,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/ui/",
+              "credentials": [
+                {
+                  "type": "token",
+                  "token": {
+                    "source": "log",
+                    "value": "Root Token:\\s*(.+)"
+                  },
+                  "note": "Development mode only: read the root token from startup logs. Stored data is lost on restart."
+                }
+              ]
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/v1/"
+            }
+          ]
+        }
+      ]
     }
-  },
-  "help": {
-    "init": "Vault runs in dev mode: the root token is printed once in the container logs at startup (`docker logs <container>`), and data is not persisted across restarts.",
-    "login": "Open the Vault UI and sign in with the root token, or export it as `VAULT_TOKEN` for the CLI and API."
   }
 }

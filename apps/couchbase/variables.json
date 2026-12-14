@@ -18,12 +18,14 @@
   "services": {
     "couchbase-server": {
       "scope": "public",
+      "purpose": "document-database",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 8091,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

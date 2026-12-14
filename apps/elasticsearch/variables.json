@@ -1,22 +1,5 @@
 {
   "name": "elasticsearch",
-  "access": [
-    {
-      "id": "db",
-      "service": "elasticsearch",
-      "port": 9200,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "https",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Elasticsearch",
   "release": true,
   "edition": [
@@ -28,11 +11,59 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "8"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 8
   },
   "upstream": {
     "image": "https://hub.docker.com/_/elasticsearch"
+  },
+  "services": {
+    "elasticsearch": {
+      "scope": "public",
+      "purpose": "search",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 9200,
+          "usage": "database-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "https",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "literal",
+                    "value": "elastic"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "ELASTIC_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "ELASTIC_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    },
+    "busybox": {
+      "scope": "none",
+      "purpose": "kernel-configuration"
+    }
   }
 }

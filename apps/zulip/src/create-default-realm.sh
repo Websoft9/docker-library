@@ -8,8 +8,8 @@ if [ -f "${REALM_MARKER}" ]; then
   exit 0
 fi
 
-if [ -z "${W9_ZULIP_REALM_NAME:-}" ] || [ -z "${W9_LOGIN_USER:-}" ] || [ -z "${W9_LOGIN_PASSWORD:-}" ]; then
-  echo "Skipping default Zulip organization creation because required W9_ZULIP_REALM_* or W9_LOGIN_* settings are missing."
+if [ -z "${ZULIP_REALM_NAME:-}" ] || [ -z "${ZULIP_ADMIN_EMAIL:-}" ] || [ -z "${ZULIP_ADMIN_PASSWORD:-}" ]; then
+  echo "Skipping default Zulip organization creation because required ZULIP_REALM_* or ZULIP_ADMIN_* settings are missing."
   exit 0
 fi
 
@@ -23,10 +23,10 @@ cleanup() {
   rm -f "${password_file}"
 }
 trap cleanup EXIT INT TERM
-printf '%s' "${W9_LOGIN_PASSWORD}" > "${password_file}"
+printf '%s' "${ZULIP_ADMIN_PASSWORD}" > "${password_file}"
 chown zulip:zulip "${password_file}"
 chmod 600 "${password_file}"
 
-echo "Creating default Zulip organization \"${W9_ZULIP_REALM_NAME}\" and owner ${W9_LOGIN_USER} ..."
-su zulip -c "${ZULIP_MANAGE} create_realm \"${W9_ZULIP_REALM_NAME}\" \"${W9_LOGIN_USER}\" \"${W9_ZULIP_ADMIN_FULL_NAME:-Administrator}\" --string-id \"${W9_ZULIP_REALM_STRING_ID:-}\" --password-file \"${password_file}\""
+echo "Creating default Zulip organization \"${ZULIP_REALM_NAME}\" and owner ${ZULIP_ADMIN_EMAIL} ..."
+su zulip -c "${ZULIP_MANAGE} create_realm \"${ZULIP_REALM_NAME}\" \"${ZULIP_ADMIN_EMAIL}\" \"${ZULIP_ADMIN_FULL_NAME:-Administrator}\" --string-id \"${ZULIP_REALM_STRING_ID:-}\" --password-file \"${password_file}\""
 touch "${REALM_MARKER}"

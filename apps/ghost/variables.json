@@ -1,32 +1,5 @@
 {
   "name": "ghost",
-  "access": [
-    {
-      "id": "web",
-      "service": "ghost",
-      "port": 2368,
-      "public": true,
-      "rootUrl": [
-        "url"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        },
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/ghost/"
-        }
-      ]
-    }
-  ],
   "trademark": "Ghost",
   "release": true,
   "upstream": {
@@ -47,17 +20,53 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 4
   },
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "ghost": {
+      "scope": "public",
+      "purpose": "content-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 2368,
+          "usage": "web-access",
+          "public": true,
+          "bindings": [
+            {
+              "name": "url",
+              "value": "{url}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            },
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/ghost/",
+              "note": "First run: open /ghost and create the administrator account in the browser, then log in with those credentials."
+            }
+          ]
+        }
+      ]
+    },
+    "mysql": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mysql",
           "driver": "mysql"
         },
         {
@@ -67,16 +76,24 @@
           ]
         }
       ],
-      "datasource": {
-        "database__connection__host": "${host}",
-        "database__connection__database": "${name}",
-        "database__connection__user": "${users[*].user}",
-        "database__connection__password": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "database__connection__host",
+          "value": "{host}"
+        },
+        {
+          "name": "database__connection__database",
+          "value": "{database}"
+        },
+        {
+          "name": "database__connection__user",
+          "value": "{user}"
+        },
+        {
+          "name": "database__connection__password",
+          "value": "{password}"
+        }
+      ]
     }
-  ],
-  "help": {
-    "init": "First run: open /ghost and create the administrator account in the browser, then log in with those credentials.",
-    "login": "Log in at /ghost with the administrator account you created."
   }
 }

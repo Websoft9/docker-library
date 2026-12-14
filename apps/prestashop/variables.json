@@ -1,25 +1,5 @@
 {
   "name": "prestashop",
-  "access": [
-    {
-      "id": "web",
-      "service": "prestashop",
-      "port": 80,
-      "public": true,
-      "host": [
-        "PS_DOMAIN"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Prestashop",
   "release": true,
   "upstream": {
@@ -45,23 +25,65 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 1
   },
-  "env": {
-    "first_startup_only": [
-      "ADMIN_MAIL",
-      "ADMIN_PASSWD"
-    ]
-  },
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "prestashop": {
+      "scope": "public",
+      "purpose": "ecommerce",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "ADMIN_MAIL"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "ADMIN_PASSWD"
+                  }
+                }
+              ]
+            }
+          ],
+          "bindings": [
+            {
+              "name": "PS_DOMAIN",
+              "value": "{host}"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "ADMIN_PASSWD",
+          "generator": "password",
+          "prefix": "Aa1!"
+        }
+      ]
+    },
+    "mysql": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mysql",
           "driver": "mysql"
         },
         {
@@ -72,15 +94,25 @@
           ]
         }
       ],
-      "datasource": {
-        "DB_SERVER": "${host}",
-        "DB_NAME": "${name}",
-        "DB_USER": "${users[*].user}",
-        "DB_PASSWD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "DB_SERVER",
+          "value": "{host}"
+        },
+        {
+          "name": "DB_NAME",
+          "value": "{database}"
+        },
+        {
+          "name": "DB_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "DB_PASSWD",
+          "value": "{password}"
+        }
+      ],
+      "note": "PrestaShop 9 supports MySQL 5.7+ and MariaDB 10.2+. This package bundles MySQL 8.4 LTS for a single-node deployment."
     }
-  ],
-  "help": {
-    "db": "PrestaShop 9 supports MySQL 5.7+ and MariaDB 10.2+. This package bundles MySQL 8.4 LTS for a single-node deployment."
   }
 }

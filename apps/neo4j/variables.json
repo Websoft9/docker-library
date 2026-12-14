@@ -29,12 +29,14 @@
   "services": {
     "neo4j": {
       "scope": "public",
+      "purpose": "graph-database",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 7474,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {
@@ -58,6 +60,7 @@
         },
         {
           "port": 7687,
+          "usage": "database-access",
           "public": true,
           "endpoints": [
             {

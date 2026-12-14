@@ -1,22 +1,5 @@
 {
   "name": "php",
-  "access": [
-    {
-      "id": "web",
-      "service": "php",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "PHP",
   "release": true,
   "edition": [
@@ -37,11 +20,36 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
   },
   "upstream": {
     "image": "https://hub.docker.com/_/php"
+  },
+  "services": {
+    "php": {
+      "scope": "public",
+      "purpose": "web-application-runtime",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

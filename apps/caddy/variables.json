@@ -19,12 +19,14 @@
   "services": {
     "caddy": {
       "scope": "public",
+      "purpose": "web-server",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 80,
+          "usage": "gateway-traffic",
           "public": true,
           "endpoints": [
             {

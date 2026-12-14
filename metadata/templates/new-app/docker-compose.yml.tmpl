@@ -1,15 +1,8 @@
 services:
-
   {{ name }}:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: {{ (repo ~ ':' ~ version) | tojson }}
     restart: unless-stopped
     env_file: .env
     ports:
       - "9001:80" # Web Console
-    # TODO: add volumes, healthcheck, and dependency services after upstream research
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
+    # TODO: verify ports and add required volumes and dependencies from upstream

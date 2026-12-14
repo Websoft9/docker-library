@@ -2,8 +2,7 @@ version: '3.8'
 
 services:
   redmine:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: redmine:7.0
     restart: unless-stopped
     ports:
       - "9003:3000" # Redmine web console
@@ -22,23 +21,17 @@ services:
       - mysql
 
   mysql:
-    image: mysql:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mysql
+    image: mysql:8.0
     restart: unless-stopped
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     volumes:
       - mysql:/var/lib/mysql
     environment:
-      MYSQL_ROOT_PASSWORD: ${W9_POWER_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: redmine
       MYSQL_USER: redmine
-      MYSQL_PASSWORD: ${W9_POWER_PASSWORD}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
 
 volumes:
   mysql:
   redmine_files:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

@@ -24,12 +24,14 @@
   "services": {
     "youtrack": {
       "scope": "public",
+      "purpose": "issue-tracking",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 8080,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

@@ -38,6 +38,8 @@ Configure custom secrets under **Secrets and variables → Actions → Secrets**
 
 The maintenance workflow creates/updates the **Actions variable** `MAINTENANCE_SCAN_STATE`; it is not a secret.
 
+The repository must have an `approve-updates` issue label for maintenance batch approval. A repository admin or maintainer applies it after checking the exact actions; the label does not authorize edits to the target versions.
+
 ## Appstore publication
 
 Appstore publication uses the normal workflow triggers and artifact validation, without consumer-readiness approval variables. Each consumer owns its supported contracts and upgrade schedule; this repository neither configures those versions nor waits for consumer deployment. See [consumer compatibility](appstore-release-spec.md#23-consumer-compatibility).

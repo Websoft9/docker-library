@@ -1,7 +1,6 @@
 services:
   onlyofficedocs:
-    container_name: ${W9_ID}
-    image: ${W9_REPO}:${W9_VERSION}
+    image: onlyoffice/documentserver:10.0
     restart: unless-stopped
     env_file:
       - .env
@@ -23,11 +22,6 @@ services:
       - lib:/var/lib/onlyoffice
       - fonts:/usr/share/fonts/truetype/custom
       - forgotten:/var/lib/onlyoffice/documentserver/App_Data/cache/files/forgotten
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   data:

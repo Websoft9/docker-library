@@ -1,7 +1,6 @@
 services:
   vault:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: hashicorp/vault:2.2
     ports:
       - "9001:8200" # Vault UI and HTTP API
     env_file:
@@ -15,11 +14,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   vault-logs:

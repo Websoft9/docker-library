@@ -99,6 +99,91 @@ def test_app_deploy_remote_step_sequence_for_down(monkeypatch, repo_fixture, app
     ]
 
 
+def test_app_deploy_rejects_version_override_without_legacy_key(monkeypatch, repo_fixture, app_factory):
+    app_factory("demo", env="NATIVE_SETTING=example\n")
+    monkeypatch.setattr(app_deploy, "_run", lambda *args, **kwargs: pytest.fail("deployment started"))
+
+    with pytest.raises(ValueError, match="deploy the fixed Compose tag for V3"):
+        app_deploy.deploy("demo", target="local", version="7.0")
+
+
+def test_v3_instance_keeps_rendered_version_secret_and_ports(monkeypatch, app_factory):
+    source = app_factory(
+        "demo", env="DEMO_PASSWORD=template\n",
+        variables={"edition": [{"version": ["2.0", "1.0"]}], "services": {"web": {
+            "image": {"tagFrom": "edition"}, "secrets": [{"name": "DEMO_PASSWORD", "generator": "password"}],
+            "ports": [{"port": 80, "public": True, "usage": "web-access", "endpoints": [{"scheme": "http"}]}],
+        }}}, declare_access=False,
+        compose="services:\n  web:\n    image: nginx:2.0\n    ports: ['9001:80']\n    env_file: [.env]\n",
+    )
+    commands = []
+    monkeypatch.setattr(app_deploy, "_occupied_ports_local", lambda: {9001})
+    monkeypatch.setattr(app_deploy, "_run", lambda command, **kwargs: (
+        commands.append(command), types.SimpleNamespace(returncode=0, stdout="", stderr="")
+    )[1])
+    args = {"target": "local", "instance_id": "smoke"}
+
+    first = app_deploy.deploy("demo", **args, version="1.0")
+    instance = Path(first["app_target"])
+    original = {name: (instance / name).read_text() for name in (".env", "docker-compose.yml")}
+    assert "nginx:1.0" in original["docker-compose.yml"]
+    assert "v3-demo-smoke-web" in original["docker-compose.yml"]
+    assert "DEMO_PASSWORD=template" not in original[".env"]
+    assert (instance / ".env").stat().st_mode & 0o777 == 0o600
+    assert first["base_url"] == "http://localhost:9002"
+    assert first["port_overrides"] == {"web:80/tcp": "9002"}
+    assert commands[4][-4:] == ["pull", "--ignore-buildable", "--policy", "always"]
+    assert all(str(instance / "docker-compose.yml") in command for command in commands[3:])
+    assert "DEMO_PASSWORD=template" in (source / ".env").read_text()
+
+    with pytest.raises(ValueError, match="keeps its rendered version"):
+        app_deploy.deploy("demo", **args, version="2.0")
+    commands.clear()
+    assert app_deploy.deploy("demo", **args, down=True)["action"] == "down"
+    assert commands[1][-1] == "down" and "-v" not in commands[1]
+    commands.clear()
+    assert app_deploy.deploy("demo", **args, pull_policy="never")["version"] == "1.0"
+    assert commands[1][-4:] == ["up", "-d", "--pull", "never"]
+    assert {name: (instance / name).read_text() for name in original} == original
+
+
+def test_v3_instance_refuses_unmanaged_destination(app_factory, monkeypatch):
+    source = app_factory("demo", variables={"services": {"demo": {}}}, declare_access=False)
+    instance = source.parents[1] / "build" / "v3-instances" / "v3-demo-smoke"
+    instance.mkdir(parents=True)
+    (instance / ".env").write_text("KEEP=existing\n")
+    monkeypatch.setattr(app_deploy, "_run", lambda *args, **kwargs: pytest.fail("deployment started"))
+    with pytest.raises(ValueError, match="unmanaged or incomplete"):
+        app_deploy.deploy("demo", target="local", instance_id="smoke")
+    assert (instance / ".env").read_text() == "KEEP=existing\n"
+
+
+@pytest.mark.parametrize("resource", ["ps", "volume", "network", "inspection-error"])
+def test_v3_instance_refuses_unmanaged_docker_resources(app_factory, monkeypatch, resource):
+    source = app_factory("demo", variables={"services": {"demo": {}}}, declare_access=False)
+    queries = iter((["ps", "-aq"], ["volume", "ls", "-q"], ["network", "ls", "-q"]))
+    inspected = []
+
+    def run(command, **kwargs):
+        query = next(queries)
+        assert command == ["docker", *query, "--filter", "label=com.docker.compose.project=v3-demo-smoke"]
+        inspected.append(query[0])
+        return types.SimpleNamespace(
+            returncode=int(resource == "inspection-error"),
+            stdout="existing-resource\n" if resource == query[0] else "",
+            stderr="",
+        )
+
+    monkeypatch.setattr(app_deploy, "_run", run)
+    expected_error = (RuntimeError, "inspect existing project") if resource == "inspection-error" else (
+        ValueError, "unmanaged Docker resources",
+    )
+    with pytest.raises(expected_error[0], match=expected_error[1]):
+        app_deploy.deploy("demo", target="local", instance_id="smoke")
+    assert inspected[-1] == ("ps" if resource == "inspection-error" else resource)
+    assert not (source.parents[1] / "build" / "v3-instances").exists()
+
+
 def test_app_deploy_local_version_uses_patched_env(monkeypatch, repo_fixture, app_factory):
     app_factory("demo", env="W9_VERSION='6.9'\nW9_ID=demo\n")
     captured_env = {}
@@ -146,7 +231,11 @@ def test_app_down_cli_forwards_down_flag(monkeypatch):
 
 
 def test_app_deploy_remote_version_patches_remote_env(monkeypatch, repo_fixture, app_factory):
-    app_factory("demo", compose="services:\n  web:\n    build: .\n    image: demo:1\n  jobs:\n    image: demo:1\n  db:\n    image: postgres:16\n")
+    app_factory(
+        "demo",
+        env="W9_VERSION=1\n",
+        compose="services:\n  web:\n    build: .\n    image: demo:${W9_VERSION}\n  jobs:\n    image: demo:${W9_VERSION}\n  db:\n    image: postgres:16\n",
+    )
     calls = []
     build_calls = []
     (repo_fixture / ".secrets" / "ssh").mkdir(parents=True, exist_ok=True)

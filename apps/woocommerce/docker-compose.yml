@@ -1,7 +1,6 @@
 services:
   woocommerce:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: wordpress:7.1
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -19,8 +18,7 @@ services:
       - ./src/websoft9-url.php:/usr/local/share/websoft9-url.php:ro
 
   mysql:
-    image: mysql:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mysql
+    image: mysql:8.4
     restart: unless-stopped
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --innodb_log_buffer_size=30M
     volumes:
@@ -28,12 +26,11 @@ services:
     environment:
       MYSQL_DATABASE: woocommerce
       MYSQL_USER: woocommerce
-      MYSQL_PASSWORD: ${W9_POWER_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${W9_POWER_PASSWORD}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
 
   woocommerce-bootstrap:
     image: wordpress:cli-2.12-php8.4
-    container_name: ${W9_ID}-bootstrap
     user: root
     restart: on-failure
     env_file: .env
@@ -51,8 +48,3 @@ services:
 volumes:
   wordpress:
   mysql_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

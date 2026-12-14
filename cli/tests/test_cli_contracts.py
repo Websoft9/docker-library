@@ -81,8 +81,8 @@ def test_new_app_contracts_dry_run_and_duplicate_rejection(repo_fixture, app_fac
     assert "already exists" in (duplicate.stdout + getattr(duplicate, "stderr", ""))
 
 
-def test_archive_and_restore_contracts(repo_fixture, app_factory):
-    app_factory("ghost")
+def test_archive_and_restore_contracts(repo_fixture, v3_app_factory):
+    v3_app_factory("ghost")
 
     archive_result = runner.invoke(main.app, ["app-archive", "--app", "ghost", "--json"])
     restore_result = runner.invoke(

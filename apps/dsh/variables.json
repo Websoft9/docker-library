@@ -28,12 +28,14 @@
   "services": {
     "dsh": {
       "scope": "public",
+      "purpose": "shell-management",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 3080,
+          "usage": "web-access",
           "public": true,
           "bindings": [
             {

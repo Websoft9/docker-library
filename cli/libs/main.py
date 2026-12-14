@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Annotated
 
 import typer
 from rich import box
@@ -208,15 +209,17 @@ def scan_command(
         if plan_only:
             typer.echo("scan error: --state-out is not written in --plan-only mode", err=True)
             raise typer.Exit(code=2)
-        results = []
+        results = {}
         for item in payload:
+            if item.get("version_status") == "not-released":
+                continue
             latest = item.get("latest_version")
-            results.append({
-                "app": item["name"],
-                "ok": "error" not in item,
-                "latest": latest.get("version") if isinstance(latest, dict) else None,
-            })
-        scan_state.apply_results(state, results, scan_state.utc_now_iso())
+            app = item["name"]
+            result = results.setdefault(app, {"app": app, "ok": True, "latest": None})
+            result["ok"] = result["ok"] and "error" not in item
+            if isinstance(latest, dict) and result["latest"] is None:
+                result["latest"] = latest.get("version")
+        scan_state.apply_results(state, list(results.values()), scan_state.utc_now_iso())
         scan_state.save_state(Path(state_out), state)
 
     print_output(payload, as_json)
@@ -302,6 +305,9 @@ def restore_command(
         raise typer.Exit(code=4)
     except FileExistsError:
         raise typer.BadParameter(f"apps/{app_name} already exists; use app-update instead")
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=1) from error
     print_output(payload, as_json)
 
 
@@ -323,6 +329,11 @@ def drift_command(
     payload = {
         "app": app_name,
         "dependency_images": drift.dependency_images(compose),
+        "package_images": drift.package_images([
+            {"service": str(name), "image": service["image"]}
+            for name, service in (compose.get("services") or {}).items()
+            if isinstance(service, dict) and isinstance(service.get("image"), str)
+        ], target / ".env"),
         "compose_source": {
             "declared": False,
             "type": None,
@@ -473,11 +484,12 @@ def new_app_command(
 def gen_readme_command(
     app_name: str = typer.Option(..., "--app", help="App name"),
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
+    dist: str | None = typer.Option(None, "--dist", help="Application distribution"),
 ) -> None:
     """Generate one app's README.md from variables.json."""
     try:
-        payload = readme.render_readme(app_name)
-    except FileNotFoundError as error:
+        payload = readme.render_readme(app_name, dist)
+    except (FileNotFoundError, ValueError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(code=4)
     print_output(payload, as_json)
@@ -659,13 +671,15 @@ def app_deploy_command(
     ssh_user: str | None = typer.Option(None, "--ssh-user", help="Remote SSH user (default root)"),
     ssh_secret_path: str | None = typer.Option(None, "--ssh-secret-path", help="SSH secret path (key or password file)"),
     deploy_root: str | None = typer.Option(None, "--deploy-root", help="Remote deploy root"),
-    version: str | None = typer.Option(None, "--version", help="Deploy a specific image tag by overriding W9_VERSION; repo .env is not modified"),
-    down: bool = typer.Option(False, "--down", help="Tear the app down with docker compose down -v instead of up -d"),
+    version: str | None = typer.Option(None, "--version", help="Select a V3 version with --instance-id, or override legacy W9_VERSION"),
+    down: bool = typer.Option(False, "--down", help="Run down -v in direct mode; with --instance-id, keep the saved configuration and volumes"),
     auto_port: bool = typer.Option(True, "--auto-port/--no-auto-port", help="Automatically use a free 9000-9999 host port when a published port is occupied"),
     pull_policy: str = typer.Option("always", "--pull-policy", help="always | missing | never"),
     progress: bool = typer.Option(False, "--progress", help="Show step progress on stderr"),
     verbose: bool = typer.Option(False, "--verbose", help="Show step progress and raw subprocess output on stderr"),
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
+    instance_id: Annotated[str | None, typer.Option("--instance-id", help="Deploy or reuse a named V3 instance")] = None,
+    dist: Annotated[str | None, typer.Option("--dist", help="Selected distribution")] = None,
 ) -> None:
     """Run docker compose deploy/teardown for one app."""
     try:
@@ -683,6 +697,8 @@ def app_deploy_command(
             pull_policy=pull_policy,
             progress=progress_writer,
             verbose=verbose,
+            instance_id=instance_id,
+            **({"dist": dist} if dist is not None else {}),
         )
     except FileNotFoundError as error:
         typer.echo(str(error), err=True)
@@ -707,7 +723,7 @@ def app_build_command(
     username: str | None = typer.Option(None, "--username", help="Registry username; overrides connector/env value"),
     password: str | None = typer.Option(None, "--password", help="Registry password; overrides connector/env value"),
     token: str | None = typer.Option(None, "--token", help="Registry token; highest-priority secret override"),
-    org: str | None = typer.Option(None, "--org", help="Docker Hub org namespace for bare W9_REPO; overrides DOCKERHUB_ORG"),
+    org: str | None = typer.Option(None, "--org", help="Docker Hub org namespace for a bare repository name; overrides DOCKERHUB_ORG"),
     platform: str = typer.Option(app_build.DEFAULT_PLATFORM, "--platform", help="Target platform: amd64 | arm64 | both (both = multi-arch manifest, requires --push)"),
     binfmt: bool = typer.Option(True, "--binfmt/--no-binfmt", help="Auto-install cross-arch emulation (binfmt/QEMU) when the target platform differs from the build host"),
     env_file: str | None = typer.Option(None, "--env-file", help="Docker Hub env file; overrides default .secrets/dockerhub.env"),
@@ -753,7 +769,7 @@ def app_build_plan_command(
     channel: str = typer.Option("stable", "--channel", help="stable | dev | pr | promote"),
     git_sha: str | None = typer.Option(None, "--git-sha", help="Git SHA used for dev image tags"),
     source_sha: str | None = typer.Option(None, "--source-sha", help="Validated dev SHA to promote from (channel=promote)"),
-    org: str | None = typer.Option(None, "--org", help="Docker Hub org namespace for bare W9_REPO; overrides DOCKERHUB_ORG"),
+    org: str | None = typer.Option(None, "--org", help="Docker Hub org namespace for a bare repository name; overrides DOCKERHUB_ORG"),
     env_file: str | None = typer.Option(None, "--env-file", help="Docker Hub env file; overrides default .secrets/dockerhub.env"),
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
 ) -> None:
@@ -832,9 +848,39 @@ def appstore_deploy_command(
     raise typer.Exit(code=1)
 
 
+@app.command("app-acceptance")
+def app_acceptance_command() -> None:
+    """Report the static and recorded runtime acceptance of every active app as JSON."""
+    from libs.app_acceptance import build_report
+
+    payload = build_report()
+    print_output(payload, True)
+    if not payload["ok"]:
+        raise typer.Exit(1)
+
+
+@app.command("app-evidence-record")
+def app_evidence_record_command(
+    app_name: str = typer.Option(..., "--app"),
+    report_path: Path = typer.Option(..., "--report"),
+    apply: bool = typer.Option(False, "--apply"),
+    dist: str | None = typer.Option(None, "--dist"),
+) -> None:
+    """Preview or record isolated smoke evidence for the current package revision as JSON."""
+    from libs.app_acceptance import record_isolated_report
+
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        payload = record_isolated_report(app_name, report, dist=dist, apply=apply)
+    except (OSError, ValueError) as error:
+        print_output({"ok": False, "error": str(error)}, True)
+        raise typer.Exit(1) from error
+    print_output({"ok": True, **payload}, True)
+
+
 @app.command("app-tests")
 def app_tests_command(
-    apps: list[str] = typer.Option([], "--app", help="App name; repeat with --isolated"),
+    apps: list[str] = typer.Option([], "--app", help="App name; repeat with --isolated or --check-cases"),
     base_url: str | None = typer.Option(None, "--base-url", help="Override the base URL used by web checks"),
     target: str | None = typer.Option(None, "--target", help="local | remote"),
     ssh_host: str | None = typer.Option(None, "--ssh-host", help="Remote host IP or name"),
@@ -847,9 +893,27 @@ def app_tests_command(
     verbose: bool = typer.Option(False, "--verbose", help="Show step progress and raw subprocess output on stderr"),
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
     isolated: bool = typer.Option(False, "--isolated", help="Start and clean up temporary projects on a dedicated local Docker host"),
+    check_cases: bool = typer.Option(False, "--check-cases", help="Validate test definitions without Docker; defaults to all apps"),
+    require_core: bool = typer.Option(False, "--require-core", help="Fail if an existing deployment has no passing core verification"),
+    instance_id: str | None = typer.Option(None, "--instance-id", help="Test a saved named instance"),
 ) -> None:
     """Test an existing deployment or smoke-test temporary Compose projects."""
+    if instance_id is not None and (isolated or check_cases):
+        raise typer.BadParameter("--instance-id requires an existing deployment")
+    if check_cases:
+        if isolated or require_core or any(value is not None for value in (base_url, target, ssh_host, ssh_user, ssh_secret_path, deploy_root)):
+            raise typer.BadParameter("--check-cases cannot be combined with deployment options or --require-core")
+        try:
+            payload = app_tests.check_case_definitions(apps)
+        except ValueError as error:
+            raise typer.BadParameter(str(error)) from error
+        print_output(payload, as_json)
+        if not payload["ok"]:
+            raise typer.Exit(1)
+        return
     if isolated:
+        if require_core:
+            raise typer.BadParameter("--require-core requires an existing deployment")
         if not apps or wait_timeout < 1:
             raise typer.BadParameter("--isolated requires --app and a positive --wait-timeout")
         if any(value is not None for value in (base_url, ssh_host, ssh_user, ssh_secret_path, deploy_root)) or target not in (None, "local"):
@@ -874,6 +938,7 @@ def app_tests_command(
             wait_interval=wait_interval,
             progress=(lambda message: typer.echo(message, err=True)) if (progress or verbose) else None,
             verbose=verbose,
+            **({"instance_id": instance_id} if instance_id is not None else {}),
         )
     except FileNotFoundError as error:
         typer.echo(str(error), err=True)
@@ -881,6 +946,9 @@ def app_tests_command(
     except ValueError as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(code=2)
+    if require_core and payload["verification"]["core"] != "passed":
+        payload["ok"] = False
+        payload["error"] = "Core functionality was not verified successfully"
     print_output(payload, as_json)
     if not payload["ok"]:
         raise typer.Exit(code=1)
@@ -900,6 +968,7 @@ def _check_package_batch(apps: list[str], runtime: bool = False, wait_timeout: i
 def app_render_command(
     app_name: str = typer.Option(..., "--app", help="App name"),
     instance_id: str = typer.Option(..., "--instance-id", help="RFC 1123 instance ID (lowercase alphanumeric and hyphens, no underscores)"),
+    dist: str | None = typer.Option(None, "--dist", help="Selected distribution"),
     version: str | None = typer.Option(None, "--version", help="Selected edition version"),
     domain: str | None = typer.Option(None, "--domain", help="Primary domain or external URL to bind"),
     external_db_json: str | None = typer.Option(None, "--external-db", help="JSON mapping of DB service -> {driver, host, port, database, user, password}"),
@@ -911,11 +980,14 @@ def app_render_command(
 ) -> None:
     """Render an instance-specific docker-compose.yml and .env from an app package."""
     from libs import services
+    from libs.package_layout import require_instance_version, resolve_package
 
     target = app_dir(app_name)
     if not target:
         raise typer.Exit(code=4)
     try:
+        target = resolve_package(target, dist)
+        require_instance_version(target, version)
         ext_db = json.loads(external_db_json) if external_db_json else None
         params = json.loads(parameters_json) if parameters_json else None
         prof_list = [p.strip() for p in profiles.split(",") if p.strip()] if profiles is not None else None

@@ -30,12 +30,14 @@
   "services": {
     "web": {
       "scope": "public",
+      "purpose": "conference-interface",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 8443,
+          "usage": "web-access",
           "public": true,
           "bindings": [
             {
@@ -57,6 +59,7 @@
     },
     "prosody": {
       "scope": "internal",
+      "purpose": "xmpp-signaling",
       "image": {
         "tagFrom": "edition"
       },
@@ -95,18 +98,21 @@
     },
     "jicofo": {
       "scope": "none",
+      "purpose": "conference-coordination",
       "image": {
         "tagFrom": "edition"
       }
     },
     "jvb": {
       "scope": "public",
+      "purpose": "media-routing",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": "${JVB_PORT}",
+          "usage": "conference-media",
           "protocol": "udp",
           "public": true
         }

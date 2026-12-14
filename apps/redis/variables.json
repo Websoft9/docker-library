@@ -31,12 +31,14 @@
   "services": {
     "redis": {
       "scope": "public",
+      "purpose": "in-memory-data-store",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 6379,
+          "usage": "database-access",
           "public": true,
           "endpoints": [
             {

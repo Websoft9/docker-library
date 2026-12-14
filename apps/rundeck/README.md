@@ -12,14 +12,12 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the Rundeck admin console.
-2. Try a core feature.
+1. Sign in to Rundeck with the image's initial `admin` account and password.
+2. Create a test project from the dashboard.
 
 ### Change Password
 
-1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update the password in `.env` and save.
-3. Rebuild the app.
+Replace the bundled credentials through Rundeck's authentication configuration before exposing the service. This package does not set the account password through `.env`.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference

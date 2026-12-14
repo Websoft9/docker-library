@@ -1,7 +1,6 @@
 services:
   tensorflow:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: tensorflow/tensorflow:2.21.0-jupyter
     restart: unless-stopped
     command: ["bash", "/usr/local/bin/w9-tensorflow-entrypoint.sh"]
     ports:
@@ -18,11 +17,6 @@ services:
       - ./src/entrypoint.sh:/usr/local/bin/w9-tensorflow-entrypoint.sh:ro
       - ./src/seed_demo.py:/opt/w9/seed_demo.py:ro
       - ./src/tensorboard_demo.py:/opt/w9/tensorboard_demo.py:ro
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   tensorflow:

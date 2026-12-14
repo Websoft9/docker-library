@@ -24,12 +24,14 @@
   "services": {
     "frontend": {
       "scope": "public",
+      "purpose": "web-frontend",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 8080,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {
@@ -74,42 +76,49 @@
     },
     "backend": {
       "scope": "none",
+      "purpose": "application-backend",
       "image": {
         "tagFrom": "edition"
       }
     },
     "configurator": {
       "scope": "none",
+      "purpose": "site-configuration",
       "image": {
         "tagFrom": "edition"
       }
     },
     "create-site": {
       "scope": "none",
+      "purpose": "site-initialization",
       "image": {
         "tagFrom": "edition"
       }
     },
     "queue-long": {
       "scope": "none",
+      "purpose": "background-job-processing",
       "image": {
         "tagFrom": "edition"
       }
     },
     "queue-short": {
       "scope": "none",
+      "purpose": "background-job-processing",
       "image": {
         "tagFrom": "edition"
       }
     },
     "scheduler": {
       "scope": "none",
+      "purpose": "job-scheduling",
       "image": {
         "tagFrom": "edition"
       }
     },
     "websocket": {
       "scope": "none",
+      "purpose": "realtime-events",
       "image": {
         "tagFrom": "edition"
       }

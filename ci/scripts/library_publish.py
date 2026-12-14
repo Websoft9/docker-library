@@ -16,6 +16,10 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "cli"))
+
+from libs.package_layout import distribution_packages
+
 APPS_DIR = ROOT / "apps"
 PACKAGE_ROOT_NAME = "library"
 CHANNEL_PACKAGE_NAMES = {
@@ -166,6 +170,19 @@ def load_variables_json(app_dir: Path) -> dict:
         return json.load(handle)
 
 
+def publication_view(app_dir: Path) -> tuple[dict, set[str]]:
+    variables = load_variables_json(app_dir)
+    distributions = distribution_packages(app_dir) if variables else {}
+    if not distributions:
+        return variables, set()
+    withheld = {dist for dist, path in distributions.items() if load_variables_json(path).get("release") is not True}
+    editions = [edition for edition in variables["edition"] if edition["dist"] not in withheld]
+    withheld.update(f"docker-compose-{dist}.yml" for dist in distributions)
+    if not editions:
+        return {}, withheld
+    return {**variables, "edition": editions, "release": True}, withheld
+
+
 def summarize_versions(edition_list: list[dict]) -> list[str]:
     versions: list[str] = []
     for edition in edition_list:
@@ -178,7 +195,9 @@ def summarize_versions(edition_list: list[dict]) -> list[str]:
 def build_apps_version_summary() -> list[dict[str, str | list[str]]]:
     apps_versions = []
     for app_dir in sorted(path for path in APPS_DIR.iterdir() if path.is_dir()):
-        variables = load_variables_json(app_dir)
+        variables, withheld = publication_view(app_dir)
+        if not variables and withheld:
+            continue
         versions = summarize_versions(variables.get("edition", []))
         if not versions:
             raise SystemExit(f"app {app_dir.name} has no versions in variables.json")
@@ -243,12 +262,45 @@ def create_zip_from_directory(source_dir: Path, destination_zip: Path) -> None:
             archive.write(path, arcname=path.relative_to(source_dir.parent))
 
 
+def _excluded_app_path(parts: tuple[str, ...], withheld: set[str], distributions: set[str]) -> bool:
+    if not parts:
+        return False
+    if parts[0] in withheld or any(part in {".libs-instance.json", "v3-instances", ".secrets"} for part in parts):
+        return True
+    if parts[0] in distributions:
+        parts = parts[1:]
+    return bool(parts) and (parts[0] == "tests" or (
+        len(parts) >= 3 and parts[0] == "versions" and parts[2] == "tests"
+    ))
+
+
+def copy_app_package(source: Path, destination: Path) -> None:
+    variables, withheld = publication_view(source)
+    if withheld and not variables:
+        return
+    distributions = set(distribution_packages(source)) if variables else set()
+    def ignored(directory: str, names: list[str]) -> list[str]:
+        parent = Path(directory).relative_to(source).parts
+        return [name for name in names if _excluded_app_path((*parent, name), withheld, distributions)]
+
+    shutil.copytree(source, destination, ignore=ignored)
+    if distributions:
+        write_json(destination / "variables.json", variables)
+
+
 def copy_package_contents(package_dir: Path, packaged_library_json: dict) -> None:
     package_dir.mkdir(parents=True, exist_ok=True)
-    for name in ("apps", "docs"):
-        source = ROOT / name
-        if source.exists():
-            shutil.copytree(source, package_dir / name)
+    source = ROOT / "apps"
+    if source.is_dir():
+        apps_dir = package_dir / "apps"
+        apps_dir.mkdir()
+        for path in source.iterdir():
+            if path.is_dir():
+                copy_app_package(path, apps_dir / path.name)
+            else:
+                shutil.copy2(path, apps_dir / path.name)
+    if (ROOT / "docs").exists():
+        shutil.copytree(ROOT / "docs", package_dir / "docs")
 
     for markdown_file in sorted(ROOT.glob("*.md")):
         shutil.copy2(markdown_file, package_dir / markdown_file.name)
@@ -276,10 +328,19 @@ def copy_legacy_metadata(output_dir: Path, packaged_library_json: dict) -> dict:
 
 def current_app_fingerprint(app_dir: Path) -> str:
     digest = hashlib.sha256()
+    variables, withheld = publication_view(app_dir)
+    distributions = set(distribution_packages(app_dir)) if variables else set()
     for path in sorted(path for path in app_dir.rglob("*") if path.is_file()):
+        parts = path.relative_to(app_dir).parts
+        if _excluded_app_path(parts, withheld, distributions):
+            continue
         digest.update(path.relative_to(ROOT).as_posix().encode("utf-8"))
         digest.update(b"\0")
-        digest.update(sha256_file(path).encode("utf-8"))
+        if distributions and parts == ("variables.json",):
+            content = (json.dumps(variables, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+            digest.update(hashlib.sha256(content).hexdigest().encode("utf-8"))
+        else:
+            digest.update(sha256_file(path).encode("utf-8"))
         digest.update(b"\0")
     return digest.hexdigest()
 
@@ -346,11 +407,14 @@ def build_apps_index(
     updated_map = app_updated_at or {}
     apps = []
     for app_dir in sorted(path for path in APPS_DIR.iterdir() if path.is_dir()):
-        variables = load_variables_json(app_dir)
+        variables, withheld = publication_view(app_dir)
+        if withheld and not variables:
+            continue
         app_name = app_dir.name
-        access = variables.get("access")
-        services = variables.get("services")
-        if not isinstance(access, list) and not isinstance(services, dict):
+        distributions = distribution_packages(app_dir) if variables else {}
+        manifests = [load_variables_json(path) for dist, path in distributions.items() if dist not in withheld] if distributions else [variables]
+        if any(not isinstance(manifest.get("access"), list) and not isinstance(manifest.get("services"), dict)
+               for manifest in manifests):
             raise SystemExit(
                 f"app {app_name} requires an access port-group array before publishing; run libs app-check --gate access"
             )
@@ -361,6 +425,7 @@ def build_apps_index(
                 "trademark": variables.get("trademark", variables.get("name", app_name)),
                 "release": variables.get("release"),
                 "versions": summarize_versions(variables.get("edition", [])),
+                **({"edition": variables["edition"]} if distributions else {}),
                 "path": f"apps/{app_name}",
                 "hash": current_app_fingerprint(app_dir),
                 "updatedAt": updated_map.get(app_name, generated_at),
@@ -544,7 +609,7 @@ def load_json(path: Path) -> object:
 def build_distribution_map() -> dict[str, list[dict[str, object]]]:
     distribution_map: dict[str, list[dict[str, object]]] = {}
     for app_dir in sorted(path for path in APPS_DIR.iterdir() if path.is_dir()):
-        variables = load_variables_json(app_dir)
+        variables, _ = publication_view(app_dir)
         edition_list = variables.get("edition", [])
         if not edition_list:
             continue
@@ -601,6 +666,25 @@ def validate_catalog_artifacts(output_dir: Path, manifest: dict) -> None:
         raise SystemExit(f"missing catalog full package: {full_pkg}")
 
 
+def validate_file_checksum(path: Path, checksum: Path) -> None:
+    expected = f"{sha256_file(path)}  {path.name}"
+    if not checksum.is_file() or checksum.read_text(encoding="utf-8").rstrip("\n") != expected:
+        raise SystemExit(f"mismatched library checksum: {path.name}")
+
+
+def archive_fingerprints(archive: ZipFile, prefix: str) -> dict[str, str]:
+    fingerprints = {}
+    for member in archive.infolist():
+        if member.is_dir() or not member.filename.startswith(prefix):
+            continue
+        name = member.filename.removeprefix(prefix)
+        if name in fingerprints:
+            raise SystemExit(f"duplicate library package entry: {member.filename}")
+        with archive.open(member) as handle:
+            fingerprints[name] = hashlib.file_digest(handle, "sha256").hexdigest()
+    return fingerprints
+
+
 def validate_library_artifacts(output_dir: Path, manifest: dict, changed_app_names: set[str] | None = None) -> None:
     for name in (
         manifest["fullPackage"],
@@ -619,6 +703,10 @@ def validate_library_artifacts(output_dir: Path, manifest: dict, changed_app_nam
         source = output_dir / entry["path"]
         if not source.is_file() or sha256_file(source) != entry["sha256"]:
             raise SystemExit("missing or mismatched shared library metadata")
+
+    for key in ("fullPackage", "appsIndex", "appsDelta"):
+        validate_file_checksum(output_dir / manifest[key], output_dir / manifest["checksum"][key])
+    validate_file_checksum(output_dir / "manifest.json", output_dir / "manifest.json.sha256")
 
     apps_delta = json.loads((output_dir / manifest["appsDelta"]).read_text(encoding="utf-8"))
     for key in ("addedApps", "changedApps", "removedApps"):
@@ -639,6 +727,11 @@ def validate_library_artifacts(output_dir: Path, manifest: dict, changed_app_nam
     # in this publish run.  Unchanged apps keep their existing packages on R2.
     validate_set = changed_app_names if changed_app_names is not None else {e["app"] for e in apps_index.get("apps", [])}
 
+    with ZipFile(output_dir / manifest["fullPackage"]) as full_archive:
+        validate_app_archives(output_dir, apps_index, validate_set, full_archive)
+
+
+def validate_app_archives(output_dir: Path, apps_index: dict, validate_set: set[str], full_archive: ZipFile) -> None:
     for entry in apps_index.get("apps", []):
         if entry.get("app") not in validate_set:
             continue
@@ -647,6 +740,15 @@ def validate_library_artifacts(output_dir: Path, manifest: dict, changed_app_nam
         for path in (package.get("latest"), checksum.get("latest")):
             if not path or not (output_dir / path).exists():
                 raise SystemExit(f"missing app package artifact: {entry.get('app')} -> {path}")
+        app = entry["app"]
+        package_path = output_dir / package["latest"]
+        validate_file_checksum(package_path, output_dir / checksum["latest"])
+        with ZipFile(package_path) as archive:
+            files = archive_fingerprints(archive, f"{app}/")
+            if len(files) != sum(not member.is_dir() for member in archive.infolist()):
+                raise SystemExit(f"invalid library app archive root: {app}")
+        if not files or files != archive_fingerprints(full_archive, f"{PACKAGE_ROOT_NAME}/apps/{app}/"):
+            raise SystemExit(f"mismatched full and per-app library packages: {app}")
 
 
 def validate_appstore_artifacts(appstore_dir: Path) -> None:
@@ -888,7 +990,7 @@ def build_v2_appstore_artifacts(
         with tempfile.TemporaryDirectory() as tmp_dir_name:
             tmp_dir = Path(tmp_dir_name)
             app_package_root = tmp_dir / app_name
-            shutil.copytree(app_dir, app_package_root)
+            copy_app_package(app_dir, app_package_root)
             create_zip_from_directory(app_package_root, app_output_dir / APP_PACKAGE_NAME)
 
         write_checksum_file(app_output_dir / APP_PACKAGE_NAME)

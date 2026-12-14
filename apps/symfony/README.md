@@ -30,7 +30,7 @@ Apps run as containers; rebuild after any configuration change.
 
 ### Version Support
 
-Supported versions: 8.1.11, latest.
+Supported versions: 8.1.12, latest.
 
 The `latest` tag is not guaranteed to remain valid; pin a specific version for production.
 

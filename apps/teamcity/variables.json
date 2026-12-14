@@ -1,22 +1,5 @@
 {
   "name": "teamcity",
-  "access": [
-    {
-      "id": "web",
-      "service": "teamcity-server",
-      "port": 8111,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "TeamCity",
   "release": true,
   "upstream": {
@@ -38,20 +21,59 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "1"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 1
   },
-  "database": [
-    {
-      "id": "mysql",
+  "services": {
+    "teamcity-server": {
+      "scope": "public",
+      "purpose": "build-automation",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "bindings": [
+        {
+          "name": "SERVER_URL",
+          "value": "{service.teamcity-server}:8111"
+        },
+        {
+          "name": "AGENT_NAME",
+          "value": "{instanceId}-agent"
+        }
+      ],
+      "ports": [
+        {
+          "port": 8111,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    },
+    "teamcity-agent": {
+      "scope": "internal",
+      "purpose": "ci-job-execution",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "teamcity-mysql": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "teamcity-mysql",
           "driver": "mysql"
         }
       ]
     }
-  ]
+  }
 }

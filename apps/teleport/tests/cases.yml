@@ -3,6 +3,7 @@
 # for the web API over HTTPS instead.
 skip:
   - id: web-access
+    reason: The HTTPS API requires the dedicated self-signed TLS check.
 
 optional:
   - id: webapi-https

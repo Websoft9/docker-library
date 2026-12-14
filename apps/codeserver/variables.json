@@ -1,22 +1,5 @@
 {
   "name": "codeserver",
-  "access": [
-    {
-      "id": "web",
-      "service": "code-server",
-      "port": 8443,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "CodeServer",
   "release": true,
   "upstream": {
@@ -31,15 +14,49 @@
       ]
     }
   ],
-  "credentials": {
-    "password": {
-      "source": "container-env",
-      "name": "W9_POWER_PASSWORD"
-    }
-  },
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "2"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 2
+  },
+  "services": {
+    "code-server": {
+      "scope": "public",
+      "purpose": "browser-based-development",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8443,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "password": {
+                    "source": "env",
+                    "value": "PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "PASSWORD",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }

@@ -21,12 +21,14 @@
   "services": {
     "logstash": {
       "scope": "public",
+      "purpose": "data-processing",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 9600,
+          "usage": "api-access",
           "public": true,
           "endpoints": [
             {

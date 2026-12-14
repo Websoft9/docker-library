@@ -3,12 +3,14 @@
   "services": {
     "nodered": {
       "scope": "public",
+      "purpose": "flow-based-programming",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 1880,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

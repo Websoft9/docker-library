@@ -1,14 +1,13 @@
 services:
   opensearch:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
-    hostname: ${W9_RCODE}
+    image: opensearchproject/opensearch:3.9.0
+    hostname: i9Vascu8LVWJX
     env_file: .env
     environment:
       - discovery.type=single-node
       - bootstrap.memory_lock=true              # along with the memlock settings below, disables swapping
       - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m  # minimum and maximum Java heap size, recommend setting both to 50% of system RAM
-      - OPENSEARCH_INITIAL_ADMIN_PASSWORD=${W9_POWER_PASSWORD}    # Sets the demo admin user password when using demo configuration, required for OpenSearch 2.12 and higher
+      - OPENSEARCH_INITIAL_ADMIN_PASSWORD=${OPENSEARCH_INITIAL_ADMIN_PASSWORD}    # Sets the demo admin user password when using demo configuration, required for OpenSearch 2.12 and higher
     ulimits:
       memlock:
         soft: -1
@@ -21,14 +20,13 @@ services:
     ports:
       - "9001:9200" # HTTPS API
     healthcheck:
-      test: ["CMD-SHELL", "curl -skf https://127.0.0.1:9200 >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -ksSf --max-time 5 https://127.0.0.1:9200/_plugins/_security/health | grep -Eq '\"status\"[[:space:]]*:[[:space:]]*\"UP\"'"]
       interval: 30s
       timeout: 10s
       retries: 10
 
   opensearch-dashboards:
-    image: ${W9_REPO}-dashboards:${W9_VERSION}
-    container_name: ${W9_ID}-dashboards
+    image: opensearchproject/opensearch-dashboards:3.9.0
     restart: unless-stopped
     depends_on:
       - opensearch
@@ -37,7 +35,7 @@ services:
     expose:
       - '5601'
     environment:
-      OPENSEARCH_HOSTS: '["https://${W9_RCODE}:9200"]'
+      OPENSEARCH_HOSTS: '["https://opensearch:9200"]'
     env_file: .env
 
   busybox:
@@ -47,8 +45,3 @@ services:
 
 volumes:
   opensearch-data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

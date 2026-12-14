@@ -26,12 +26,14 @@
   "services": {
     "uptime-kuma": {
       "scope": "public",
+      "purpose": "uptime-monitoring",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 3001,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

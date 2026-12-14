@@ -1,5 +1,5 @@
 x-akeneo-common: &akeneo-common
-  image: ${W9_REPO}:${W9_VERSION}
+  image: websoft9dev/akeneo:v2026.4
   restart: unless-stopped
   env_file: .env
   environment:
@@ -24,7 +24,6 @@ x-akeneo-common: &akeneo-common
 services:
   akeneo:
     <<: *akeneo-common
-    container_name: ${W9_ID}
     command: ["web"]
     ports:
       - "9001:80" # Web Console
@@ -40,15 +39,13 @@ services:
 
   worker:
     <<: *akeneo-common
-    container_name: ${W9_ID}-worker
     command: ["worker"]
     depends_on:
       akeneo:
         condition: service_healthy
 
   mysql:
-    image: mysql:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mysql
+    image: mysql:8.4
     restart: unless-stopped
     command: --log_bin_trust_function_creators=1 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     volumes:
@@ -57,11 +54,10 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${W9_POWER_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
 
   elasticsearch:
-    image: elastic/elasticsearch:${W9_ES_VERSION}
-    container_name: ${W9_ID}-elasticsearch
+    image: elastic/elasticsearch:8.17.0
     restart: unless-stopped
     volumes:
       - elasticsearch:/usr/share/elasticsearch/data
@@ -73,7 +69,7 @@ services:
 
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true
 
 volumes:

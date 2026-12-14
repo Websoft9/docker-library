@@ -1,5 +1,6 @@
 skip:
   - id: web-access
+    reason: The first-run maintenance page can return HTTP 503 before database setup.
 
 optional:
   - id: server-http

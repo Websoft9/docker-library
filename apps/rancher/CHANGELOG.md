@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to service-centric metadata and retained the upstream bootstrap flow and HTTPS port.
+
 ## 2026-11-26
 
 - Split installation guidance into `help.init` (retrieving the bootstrap password) and `help.login` (first sign-in and password reset).

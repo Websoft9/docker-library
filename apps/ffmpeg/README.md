@@ -41,8 +41,7 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 
 ### Ports
 
-| Purpose | Port |
-| --- | --- |
+No ports are defined in the supplied Compose file.
 
 
 ### Data Directory

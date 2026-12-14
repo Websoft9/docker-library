@@ -1,23 +1,5 @@
 {
   "name": "airflow",
-  "access": [
-    {
-      "id": "web",
-      "service": "airflow-apiserver",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web",
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Airflow",
   "release": true,
   "upstream": {
@@ -38,17 +20,16 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
   },
-  "database": [
-    {
-      "id": "postgres",
+  "services": {
+    "postgres": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "postgres",
           "driver": "postgresql"
         },
         {
@@ -58,31 +39,126 @@
           ]
         }
       ],
-      "datasource": {
-        "AIRFLOW__DATABASE__SQL_ALCHEMY_CONN": "postgresql+psycopg2://${users[*].user}:${users[*].password}@${host}:${port}/${name}",
-        "AIRFLOW__CELERY__RESULT_BACKEND": "db+postgresql://${users[*].user}:${users[*].password}@${host}:${port}/${name}"
-      }
+      "bindings": [
+        {
+          "name": "AIRFLOW__DATABASE__SQL_ALCHEMY_CONN",
+          "value": "postgresql+psycopg2://{user}:{password}@{host}:{port}/{database}"
+        },
+        {
+          "name": "AIRFLOW__CELERY__RESULT_BACKEND",
+          "value": "db+postgresql://{user}:{password}@{host}:{port}/{database}"
+        }
+      ]
     },
-    {
-      "id": "redis",
+    "redis": {
+      "scope": "internal",
+      "bindings": [
+        {
+          "name": "AIRFLOW__CELERY__BROKER_URL",
+          "value": "redis://:@{service.redis}:6379/0"
+        }
+      ],
       "providers": [
         {
           "type": "internal",
-          "service": "redis",
           "driver": "redis"
         }
+      ]
+    },
+    "airflow-apiserver": {
+      "scope": "public",
+      "purpose": "workflow-interface",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "bindings": [
+        {
+          "name": "AIRFLOW__CORE__EXECUTION_API_SERVER_URL",
+          "value": "http://{service.airflow-apiserver}:8080/execution/"
+        }
       ],
-      "name": [
-        "0"
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web",
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "AIRFLOW_ADMIN_USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "AIRFLOW_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
       ],
-      "users": []
-    }
-  ],
-  "env": {
-    "secrets": [
-      {
-        "AIRFLOW__CORE__FERNET_KEY": "fernet"
+      "secrets": [
+        {
+          "name": "AIRFLOW__CORE__FERNET_KEY",
+          "generator": "fernet"
+        },
+        {
+          "name": "AIRFLOW_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    },
+    "airflow-scheduler": {
+      "scope": "internal",
+      "purpose": "workflow-scheduling",
+      "image": {
+        "tagFrom": "edition"
       }
-    ]
+    },
+    "airflow-dag-processor": {
+      "scope": "internal",
+      "purpose": "dag-processing",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "airflow-worker": {
+      "scope": "internal",
+      "purpose": "workflow-execution",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "airflow-triggerer": {
+      "scope": "internal",
+      "purpose": "deferred-task-triggering",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "airflow-init": {
+      "scope": "none",
+      "purpose": "platform-initialization",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "airflow-cli": {
+      "scope": "none",
+      "purpose": "command-line-management",
+      "image": {
+        "tagFrom": "edition"
+      }
+    }
   }
 }

@@ -12,6 +12,7 @@ from rich import box
 from rich.console import Console
 from rich.table import Table
 
+from libs import drift
 from libs.metadata import active_app_dirs, app_dir, resolve_app_metadata
 from libs.output import print_output
 from libs.repo import relative_repo_path, repo_path
@@ -135,10 +136,22 @@ def _test_summary(path: Path) -> dict:
 
 
 def collect_app_info(app_name: str) -> dict:
+    from libs.package_layout import distribution_packages
+
     target = app_dir(app_name)
     if not target:
         raise FileNotFoundError(app_name)
+    packages = distribution_packages(target) if (target / "variables.json").is_file() else {}
+    if packages:
+        index = json.loads((target / "variables.json").read_text(encoding="utf-8"))
+        return {"name": app_name, "schema_generation": "v3", "path": relative_repo_path(target),
+                "edition": index["edition"], "distributions": {
+                    dist: _collect_package_info(app_name, package, dist) for dist, package in packages.items()
+                }}
+    return _collect_package_info(app_name, target)
 
+
+def _collect_package_info(app_name: str, target: Path, dist: str = "community") -> dict:
     variables_path = target / "variables.json"
     variables = json.loads(variables_path.read_text(encoding="utf-8")) if variables_path.exists() else {}
     metadata = resolve_app_metadata(app_name)
@@ -152,8 +165,14 @@ def collect_app_info(app_name: str) -> dict:
 
     database_lifecycle = _database_result(target)
     is_v3 = isinstance(variables, dict) and "services" in variables
+    service_purposes = {}
     if is_v3:
         svcs_meta = variables.get("services") or {}
+        service_purposes = {
+            name: declaration["purpose"]
+            for name, declaration in svcs_meta.items()
+            if isinstance(declaration, dict) and isinstance(declaration.get("purpose"), str)
+        }
         database_connections = [
             {"service": sname, "providers": sdata["providers"], "bindings": sdata.get("bindings", [])}
             for sname, sdata in svcs_meta.items()
@@ -169,6 +188,8 @@ def collect_app_info(app_name: str) -> dict:
         database_connections = variables.get("database")
         declared_secrets = (variables.get("env") or {}).get("secrets")
     access = access_metadata(target)
+    versions = [str(value) for edition in variables.get("edition", []) if edition.get("dist") == dist
+                for value in edition.get("version", [])]
 
     return {
         "name": app_name,
@@ -186,20 +207,19 @@ def collect_app_info(app_name: str) -> dict:
         "external_db": variables.get("externalDB"),
         "version": {
             "w9_version": env_values.get("W9_VERSION"),
-            "declared": [
-                str(value)
-                for edition in variables.get("edition", [])
-                if edition.get("dist") == "community"
-                for value in edition.get("version", [])
-            ],
+            "declared": versions,
+            "default": versions[0] if versions and (not is_v3 or len(versions) == 1) else None,
+            "version_services": sorted((variables.get("versionServices") or {}).keys()),
         },
         "ports": compose_summary["ports"],
         "published_ports": _compose_published_ports(target, env_values),
         "services": compose_summary["services"],
+        "service_purposes": service_purposes,
         "access": variables.get("access") if access["ok"] else None,
         "access_metadata": access,
         "kinds": sorted({kind for entry in access["entries"] for kind in entry["kinds"]}, key={"ui": 0, "api": 1, "infra": 2}.get),
         "images": compose_summary["images"],
+        "package_images": drift.package_images(compose_summary["images"], target / ".env"),
         "credentials": variables.get("credentials"),
         "secrets": declared_secrets if isinstance(declared_secrets, list) else [],
         "secret_metadata": check_secret_templates(target),
@@ -316,17 +336,29 @@ def restore_app(app_name: str, cadence: str = "monthly", update_policy: str = "p
             "update_policy": update_policy,
             "dry_run": dry_run,
         }
-        from libs.validate import _database_metadata_result
+        from libs.validate import _database_metadata_result, check_package
         from libs.access import access_metadata
+        from libs.services import is_services_variables
 
-        actions["access_metadata"] = access_metadata(source)
-        if not actions["access_metadata"]["ok"]:
-            raise ValueError("Invalid access metadata; declare verified access port groups before restoring, using an empty array only for confirmed no network entry.")
-        actions["database_metadata"] = _database_metadata_result(source)
-        if actions["database_metadata"]["status"] == "legacy":
-            actions["todo"] = ["Migrate database to database[] and run libs app-check before publishing."]
-        elif not actions["database_metadata"]["ok"]:
-            raise ValueError("Invalid database metadata; repair the archived declaration before restoring.")
+        variables_path = source / "variables.json"
+        variables = json.loads(variables_path.read_text(encoding="utf-8")) if variables_path.is_file() else {}
+        if is_services_variables(variables):
+            gates = check_package(source)
+            actions["access_metadata"] = gates["access_metadata"]
+            actions["database_metadata"] = gates["database_metadata"]
+            actions["blocking_gates"] = [name for name in ("structure", "policy", "database_metadata", "access_metadata", "secrets")
+                                         if not gates[name]["ok"]]
+        else:
+            actions["access_metadata"] = access_metadata(source)
+            actions["database_metadata"] = _database_metadata_result(source)
+            actions["blocking_gates"] = ["v3-migration"]
+            actions["todo"] = ["Migrate the archived package to V3 from verified Compose and upstream facts before restoring."]
+        actions["restore_ready"] = not actions["blocking_gates"]
+        if not actions["restore_ready"]:
+            if dry_run:
+                actions["metadata_updated"] = False
+                return actions
+            raise ValueError("Cannot restore until these gates pass: " + ", ".join(actions["blocking_gates"]))
 
         archived_apps = archive.get("apps") or []
         overrides = archive.get("overrides") or {}

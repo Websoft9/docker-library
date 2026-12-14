@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to the V3 service schema while preserving the default image, initialization, and storage.
+
 ## 2026-11-26
 
 - Split installation guidance into `help.init` (superuser created on first start, pre-1.0 upgrade caveat) and `help.login` (sign-in steps).

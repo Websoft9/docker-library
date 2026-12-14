@@ -1,8 +1,12 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to the V3 service schema without changing the default deployment.
+
 ## 2026-11-20
 
-- Set the internal `bridge` port group (`18790`) to `public: false` per `docs/app-access-spec.md` section 4.2. The upstream compose port mappings are left unchanged.
+- Set the internal `bridge` port group (`18790`) to `public: false` per the V3 minimum-exposure policy in `docs/app-package-redesign-spec.md`. The upstream compose port mappings are left unchanged.
 
 ## 2026-11-17
 

@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Use service-centric metadata with native single-user credentials and preserve the HTTPS host binding.
+
 ## 2026-11-26
 
 - Split installation guidance into `help.init` (self-signed certificate warning on first access) and `help.login` (single-user sign-in).

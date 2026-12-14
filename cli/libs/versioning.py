@@ -9,10 +9,38 @@ VARIANT_SUFFIX_RE = re.compile(
     r"^v?(\d+(?:\.\d+)*)(?:[-_]?(rc|alpha|beta|dev|pre|preview|canary|nightly|snapshot|insider)[.-]?(\d+)?)?(?:[-_].*)?$",
     re.IGNORECASE,
 )
-PREFIXED_VERSION_RE = re.compile(r"^([a-z][a-z_-]*?)(?:v)?(\d+(?:\.\d+)*)(.*)$", re.IGNORECASE)
+PREFIXED_VERSION_RE = re.compile(r"^([a-z][a-z_/-]*?)(?:v)?(\d+(?:\.\d+)*)(.*)$", re.IGNORECASE)
 
 NON_STABLE_CHANNELS = {"canary", "nightly", "snapshot", "preview", "insider"}
 UNSTABLE_TOKENS = ("rc", "alpha", "beta", "dev", "pre", "preview", "canary", "nightly", "snapshot", "insider")
+EXACT_PATCH_RE = re.compile(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)")
+
+
+def is_exact_patch_upgrade(current: str, target: str) -> bool:
+    previous, candidate = EXACT_PATCH_RE.fullmatch(current), EXACT_PATCH_RE.fullmatch(target)
+    return bool(previous and candidate and previous.groups()[:2] == candidate.groups()[:2]
+                and int(candidate[3]) > int(previous[3]) and current.startswith("v") == target.startswith("v"))
+
+
+def patch_fix_reason(notes: str) -> str | None:
+    fence = None
+    for line in notes.splitlines():
+        if marker := re.match(r"^\s*(`{3,}|~{3,})", line):
+            if fence is None:
+                fence = marker[1]
+            elif marker[1].startswith(fence):
+                fence = None
+            continue
+        if fence or line.lstrip().startswith(">"):
+            continue
+        statement = re.sub(r"^[\s>*+\-]+", "", line)
+        if re.match(r"(?:security:\s*)?(?:fix(?:ed|es)?|address(?:ed|es)?|patch(?:ed|es)?)\s+"
+                    r"(?:\[)?CVE-[0-9]{4}-[0-9]{4,}\b", statement, re.I):
+            return "Security fix identified in the upstream release notes"
+        if re.match(r"fix(?:ed|es)?\s+(?:(?:a|the)\s+)?(?:data loss|(?:container|server) startup (?:failure|regression))\b",
+                    statement, re.I):
+            return "Data loss or startup fix identified in the upstream release notes"
+    return None
 
 
 def normalize_tag(name: str, reference: str | None = None) -> str:
@@ -59,12 +87,12 @@ def normalize_tag(name: str, reference: str | None = None) -> str:
         return base
 
 
-def get_current_versions(edition: list[dict]):
+def get_current_versions(edition: list[dict], dist: str = "community"):
     valid_versions = []
     all_versions = []
 
     for ed in edition:
-        if ed.get("dist") != "community":
+        if ed.get("dist") != dist:
             continue
         for current in ed.get("version", []):
             all_versions.append(current)
@@ -91,6 +119,15 @@ def _tag_version(name: str, reference: str | None = None) -> version.Version:
     if name.lower() == "latest":
         return version.Version("0")
     return version.parse(normalize_tag(name, reference))
+
+
+def same_minor(name: str, current_version: str) -> bool:
+    current = _tag_version(current_version, current_version)
+    try:
+        candidate = _tag_version(name, current_version)
+    except version.InvalidVersion:
+        return False
+    return len(current.release) >= 2 and candidate.release[:2] == current.release[:2]
 
 
 def variant_score(name: str, current_version: str) -> tuple:
@@ -133,8 +170,7 @@ def _prefer_variant(tags: list[dict], candidates: list[tuple], current_version: 
 
 def find_latest_version(tags: list[dict], current_version: str) -> dict | None:
     current_ver = _tag_version(current_version, current_version)
-    minor_candidates = []
-    full_candidates = []
+    candidates = []
 
     for tag in tags:
         tag_name = tag["name"]
@@ -149,13 +185,9 @@ def find_latest_version(tags: list[dict], current_version: str) -> dict | None:
         if tag_ver <= current_ver:
             continue
 
-        if len(tag_ver.release) == 2:
-            minor_candidates.append((tag_ver, tag_name, tag["last_updated"]))
-        else:
-            full_candidates.append((tag_ver, tag_name, tag["last_updated"]))
+        candidates.append((tag_ver, tag_name, tag["last_updated"]))
 
-    variants = prefer_tag_variants(minor_candidates + full_candidates, current_version)
-    pool = [item for item in variants if len(item[0].release) == 2] or variants
+    pool = prefer_tag_variants(candidates, current_version)
     if not pool:
         return None
 
@@ -172,7 +204,8 @@ def select_candidates(tags: list[dict], current_version: str, limit: int = 1) ->
     """Keep the old single-candidate API, optionally attaching ranked alternatives."""
     remaining = list(tags)
     selected = []
-    for _ in range(max(1, min(limit, 3))):
+    count = max(1, min(limit, 3))
+    for _ in range(count):
         candidate = find_latest_version(remaining, current_version)
         if candidate is None:
             break
@@ -181,18 +214,21 @@ def select_candidates(tags: list[dict], current_version: str, limit: int = 1) ->
     if not selected:
         return None
     result = dict(selected[0])
-    if limit > 1:
+    if count > 1:
+        lines = {same_minor(item["version"], current_version) for item in selected}
+        if len(lines) == 1:
+            other = find_latest_version(
+                [tag for tag in remaining if same_minor(tag["name"], current_version) not in lines],
+                current_version,
+            )
+            if other:
+                selected = selected[:count - 1] + [other]
         result["candidates"] = selected
     return result
 
 
 def update_status(current_version: str, candidate: dict | None) -> str:
-    """Classify a candidate while respecting floating minor image tags.
-
-    A current ``x.x`` tag already receives upstream ``x.x.y`` patch updates,
-    so a patch candidate in the same minor is informational rather than a
-    package update.
-    """
+    """Classify a candidate without assuming that a floating tag covers it."""
     if not candidate:
         return "up-to-date"
 
@@ -203,6 +239,28 @@ def update_status(current_version: str, candidate: dict | None) -> str:
     latest = _tag_version(str(candidate.get("version", "")), current_version)
     if latest <= current:
         return "up-to-date"
-    if len(current.release) == 2 and latest.release[:2] == current.release[:2]:
-        return "covered-by-current-minor-tag"
     return "update-available"
+
+
+def plan_version_actions(configured: list[str], lines: list[dict]) -> list[dict]:
+    """Compare delivered options with normalized upstream maintenance lines."""
+    actions = []
+    for line in lines:
+        name = line["line"]
+        current = [tag for tag in configured if tag == name or (
+            tag.startswith(f"{name}.") and tag.removeprefix(f"{name}.").isascii()
+            and tag.removeprefix(f"{name}.").isdecimal()
+        )]
+        evidence = {"line": name, "source": line["source"]}
+        if line["supported"] is False:
+            actions.extend({
+                **evidence, "action": "remove-option", "current": tag,
+                **({"blocked_by": "default-replacement-required"} if tag == configured[0] else {}),
+            } for tag in current)
+        elif line["supported"] is True:
+            if not current:
+                actions.append({**evidence, "action": "add-option", "target": line["alias"]})
+            else:
+                actions.extend({**evidence, "action": "upgrade-line", "current": tag, "target": line["latest"]}
+                               for tag in current if tag != name and version.Version(tag) < version.Version(line["latest"]))
+    return actions

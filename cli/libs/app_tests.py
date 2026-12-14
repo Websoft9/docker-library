@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import io
 import json
 import re
 import shlex
 import subprocess
+import tarfile
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -33,11 +35,115 @@ def cases_path(app_name: str) -> Path:
     return target / "tests" / "cases.yml"
 
 
-def load_cases(app_name: str) -> dict:
-    path = cases_path(app_name)
+def load_cases(app_name: str, package: Path | None = None) -> dict:
+    path = package / "tests" / "cases.yml" if package is not None else cases_path(app_name)
     if not path.exists():
         return {}
-    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    label = f"apps/{app_name}/tests/cases.yml"
+    try:
+        cases = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as error:
+        mark = getattr(error, "problem_mark", None)
+        location = f":{mark.line + 1}" if mark else ""
+        raise ValueError(f"{label}{location}: invalid YAML") from error
+    if cases is None:
+        return {}
+    if not isinstance(cases, dict) or set(cases) - {"skip", "optional", "custom"}:
+        raise ValueError(f"{label}: expected a mapping with skip, optional or custom groups")
+    builtins = {case["id"] for case in DEFAULT_REQUIRED_CASES} | {"container-healthy", "web-access"}
+    ids = {"skip": set(), "declared": set()}
+    for group, entries in cases.items():
+        if not isinstance(entries, list):
+            raise ValueError(f"{label}: {group} must be a list")
+        for index, case in enumerate(entries, start=1):
+            context = f"{label}: {group}[{index}]"
+            if not isinstance(case, dict) or not isinstance(case.get("id"), str) or not case["id"].strip():
+                raise ValueError(f"{context}: expected a case with a non-empty id")
+            seen = ids["skip" if group == "skip" else "declared"]
+            if case["id"] in seen:
+                raise ValueError(f"{context}: duplicate id {case['id']}")
+            seen.add(case["id"])
+            if group == "skip":
+                if case["id"] not in builtins:
+                    raise ValueError(f"{context}: expected a built-in id")
+                if "reason" in case and (not isinstance(case["reason"], str) or not case["reason"].strip()):
+                    raise ValueError(f"{context}: expected a non-empty skip reason")
+                continue
+            case_type = case.get("type")
+            if case_type not in ("web-access", "http-basic", "script"):
+                raise ValueError(f"{context}: unsupported case type")
+            if case.get("level", "smoke") not in ("smoke", "core"):
+                raise ValueError(f"{context}: level must be smoke or core")
+            if case_type == "script":
+                name = case.get("script")
+                if not isinstance(name, str) or not name:
+                    raise ValueError(f"{context}: expected a script path")
+                relative = Path(name)
+                script = path.parent / relative
+                if relative.is_absolute() or ".." in relative.parts or not script.resolve().is_relative_to(path.parent.resolve()) or not script.is_file():
+                    raise ValueError(f"{context}: script must be an existing file under tests/")
+                if case.get("target", "auto") not in ("auto", "local", "remote"):
+                    raise ValueError(f"{context}: invalid script target")
+            else:
+                url_path = case.get("path", "/")
+                if not isinstance(url_path, str) or not url_path.startswith("/"):
+                    raise ValueError(f"{context}: HTTP path must start with /")
+                statuses = case.get("expect_status", 200)
+                statuses = statuses if isinstance(statuses, list) else [statuses]
+                if not statuses or any(type(status) is not int or not 100 <= status <= 599 for status in statuses):
+                    raise ValueError(f"{context}: expected an HTTP status or non-empty list of statuses")
+    return cases
+
+
+def test_package_for_version(package: Path, version: str | None) -> Path:
+    if isinstance(version, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", version):
+        variant = package / "versions" / version
+        if (variant / "tests").is_dir():
+            return variant
+    return package
+
+
+def check_case_definitions(apps: list[str]) -> dict:
+    from libs import services
+    from libs.package_layout import distribution_packages
+
+    packages = {}
+    for path in repo_path("apps").glob("*/variables.json"):
+        root = path.parent
+        if apps and root.name not in apps:
+            continue
+        distributions = distribution_packages(root)
+        if distributions or (root / "docker-compose.yml").is_file():
+            packages[root.name] = distributions or {None: root}
+    unknown = sorted(set(apps) - packages.keys())
+    if unknown:
+        raise ValueError("Unknown application: " + ", ".join(unknown))
+    results = []
+    for name in dict.fromkeys(apps or sorted(packages)):
+        for dist, package in packages[name].items():
+            identity = {"app": name, **({"dist": dist} if dist else {})}
+            try:
+                cases = load_cases(name, package)
+                warnings = [f"{case['id']}: skip reason missing" for case in cases.get("skip", []) if "reason" not in case]
+                metadata = json.loads((package / "variables.json").read_text(encoding="utf-8"))
+                for version in services.declared_versions(metadata):
+                    variant = test_package_for_version(package, version)
+                    if variant == package:
+                        continue
+                    try:
+                        version_cases = load_cases(name, variant)
+                    except (ValueError, OSError) as error:
+                        raise ValueError(f"Version {version}: {error}") from error
+                    warnings.extend(f"{version}: {case['id']}: skip reason missing"
+                                    for case in version_cases.get("skip", []) if "reason" not in case)
+                results.append({
+                    **identity, "ok": True,
+                    "status": "passed" if (package / "tests" / "cases.yml").is_file() else "not-declared",
+                    "warnings": warnings,
+                })
+            except (ValueError, OSError) as error:
+                results.append({**identity, "ok": False, "status": "failed", "error": str(error)})
+    return {"ok": all(item["ok"] for item in results), "results": results}
 
 
 def load_compose(app_name: str) -> dict:
@@ -58,8 +164,12 @@ def load_env(app_name: str) -> dict:
     if not env_path.exists():
         return {}
 
+    return _parse_env(env_path.read_text(encoding="utf-8"))
+
+
+def _parse_env(text: str) -> dict:
     raw = {}
-    for line in env_path.read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -264,17 +374,25 @@ def _remote_context(
     }
 
 
-def _run_remote_script(remote_ctx: dict, script: str) -> subprocess.CompletedProcess:
-    return remote.run_ssh(remote_ctx["host"], remote_ctx["user"], remote_ctx["secret_path"], script)
+def _run_remote_script(remote_ctx: dict, script: str, tests_dir: Path | None = None) -> subprocess.CompletedProcess:
+    if tests_dir is None:
+        return remote.run_ssh(remote_ctx["host"], remote_ctx["user"], remote_ctx["secret_path"], script)
+    payload = io.BytesIO()
+    with tarfile.open(fileobj=payload, mode="w:gz") as archive:
+        archive.add(tests_dir, arcname=".")
+    command = remote.ssh_base(remote_ctx["host"], remote_ctx["user"], remote_ctx["secret_path"])
+    result = subprocess.run(command + [script], input=payload.getvalue(), capture_output=True, check=False)
+    return remote.scrub_completed_process(subprocess.CompletedProcess(
+        result.args, result.returncode, result.stdout.decode(errors="replace"), result.stderr.decode(errors="replace")
+    ))
 
 
 def _remote_script_command(remote_ctx: dict, app_name: str, script_name: str, env: dict, base_url: str | None) -> str:
     """Build the command that runs a tests/<script> case on the remote host.
 
-    The script is synced with the app package, so it runs from the deployed app
-    directory with the deployed .env sourced (keeps secrets out of the SSH
-    command line). BASE_URL is rewritten to localhost because the script now
-    runs on the host that publishes the port.
+    Tests are streamed from the checkout into a temporary directory. They run
+    from the deployed app directory with the deployed .env sourced. BASE_URL
+    can use localhost because the script runs on the deployment host.
     """
     app_target = remote_ctx["app_target"]
     remote_base_url = base_url or ""
@@ -296,20 +414,49 @@ def _remote_script_command(remote_ctx: dict, app_name: str, script_name: str, en
         remote_base_url = f"{scheme}://localhost:{port}"
     elif not base_url and fallback_port:
         remote_base_url = f"{fallback_scheme}://localhost:{fallback_port}"
-    script_rel = f"tests/{script_name}"
     return (
         f"cd {shlex.quote(app_target)} && "
+        'stage=$(mktemp -d ./.libs-tests.XXXXXXXX) && '
+        'trap \'rm -rf -- "$stage"\' EXIT && tar -xzf - -C "$stage" && '
         f"{{ set -a; [ -f .env ] && . ./.env; set +a; }} && "
         f"BASE_URL={shlex.quote(remote_base_url)} APP_NAME={shlex.quote(app_name)} W9_TARGET=remote "
-        f"bash {shlex.quote(script_rel)}"
+        f'bash "$stage"/{shlex.quote(script_name)}'
     )
 
 
-def run_case(app_name: str, case: dict, env: dict, base_url: str | None, remote_ctx: dict | None) -> dict:
-    target = app_dir(app_name)
+def _instance_case(case: dict, instance: dict, remote_ctx: dict | None) -> dict:
+    def run(command):
+        return _run_remote_script(remote_ctx, shlex.join(command)) if remote_ctx else _run_subprocess(command)
+
+    path = instance["path"]
+    project = instance["project"]
+    command = ["docker", "compose", "--project-name", project, "-f", f"{path}/docker-compose.yml", "--env-file", f"{path}/.env"]
+    kind = case["type"]
+    case_id = case.get("id") or kind
+    if kind == "compose-config":
+        result = run([*command, "config", "--quiet"])
+        return {"id": case_id, "ok": result.returncode == 0, "stdout": result.stdout, "stderr": result.stderr}
+    service = instance["service"]
+    if not service:
+        return {"id": case_id, "ok": False, "error": "No primary service in the saved Compose"}
+    filters = ["--filter", f"label=com.docker.compose.project={project}", "--filter", f"label=com.docker.compose.service={service}"]
+    containers = run(["docker", "ps", "--quiet", *filters])
+    ids = containers.stdout.split() if containers.returncode == 0 else []
+    if kind == "container-up" or not ids:
+        return {"id": case_id, "ok": bool(ids), "stdout": containers.stdout, "stderr": containers.stderr}
+    inspected = run(["docker", "inspect", "--format", "{{json .State}}", *ids])
+    states = [_inspect_state(line) for line in inspected.stdout.splitlines()]
+    ok = inspected.returncode == 0 and len(states) == len(ids) and all(state == ("running", "healthy") for state in states)
+    return {"id": case_id, "ok": ok, "stdout": inspected.stdout, "stderr": inspected.stderr}
+
+
+def run_case(app_name: str, case: dict, env: dict, base_url: str | None, remote_ctx: dict | None, *, instance: dict | None = None) -> dict:
+    target = instance["package"] if instance else app_dir(app_name)
     assert target is not None
     case_id = case.get("id") or case["type"]
     case_type = case["type"]
+    if instance and case_type in {"compose-config", "container-up", "container-healthy"}:
+        return _instance_case(case, instance, remote_ctx)
 
     if case_type == "compose-config":
         if remote_ctx:
@@ -378,11 +525,12 @@ def run_case(app_name: str, case: dict, env: dict, base_url: str | None, remote_
         # case to force runner-side execution.
         if remote_ctx and case.get("target", "auto") != "local":
             result = _run_remote_script(
-                remote_ctx, _remote_script_command(remote_ctx, app_name, case["script"], env, base_url)
+                remote_ctx, _remote_script_command(remote_ctx, app_name, case["script"], env, base_url), target / "tests"
             )
         else:
             run_env = {**env, "BASE_URL": base_url or "", "APP_NAME": app_name, "W9_TARGET": "local"}
-            result = subprocess.run(["bash", str(script)], check=False, capture_output=True, text=True, env=run_env)
+            result = subprocess.run(["bash", str(script)], check=False, capture_output=True, text=True, env=run_env,
+                                    **({"cwd": instance["path"]} if instance and not remote_ctx else {}))
         return {"id": case_id, "ok": result.returncode == 0, "stdout": result.stdout, "stderr": result.stderr}
 
     raise ValueError(f"unsupported test type: {case_type}")
@@ -397,6 +545,63 @@ def _default_cases(env: dict, compose: dict, base_url: str | None, app_name: str
     return cases
 
 
+def _verification(results: list[dict]) -> dict:
+    required = {item["id"]: item for item in results if item["group"] == "required"}
+
+    def status(items):
+        if not items:
+            return "not-verified"
+        return "passed" if all(item["ok"] for item in items) else "failed"
+
+    return {
+        "compose": status([required["compose-config"]] if "compose-config" in required else []),
+        "startup": status([required[key] for key in ("container-up", "container-healthy") if key in required]),
+        "core": status([item for item in results if item.get("level") == "core"]),
+    }
+
+
+def _load_named_instance(app_name: str, instance_id: str, remote_ctx: dict | None) -> tuple[dict, dict, dict]:
+    from libs import services
+    from libs.package_layout import resolve_package
+
+    project = f"v3-{app_name}-{instance_id}"
+    if not services.INSTANCE_ID_RE.fullmatch(instance_id) or not services.INSTANCE_ID_RE.fullmatch(project) or len(project) > 63:
+        raise ValueError("Invalid --instance-id for the Compose project")
+    if remote_ctx:
+        parent = remote_ctx["app_target"].rsplit("/", 1)[0]
+        path = f"{parent}/v3-instances/{project}"
+        remote_ctx["app_target"] = path
+
+        def read(name):
+            result = _run_remote_script(remote_ctx, shlex.join(["cat", "--", f"{path}/{name}"]))
+            if result.returncode:
+                raise FileNotFoundError(f"Cannot read saved instance {project}/{name}")
+            return result.stdout
+    else:
+        directory = repo_path("build", "v3-instances", project)
+        path = str(directory)
+
+        def read(name):
+            return (directory / name).read_text(encoding="utf-8")
+
+    state = json.loads(read(".libs-instance.json"))
+    if state.get("app") != app_name or state.get("instance_id") != instance_id:
+        raise ValueError(f"Instance does not belong to {app_name}/{instance_id}")
+    package = Path(path) if not remote_ctx else resolve_package(app_dir(app_name), state.get("dist"))
+    if remote_ctx:
+        from libs.package_checks import package_revision
+
+        revision = state.get("package_revision")
+        if not revision or package_revision(package) != revision:
+            raise ValueError("Remote instance test package revision is missing or does not match the deployed package")
+    package = test_package_for_version(package, state.get("version"))
+    env = _parse_env(read(".env"))
+    compose = yaml.safe_load(read("docker-compose.yml")) or {}
+    instance = {"path": path, "project": project, "package": package, "state": state,
+                "service": _main_service_name(app_name, compose, env)}
+    return instance, env, compose
+
+
 def run_app_tests(
     app_name: str,
     base_url: str | None = None,
@@ -409,13 +614,19 @@ def run_app_tests(
     wait_interval: int = 5,
     progress: ProgressWriter | None = None,
     verbose: bool = False,
+    instance_id: str | None = None,
 ) -> dict:
-    env = load_env(app_name)
-    cases = load_cases(app_name)
-    compose = load_compose(app_name)
     mode = _target_mode(target, ssh_host)
-    resolved_base_url = _base_url(app_name, env, base_url, mode, ssh_host)
     remote_ctx = _remote_context(app_name, mode, ssh_host, ssh_user, ssh_secret_path, deploy_root)
+    instance = None
+    if instance_id is not None:
+        instance, env, compose = _load_named_instance(app_name, instance_id, remote_ctx)
+        cases = load_cases(app_name, instance["package"])
+        resolved_base_url = base_url or instance["state"].get("base_url")
+    else:
+        env, cases, compose = load_env(app_name), load_cases(app_name), load_compose(app_name)
+        resolved_base_url = _base_url(app_name, env, base_url, mode, ssh_host)
+    case_options = {"instance": instance} if instance else {}
 
     skip_ids = {item["id"] for item in (cases.get("skip") or [])}
     results = []
@@ -450,6 +661,7 @@ def run_app_tests(
                 "target": "remote",
                 "ok": False,
                 "results": results,
+                "verification": _verification(results),
             }
         if progress:
             _announce(progress, step, total + 1, "checking remote connectivity")
@@ -465,7 +677,7 @@ def run_app_tests(
             continue
 
         def attempt() -> dict:
-            return run_case(app_name, case, env, resolved_base_url, remote_ctx)
+            return run_case(app_name, case, env, resolved_base_url, remote_ctx, **case_options)
 
         should_retry = case["type"] in {"container-up", "container-healthy", "web-access", "http-basic"} or (
             remote_ctx is not None and case["type"] == "compose-config"
@@ -487,8 +699,9 @@ def run_app_tests(
     if all(item.get("ok") for item in results if item.get("group") == "required"):
         for group, case in optional_cases:
             _announce(progress, step, total, f"running {case.get('id') or case['type']}")
-            payload = run_case(app_name, case, env, resolved_base_url, remote_ctx)
+            payload = run_case(app_name, case, env, resolved_base_url, remote_ctx, **case_options)
             payload["group"] = group
+            payload["level"] = case.get("level", "smoke")
             results.append(payload)
             if progress and verbose:
                 _emit_case_detail(progress, payload)
@@ -501,6 +714,9 @@ def run_app_tests(
         "app": app_name,
         "base_url": resolved_base_url,
         "target": mode,
+        **({"instance_id": instance_id, "dist": instance["state"].get("dist"),
+            "version": instance["state"].get("version")} if instance else {}),
         "ok": all(item.get("ok") for item in results),
         "results": results,
+        "verification": _verification(results),
     }

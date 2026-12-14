@@ -1,9 +1,8 @@
 services:
   metabase:
-    image: ${W9_REPO}:${W9_VERSION}
+    image: metabase/metabase:v0.64-lts
     restart: unless-stopped
-    container_name: ${W9_ID}
-    hostname: ${W9_ID}
+    hostname: metabase
     volumes:
       - metabase-data:/metabase-data
       - metabase-plugins:/plugins
@@ -14,22 +13,16 @@ services:
       - postgres
 
   postgres:
-    container_name: ${W9_ID}-postgresql
-    image: postgres:${W9_DB_VERSION}
+    image: postgres:14
     restart: unless-stopped
     volumes:
       - postgres:/var/lib/postgresql/data
     environment:
       - POSTGRES_USER=metabase
-      - POSTGRES_PASSWORD=${W9_POWER_PASSWORD}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
       - POSTGRES_DB=metabase
 
 volumes:
   postgres:
   metabase-data:
   metabase-plugins:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

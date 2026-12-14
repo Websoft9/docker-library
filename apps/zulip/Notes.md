@@ -8,7 +8,7 @@
 
 ## First startup organization bootstrap
 - The package now creates a default organization and owner account automatically on the first successful startup.
-- The organization name, optional subdomain, owner full name, and owner email/password come from `W9_ZULIP_REALM_NAME`, `W9_ZULIP_REALM_STRING_ID`, `W9_ZULIP_ADMIN_FULL_NAME`, `W9_LOGIN_USER`, and `W9_LOGIN_PASSWORD`.
+- The organization name, optional subdomain, owner full name, and owner email/password come from `ZULIP_REALM_NAME`, `ZULIP_REALM_STRING_ID`, `ZULIP_ADMIN_FULL_NAME`, `ZULIP_ADMIN_EMAIL`, and `ZULIP_ADMIN_PASSWORD`.
 - These values are first-start only; changing them later does not modify an existing Zulip database.
 - Keep `SETTING_FAKE_EMAIL_DOMAIN` a valid domain name: Zulip rejects an IP as the fake email domain during owner creation.
 - Login is at `/login/`; the declared web entry at `/` redirects unauthenticated users there.

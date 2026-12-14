@@ -27,12 +27,14 @@
   "services": {
     "rethinkdb": {
       "scope": "public",
+      "purpose": "document-database",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 8080,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {
@@ -46,6 +48,7 @@
         },
         {
           "port": 28015,
+          "usage": "database-access",
           "public": true,
           "endpoints": [
             {

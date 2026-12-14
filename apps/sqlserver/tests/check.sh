@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-container="${W9_ID:?W9_ID is required}"
-user="${W9_LOGIN_USER:?W9_LOGIN_USER is required}"
-password="${W9_LOGIN_PASSWORD:?W9_LOGIN_PASSWORD is required}"
-query="SELECT @@VERSION;"
+if [ "${W9_TARGET:-local}" != remote ]; then
+  cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+fi
+container="$(docker compose ps -q sqlserver)"
+: "${container:?SQL Server Compose service is not running}"
 tool=""
 
 for candidate in /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd; do
@@ -21,8 +22,12 @@ fi
 
 deadline=$((SECONDS + 180))
 while [ "${SECONDS}" -lt "${deadline}" ]; do
-  if docker exec "${container}" "${tool}" -S localhost -U "${user}" -P "${password}" -Q "${query}" -C >/dev/null 2>&1 || \
-     docker exec "${container}" "${tool}" -S localhost -U "${user}" -P "${password}" -Q "${query}" >/dev/null 2>&1; then
+  if docker exec "${container}" sh -ec '
+    export SQLCMDPASSWORD="${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD is required}"
+    tool="$1"
+    "$tool" -S localhost -U sa -Q "SELECT @@VERSION;" -C ||
+      "$tool" -S localhost -U sa -Q "SELECT @@VERSION;"
+  ' sh "${tool}" >/dev/null 2>&1; then
     echo "SQL Server accepted a local sqlcmd query"
     exit 0
   fi

@@ -92,7 +92,7 @@ The start script must `exec` the server so it keeps receiving stop signals.
 | --- | --- |
 | `APP_DIR` | Project directory (`/usr/src/app`) |
 | `PORT` | Internal HTTP port the app must listen on (`3000`) |
-| `W9_VERSION` | Next.js version used by the default scaffold |
+| `NEXTJS_VERSION` | Next.js version used by the default scaffold |
 | `NODE_IMAGE_TAG` | Node runtime image tag |
 | `PACKAGE_MANAGER` | Detected package manager (`npm`, `pnpm`, `yarn`) |
 

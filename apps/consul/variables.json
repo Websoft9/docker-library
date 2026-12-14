@@ -27,12 +27,14 @@
   "services": {
     "consul-server": {
       "scope": "public",
+      "purpose": "service-discovery",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 8500,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

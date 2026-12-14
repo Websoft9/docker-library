@@ -3,12 +3,14 @@
   "services": {
     "jellyfin": {
       "scope": "public",
+      "purpose": "media-streaming",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 8096,
+          "usage": "web-access",
           "public": true,
           "bindings": [
             {

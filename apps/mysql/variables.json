@@ -6,8 +6,8 @@
     {
       "dist": "community",
       "version": [
-        "26.10",
         "9.7",
+        "26.10",
         "8.4",
         "8.0",
         "5.7",
@@ -15,28 +15,55 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "8"
-  },
   "upstream": {
     "image": "https://hub.docker.com/_/mysql"
   },
-  "access": [
-    {
-      "id": "db",
-      "service": "mysql",
-      "port": 3306,
-      "public": true,
-      "endpoints": [
+  "requirements": {
+    "cpu": 1,
+    "memory": 2,
+    "disk": 8
+  },
+  "services": {
+    "mysql": {
+      "scope": "public",
+      "purpose": "relational-database",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
         {
-          "roles": [
-            "db"
-          ],
-          "scheme": "mysql"
+          "port": 3306,
+          "usage": "database-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "mysql",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "literal",
+                    "value": "root"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "MYSQL_ROOT_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "MYSQL_ROOT_PASSWORD",
+          "generator": "password"
         }
       ]
     }
-  ]
+  }
 }

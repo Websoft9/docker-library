@@ -1,22 +1,5 @@
 {
   "name": "jupyterhub",
-  "access": [
-    {
-      "id": "web",
-      "service": "jupyterhub",
-      "port": 8000,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "notebook"
-          ],
-          "scheme": "http",
-          "path": "/hub/"
-        }
-      ]
-    }
-  ],
   "trademark": "JupyterHub",
   "release": true,
   "edition": [
@@ -29,9 +12,9 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 4
   },
   "upstream": {
     "image": "https://hub.docker.com/r/jupyterhub/jupyterhub",
@@ -41,9 +24,48 @@
       "https://jupyterhub.readthedocs.io/en/6.1.1/howto/upgrading-v6.html"
     ]
   },
-  "env": {
-    "first_startup_only": [
-      "W9_LOGIN_PASSWORD"
-    ]
+  "services": {
+    "jupyterhub": {
+      "scope": "public",
+      "purpose": "notebook-hosting",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "notebook"
+              ],
+              "scheme": "http",
+              "path": "/hub/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "PASSWORD",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }

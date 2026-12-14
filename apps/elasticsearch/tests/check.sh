@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
 # Elasticsearch first boot can take over a minute, and custom cases are not
 # auto-retried by the harness, so poll the cluster health endpoint here.
-# The API is plain HTTP with basic auth; TLS is terminated by the platform.
 set -u
 
 base="${BASE_URL:-https://localhost:9200}"
-user="${W9_LOGIN_USER:-elastic}"
-pass="${W9_LOGIN_PASSWORD:-${W9_POWER_PASSWORD:-}}"
+pass="${ELASTIC_PASSWORD:?Missing Elasticsearch password}"
 
 code=""
 for _ in $(seq 1 30); do
-  code="$(curl -k -s -o /dev/null -w '%{http_code}' -u "${user}:${pass}" "${base}/_cluster/health" 2>/dev/null || true)"
+  code="$(curl -k -s --max-time 2 -o /dev/null -w '%{http_code}' -u "elastic:${pass}" "${base}/_cluster/health" 2>/dev/null || true)"
   if [ "${code}" = "200" ]; then
     echo "elasticsearch cluster health ok"
     exit 0

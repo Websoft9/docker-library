@@ -21,7 +21,7 @@
 `ollama` and `chroma` are optional profiles and are not started by default:
 
 - `docker compose --profile ollama up -d` starts a local Ollama runtime; pull a model with `docker exec <app>-ollama ollama pull <model>`.
-- `docker compose --profile chroma up -d` starts an external Chroma vector database; then set `CHROMA_HTTP_HOST=${W9_ID}-chroma` and `CHROMA_HTTP_PORT=8000` in `.env` and rebuild.
+- `docker compose --profile chroma up -d` starts an external Chroma vector database; then set `CHROMA_HTTP_HOST=chroma` and `CHROMA_HTTP_PORT=8000` in `.env` and rebuild.
 
 ### Change Password
 

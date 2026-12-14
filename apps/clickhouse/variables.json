@@ -1,22 +1,5 @@
 {
   "name": "clickhouse",
-  "access": [
-    {
-      "id": "db",
-      "service": "clickhouse",
-      "port": 8123,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "ClickHouse",
   "release": true,
   "upstream": {
@@ -37,27 +20,52 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "2"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 2
   },
-  "credentials": {
-    "username": {
-      "source": "container-env",
-      "name": "W9_LOGIN_USER"
-    },
-    "password": {
-      "source": "container-env",
-      "name": "W9_LOGIN_PASSWORD"
+  "services": {
+    "clickhouse": {
+      "scope": "public",
+      "purpose": "analytical-database",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8123,
+          "usage": "database-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "CLICKHOUSE_USER"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "CLICKHOUSE_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "CLICKHOUSE_PASSWORD",
+          "generator": "password"
+        }
+      ]
     }
-  },
-  "env": {
-    "first_startup_only": [
-      "CLICKHOUSE_DB",
-      "CLICKHOUSE_USER",
-      "CLICKHOUSE_PASSWORD",
-      "CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT"
-    ]
-  },
-  "help": {}
+  }
 }

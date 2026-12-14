@@ -1,29 +1,5 @@
 {
   "name": "strapi",
-  "access": [
-    {
-      "id": "admin",
-      "service": "strapi",
-      "port": 1337,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/admin/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/api/"
-        }
-      ]
-    }
-  ],
   "trademark": "Strapi",
   "release": true,
   "upstream": {
@@ -45,26 +21,81 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "5"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 5
   },
-  "credentials": {},
-  "env": {
-    "first_startup_only": [
-      "W9_LOGIN_USER",
-      "W9_LOGIN_PASSWORD"
-    ],
-    "secrets": [
-      "APP_KEYS",
-      "API_TOKEN_SALT",
-      "ADMIN_JWT_SECRET",
-      "TRANSFER_TOKEN_SALT",
-      "JWT_SECRET",
-      "ENCRYPTION_KEY"
-    ]
-  },
-  "help": {
-    "db": "Bundled SQLite database stored in the strapi_data volume. An external PostgreSQL or MySQL database can be selected with DATABASE_CLIENT and the DATABASE_* connection variables in .env; the external database must be empty on first start because existing SQLite data is not migrated automatically. Strapi 5 does not support attaching directly to a Strapi v3 database."
+  "services": {
+    "strapi": {
+      "scope": "public",
+      "purpose": "content-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 1337,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/admin/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "STRAPI_ADMIN_EMAIL"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "STRAPI_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/api/"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "STRAPI_ADMIN_PASSWORD",
+          "generator": "password",
+          "prefix": "Aa1!"
+        },
+        {
+          "name": "API_TOKEN_SALT",
+          "generator": "secretKey"
+        },
+        {
+          "name": "ADMIN_JWT_SECRET",
+          "generator": "secretKey"
+        },
+        {
+          "name": "TRANSFER_TOKEN_SALT",
+          "generator": "secretKey"
+        },
+        {
+          "name": "JWT_SECRET",
+          "generator": "secretKey"
+        },
+        {
+          "name": "ENCRYPTION_KEY",
+          "generator": "secretKey"
+        }
+      ],
+      "note": "Bundled SQLite database stored in the strapi_data volume. An external PostgreSQL or MySQL database can be selected with DATABASE_CLIENT and the DATABASE_* connection variables in .env; the external database must be empty on first start because existing SQLite data is not migrated automatically. Strapi 5 does not support attaching directly to a Strapi v3 database."
+    }
   }
 }

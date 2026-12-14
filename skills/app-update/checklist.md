@@ -1,15 +1,15 @@
 # App Update Checklist
 
 - [ ] Repair missing required access from verified default-version/configuration facts; never delete it or fill an unjustified empty array to pass checks/publishing
-- [ ] Validate changed access port groups using `docs/app-access-spec.md` and `libs app-check --app <app> --gate access`; preserve group IDs, report unverified evidence, keep host ports and public URLs in native variables (`rootUrl` / `host` / `mappedPort`), and deploy-test changed runtime listeners/protocols/paths
-- [ ] Re-check every group's `public` against `docs/app-access-spec.md` section 4.2; newly added receiver/collection ports, in-app-setup-dependent ports, internal or cluster ports, `metrics` and secondary entries must default to `false`, and upstream compose `ports` mappings stay untouched (the consumer enforces `public` with an override)
-- [ ] Confirm the update is approved for implementation
+- [ ] Validate changed V3 port groups using `docs/app-package-redesign-spec.md` and `libs app-check --app <app> --gate access`; preserve group identity, report unverified evidence, and deploy-test changed runtime listeners/protocols/paths
+- [ ] Re-check each group's `public` against the V3 least-exposure defaults; keep upstream Compose mappings unchanged for policy-only changes
+- [ ] Check the approved assessment before discovering candidates; record the selected version and its source, and resolve conflicts or stale findings before editing
 - [ ] Read app-local files under `apps/<app>/`
-- [ ] Read `docs/w9-env-spec.md` before editing `.env` or `docker-compose.yml`
+- [ ] Read `docs/app-package-redesign-spec.md` and the new-app env template before editing `.env` or `docker-compose.yml`
 - [ ] Read upstream release notes and upgrade notes
-- [ ] Choose `x.x` or `x.x.x` tag using repository policy
+- [ ] Apply the tag policy when selecting a candidate, without rewriting an already selected tag
 - [ ] Update only required files
-- [ ] If database metadata is touched, migrate verified legacy sources to `database[]` per `docs/app-database-connection-spec.md` and run the `database-metadata` gate
+- [ ] If database metadata is touched, verify service-level providers and native bindings and run the `database-metadata` gate
 - [ ] Use braced `${VAR}` form for **all** environment-variable references in every edited file (`.env`, `docker-compose.yml`, mounted config templates), not only the lines changed this run
 - [ ] Scan edited files for remaining bare `$VAR` references and fix all hits before handoff
 - [ ] Fix minimum app-local conformance drift required by current gates or generation rules
@@ -18,8 +18,8 @@
 - [ ] Keep changes app-local
 - [ ] Update `apps/<app>/CHANGELOG.md` with a pure-date heading `## YYYY-MM-DD` for this change batch
 - [ ] Register new translatable env keys in `i18n/translation.json` if needed
-- [ ] Declare new or changed pre-startup internal secrets in `variables.json` `env.secrets` (plain `"KEY"` or a single-key object selecting `base64`, `fernet`, or `jwt:<SECRET_KEY>`) per `docs/app-secret-spec.md`; verify upstream length/encoding requirements and Websoft9 generator support, preserve existing instance keys, and run `.venv/bin/libs app-check --app <app> --gate secrets`
+- [ ] Declare applicable `services.<service>.secrets[]` with explicit `name` and `generator`; verify upstream format constraints, preserve existing values, and run `.venv/bin/libs app-check --app <app> --gate secrets`
 - [ ] When an interactive app exposes an initial username, password, or token after deployment, prefer declarative `variables.json.credentials.<slot>` (or stage-grouped `credentials.initial.<slot>` / `credentials.login.<slot>`) metadata (`inline`, `container-env`, `container-file`, `container-log`, `container-cli`) over legacy `W9_LOGIN_GET_PASSWORD` / `W9_LOGIN_GET_TOKEN`
-- [ ] Run structure, policy, deploy, and reachability checks when applicable
-- [ ] Run `.venv/bin/libs appstore-sync --app <app>` after substantive changes when `websoft9` is reachable (preflight <= 10s; skip when absent)
+- [ ] Pass the selected version, expected service images, and required checks to deployment validation; distinguish actual image evidence from package defaults
+- [ ] Sync only the validated default package after substantive changes and a successful `websoft9` preflight (<= 10s); report skips
 - [ ] Produce a short test report

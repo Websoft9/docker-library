@@ -1,7 +1,6 @@
 services:
   lobehub:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: lobehub/lobehub:2.2.19
     restart: unless-stopped
     ports:
       - "9001:3210" # Web Console
@@ -23,14 +22,13 @@ services:
       start_period: 120s
 
   postgresql:
-    image: paradedb/paradedb:${W9_DB_VERSION}
-    container_name: ${W9_ID}-postgresql
+    image: paradedb/paradedb:pg17
     restart: unless-stopped
     command: ['postgres', '-c', 'shared_preload_libraries=pg_search,pg_cron']
     environment:
       POSTGRES_DB: ${LOBE_DB_NAME}
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${W9_POWER_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -41,7 +39,6 @@ services:
 
   redis:
     image: redis:7
-    container_name: ${W9_ID}-redis
     restart: unless-stopped
     command: redis-server --save 60 1000 --appendonly yes
     healthcheck:
@@ -54,7 +51,6 @@ services:
 
   rustfs:
     image: rustfs/rustfs:latest
-    container_name: ${W9_ID}-rustfs
     restart: unless-stopped
     environment:
       RUSTFS_CONSOLE_ENABLE: "true"
@@ -71,7 +67,6 @@ services:
 
   rustfs-init:
     image: rustfs/rc:latest
-    container_name: ${W9_ID}-rustfs-init
     restart: "no"
     depends_on:
       rustfs:
@@ -81,14 +76,9 @@ services:
     entrypoint: /bin/sh
     command:
       - -c
-      - 'set -eux; rc alias set rustfs "http://${W9_ID}-rustfs:9000" "${RUSTFS_ACCESS_KEY}" "${RUSTFS_SECRET_KEY}"; rc mb "rustfs/lobe" --ignore-existing; rc anonymous set-json "/bucket.config.json" "rustfs/lobe";'
+      - 'set -eux; rc alias set rustfs "http://rustfs:9000" "${RUSTFS_ACCESS_KEY}" "${RUSTFS_SECRET_KEY}"; rc mb "rustfs/lobe" --ignore-existing; rc anonymous set-json "/bucket.config.json" "rustfs/lobe";'
 
 volumes:
   postgresql_data:
   redis_data:
   rustfs_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

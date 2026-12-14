@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to the V3 service schema while preserving the default image, initialization, and storage.
+
 ## 2026-11-25
 
 - Relaxed the web `access` group to `requireDomain: false`. Upstream `public_addr` accepts an IP or a DNS name and the proxy publishes HTTPS on `3080`; WebAuthn and ACME still require a domain.

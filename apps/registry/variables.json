@@ -27,12 +27,14 @@
   "services": {
     "registry": {
       "scope": "public",
+      "purpose": "container-image-registry",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 5000,
+          "usage": "api-access",
           "public": true,
           "endpoints": [
             {

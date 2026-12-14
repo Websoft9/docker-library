@@ -28,12 +28,14 @@
   "services": {
     "jenkins": {
       "scope": "public",
+      "purpose": "build-automation",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 8080,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

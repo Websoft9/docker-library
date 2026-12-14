@@ -14,15 +14,14 @@ x-mautic-volumes:
 services:
   db:
     image: mysql:8.0
-    container_name: ${W9_ID}-mysql
     restart: unless-stopped
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     environment:
       MYSQL_DATABASE: mautic
       MYSQL_USER: mautic
-      MYSQL_PASSWORD: ${W9_POWER_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${W9_POWER_PASSWORD}
-    volumes: 
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
       test: mysqladmin --user=$$MYSQL_USER --password=$$MYSQL_PASSWORD ping
@@ -32,8 +31,7 @@ services:
       retries: 10
 
   mautic_web:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: mautic/mautic:6-apache
     ports:
       - "9001:80" # Web Console
     volumes: *mautic-volumes
@@ -54,8 +52,7 @@ services:
         condition: service_healthy
 
   mautic_cron:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-cron
+    image: mautic/mautic:6-apache
     volumes: *mautic-volumes
     restart: unless-stopped
     environment:
@@ -67,8 +64,7 @@ services:
         condition: service_healthy
 
   mautic_worker:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-worker
+    image: mautic/mautic:6-apache
     volumes: *mautic-volumes
     restart: unless-stopped
     environment:
@@ -79,10 +75,6 @@ services:
       mautic_web:
         condition: service_healthy
 
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   mautic-config:

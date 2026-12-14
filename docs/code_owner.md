@@ -29,7 +29,7 @@ The images used should be componentized as much as possible, with app main image
 
 ### Networks
 
-All containers are placed on the network named **websoft9**, making them accessible to each other through container names.
+Use the Compose project network by default. Keep dependencies project-local and refer to them by their service names. Add an external network only when the package needs one.
 
 ### Volumes
 
@@ -41,10 +41,7 @@ Whether the container starts normally through [Health check](https://docs.docker
 
 ### Container name
 
-The main container is named ${W9_ID}, and other containers add a suffix to ${W9_ID}, such as ${W9_ID}-mysql.When container connections cannot be adapted to the common rules above, there are two ways to correspond:
-
-  - Add hostname, named ${W9_RCODE}
-  - Container named servicename-${W9_RCODE}
+Let Compose or the instance renderer assign container names. Set a hostname only when upstream requires it and preserve instance isolation.
  
 ### Logs limit
 
@@ -52,8 +49,7 @@ Some application have lots of logs which will need storages. If you want to limi
 
 ```
   wordpress:
-    image: wordpress:${W9_VERSION}
-    container_name: ${W9_NAME}
+    image: wordpress:6.9
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -78,30 +74,10 @@ Suggest use the unified bind mount *src* which include config or script files fo
 
 ## Environments
 
-The environment variables of the container is the interface between the container and external interactions, the library all of the apps's environment variables are imported through **.env** file and cannot be directly defined in the docker-compose.yml, you can understand the basic composition and specifications through the [.env template](../metadata/templates/new-app/.env.tmpl).
+Use native application variables. Keep instance inputs in [.env](../metadata/templates/new-app/.env.tmpl) or the owning service's Compose environment as appropriate. Follow the [V3 package contract](app-package-redesign-spec.md). Do not add legacy platform environment aliases.
+Declare access port groups and native address/port bindings under `services.<service>.ports[]` per [V3 access declarations](app-package-redesign-spec.md#v3-访问声明). Run `libs app-check --app <app> --gate access` and keep unverified evidence distinct from deployment results. Do not add top-level `access` or legacy port and URL aliases.
 
-The environments begin with **APP\_** is core environment variables. Generally speaking, developers only define and use them.
-
-For the canonical repository reference of `W9_*` variables, their decision rules, and common scenarios, read `docs/w9-env-spec.md` first.
-Declare access port groups, default publishing toggles, and native public address/port mappings in `variables.json.access` per [App Access Spec](app-access-spec.md). Run `libs app-check --app <app> --gate access` and keep unverified evidence distinct from deployment results. Legacy access variables (`W9_*_PORT_SET`, `W9_HTTP_PORT`, `W9_HTTPS_PORT`, `W9_URL`, `W9_URL_REPLACE`, `W9_ADMIN_PATH`) are removed and rejected by validation.
-
-We will list and explain commonly used environmental variables as following table:
-
-| Variable name          | Description                                                                                                                                                          | Necessity |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| W9_REPO     | The main container docker image url                                                                                                              | no        |
-| W9_DIST     | The edition of main application                                       | no        |
-| W9_VERSION            | The version of this application, the image's tag of main container                                                                                                   | yes       |
-| W9_POWER_PASSWORD         | Original Password, all containers password in the Docker Compose are setted to this password, make all container passwords the same                                  | no        |
-| W9_ID               | The name of this application, main container also named by `W9_ID`                                                                                      | yes       |
-| W9_LOGIN_USER               | Application's login username                                                                                                                                         | no        |
-| W9_LOGIN_PASSWORD           | Application's login password                                                                                                                                         | no        |
-| W9_ENCRYPT_PASSWORD   | Some application must use password with encryption                                                                                                                   | no        |
-| W9_DB_EXPOSE  | Main database of application                                                                                            | no        |
-| W9_NETWORK            | We have uniformly created a network named constant **websoft9**, which ensures that multiple applications can easily access it through the container name if needed  | yes       |
-
-
-> main container: When the container has web pages, the corresponding container of the page is the main container; When a container has no pages, the corresponding container for the core application is usually the main container.
+Declare generated secrets, database providers, and bindings on the owning service. Declare credentials on the corresponding access endpoint. Do not add legacy `W9_*` fields to V3 packages.
 
 
 ## Dockerfile
@@ -150,13 +126,19 @@ Configure files use src to mount to container
 
 Every application must contain a variables.json, which contains information such as version, trademark, document reference address, and running environment requirements.
 
-### Notes
+### Repository Documentation
 
-Record some important items to remind all contributors.
+Finalize shared specifications, runbooks, and skill instructions in English. Chinese may be used for drafts and discussion. Keep intentional localizations, upstream names, and literal examples in their original form. Preserve document paths and existing link targets when translating, or update their references in the same change.
 
-### CHANGELOG.md
+When retiring a shared document or compatibility path, check its callers and references in the CLI, workflows, skills, tests, and package templates. Keep a clearly labeled compatibility link where readers still depend on the old path. Retain dated evidence as evidence, not as a second source of current policy.
 
-Change logs. Use a pure-date heading `## YYYY-MM-DD` as the first-level heading for each change batch, with a bullet list of changes below it.
+### App Documentation
+
+Write top-level `README.md`, `CHANGELOG.md`, and `Notes.md` prose in English. When creating, updating, or migrating an app, review all three (where present), translate existing non-English prose, and correct stale facts related to the change. Preserve upstream names, URLs, literal commands, and generated section markers.
+
+- `README.md` is the user-facing deployment and usage guide. `libs app-new` scaffolds it; `libs app-gen-readme --app <app>` regenerates package-derived content. Keep hand-written usage, package notes, and troubleshooting in the generator's marked `W9_GUIDE`, `W9_NOTE`, and `W9_TROUBLESHOOT` blocks. Correct derived facts in their source or the generator, not in generated output alone.
+- `CHANGELOG.md` is scaffolded by `libs app-new` and maintained by hand. Record material package changes under `## YYYY-MM-DD`, with one bullet list per date. Keep it as the single change history; do not duplicate that history in the README or Notes. Do not add a changelog entry solely for a translation or wording fix.
+- `Notes.md` is optional and maintained by hand. Create it only for durable maintainer context such as upstream quirks, design constraints, or reproduction steps. Move user-facing instructions to the README, and keep transient acceptance results in the test report rather than in Notes.
 
 ## FAQ
 
@@ -166,9 +148,9 @@ Create a new application with `libs app-new` from `metadata/templates/new-app/`,
 
 1. docker-compose.yml
 
-- Docker image address using environment variables
+- Use a fixed image tag and keep selectable versions in `edition` and the corresponding service's `image` metadata.
 - Do not expose external ports in the main database and message queue of web applications
-- Each container must directly reference. env
+- Reference `.env` from services that need its native variables.
 - Use after declaring volumes
 - The configuration file volumes uses the absolute path reference of src
 - Do not write upstream reference comments in docker-compose.yml; upstream references live only in `variables.json` `upstream`
@@ -176,13 +158,10 @@ Create a new application with `libs app-new` from `metadata/templates/new-app/`,
 
 2. .env
 
-- Custom environment variables start with W9
-- Place the environment variables of the container itself last of .env
-- Users configure published ports through the `access` groups, not `.env` aliases.
-- These variables must be included in .env: W9_REPO, W9_DIST, W9_VERSION, W9_ID
-- Do not add `W9_*_PORT_SET`, `W9_HTTP_PORT`, `W9_HTTPS_PORT`, `W9_URL`, `W9_URL_REPLACE` or `W9_ADMIN_PATH`; declare host ports, public URLs and admin paths in `variables.json.access` and map upstream native variables through `rootUrl` / `host` / `mappedPort`
+- Use native application variable names and the new-app environment template.
+- Declare access under `services.<service>.ports[]`; use port-level bindings for native address or port inputs and endpoint paths for shortcuts.
 - Keep the container listener and the default host mapping literal in `docker-compose.yml`; do not reuse one variable for both sides of the mapping
-- The user's main database type is W9_ DB_ EXPOSE to determine
+- Declare verified database providers and bindings on the owning service.
 
 #### Which environments added to .env file?
 
@@ -196,6 +175,6 @@ We suggest add Application container and Application assisting container 's envi
 
 #### Which image tag should use?
 
-- Prefer `x.x` tags for `W9_VERSION` when the upstream image publishes a stable `x.x` tag.
+- Prefer stable `x.x` tags when upstream publishes them and no exact patch pin is required.
 - Use `x.x.x` only when the upstream image does not provide a usable `x.x` tag, or when an exact patch pin is required for compatibility, migration safety, or a known upstream regression.
 - Do not use prerelease tags unless the issue explicitly targets prerelease testing.

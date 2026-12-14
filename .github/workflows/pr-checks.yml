@@ -172,24 +172,30 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          python3 - <<'PY'
-          import os
-          import subprocess
+            python3 - <<'PY'
+            import os
+            import re
+            import subprocess
+            from pathlib import Path
 
-          paths = subprocess.check_output([
+            paths = subprocess.check_output([
               "git", "diff", "--name-only", "-z", "--no-renames",
               f"{os.environ['BASE_SHA']}...{os.environ['HEAD_SHA']}",
-          ]).decode().split("\0")
-          paths = [path for path in paths if path]
-          run_tests = not paths or any(
+            ]).decode().split("\0")
+            paths = [path for path in paths if path]
+            run_tests = not paths or any(
               not path.endswith(".md")
               or path.startswith(("skills/", ".github/skills/"))
               or path == "docs/app-database-connection-spec.md"
               for path in paths
-          )
-          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            )
+            app_matches = [re.fullmatch(r"apps/([a-z0-9][a-z0-9._-]*)/.+", path, re.DOTALL) for path in paths]
+            apps = sorted({match[1] for match in app_matches if match})
+            app_only = apps and all(app_matches) and all(Path("apps", app).is_dir() for app in apps)
+            with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"run_tests={str(run_tests).lower()}", file=output)
-          PY
+              print(f"apps={' '.join(apps) if app_only else ''}", file=output)
+            PY
 
       - name: Install libs CLI
         run: |
@@ -205,11 +211,39 @@ jobs:
 
       - name: Verify service-centric app packages
         if: steps.scope.outputs.run_tests == 'true'
-        run: python -m libs app-check --batch --json
+        env:
+          SELECTED_APPS: ${{ steps.scope.outputs.apps }}
+        run: |
+          read -r -a apps <<< "$SELECTED_APPS"
+          args=()
+          for app in "${apps[@]}"; do args+=(--app "$app"); done
+          python -m libs app-check --batch --json "${args[@]}"
+
+      - name: Validate application test definitions
+        if: steps.scope.outputs.run_tests == 'true'
+        env:
+          SELECTED_APPS: ${{ steps.scope.outputs.apps }}
+        run: |
+          read -r -a apps <<< "$SELECTED_APPS"
+          args=()
+          for app in "${apps[@]}"; do args+=(--app "$app"); done
+          python -m libs app-tests --check-cases --json "${args[@]}"
 
       - name: Run build tests
         if: steps.scope.outputs.run_tests == 'true'
         run: python -m pytest tests/build -q
+
+      - name: Build Appstore candidate offline
+        if: steps.scope.outputs.run_tests == 'true'
+        run: |
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          mkdir "$scratch/catalog"
+          for name in catalog_en catalog_zh product_en product_zh; do
+            printf '[]\n' > "$scratch/catalog/$name.json"
+          done
+          python ci/scripts/library_publish.py --channel dev --all-apps \
+            --catalog-source-dir "$scratch/catalog" --output-dir "$scratch/output"
 
       - name: Run skill tests
         if: steps.scope.outputs.run_tests == 'true'
@@ -392,15 +426,23 @@ jobs:
             exit 0
           fi
           IFS=',' read -r -a app_list <<< "$apps"
+          sync_apps=()
           for app in "${app_list[@]}"; do
             [ -n "$app" ] || continue
             if ! [[ "$app" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
               echo "::error::Invalid app directory in PR: $app"
               exit 1
             fi
+            if [[ -f "apps/$app/variables.json" && ! -f "apps/$app/docker-compose.yml" ]]; then
+              echo "$app uses an edition index; covered by offline Appstore candidate checks, not direct sync."
+              continue
+            fi
+            sync_apps+=("$app")
           done
+          printf -v apps '%s,' "${sync_apps[@]}"
+          apps=${apps%,}
           if [ -z "$apps" ]; then
-            echo "No application changes found; no E2E environment is needed."
+            echo "No directly syncable application changes; no E2E environment is needed."
             echo "list=" >> "$GITHUB_OUTPUT"
           else
             echo "list=$apps" >> "$GITHUB_OUTPUT"
@@ -513,16 +555,15 @@ jobs:
             version_args=()
             candidate="candidates/image-$app/candidate.json"
             if [ -f "$candidate" ]; then
-              target_version=$(jq -r '.tag' "$candidate")
+              target_version=$(.venv/bin/python -I ci/scripts/image_candidate.py --verify "$candidate" --app "$app")
+              if ! [[ "$target_version" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+                echo "::error::Invalid candidate version for $app"
+                exit 1
+              fi
               version_args=(--version "$target_version")
               echo "PR candidate image for $app: $(jq -r '.image + "@" + .digest' "$candidate")"
             else
-              target_version=$(awk -F= '$1 == "W9_VERSION" { print substr($0, index($0, "=") + 1); exit }' "apps/$app/.env" \
-                | sed -e "s/^['\"]//" -e "s/['\"]\$//")
-            fi
-            if ! [[ "$target_version" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
-              echo "::error::Could not determine a valid target version for $app"
-              exit 1
+              target_version="package Compose"
             fi
             target_versions+=("$app: $target_version")
             while true; do
@@ -576,6 +617,7 @@ jobs:
           - server IP: $HOST
           - expires: $EXPIRES
           - synced: PR application packages
+          - runtime verification: pending owner E2E
 
           The environment is temporary and will be released automatically. Complete the Websoft9 installation, login, and core workflow checks, then record the result in this PR.
           EOF

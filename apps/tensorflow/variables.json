@@ -18,48 +18,63 @@
       ]
     }
   ],
-  "access": [
-    {
-      "id": "notebook",
-      "service": "tensorflow",
-      "port": 8888,
-      "public": true,
-      "endpoints": [
+  "requirements": {
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
+  },
+  "services": {
+    "tensorflow": {
+      "scope": "public",
+      "purpose": "machine-learning-development",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
         {
-          "roles": [
-            "notebook"
-          ],
-          "scheme": "http",
-          "path": "/"
+          "port": 8888,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "notebook"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "token",
+                  "token": {
+                    "source": "env",
+                    "value": "JUPYTER_TOKEN"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "port": 6006,
+          "usage": "web-access",
+          "public": false,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
         }
-      ]
-    },
-    {
-      "id": "tensorboard",
-      "service": "tensorflow",
-      "port": 6006,
-      "public": false,
-      "endpoints": [
+      ],
+      "secrets": [
         {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/"
+          "name": "JUPYTER_TOKEN",
+          "generator": "password"
         }
       ]
     }
-  ],
-  "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
-  },
-  "credentials": {},
-  "env": {
-    "first_startup_only": []
-  },
-  "help": {
-    "db": "No bundled database. JupyterLab uses the fixed token from W9_LOGIN_PASSWORD and TensorBoard starts automatically with logs under /tf/notebooks/logs."
   }
 }

@@ -1,23 +1,5 @@
 {
   "name": "mlflow",
-  "access": [
-    {
-      "id": "web",
-      "service": "mlflow",
-      "port": 5000,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web",
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "MLflow",
   "release": true,
   "edition": [
@@ -30,9 +12,35 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "2"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 2
+  },
+  "services": {
+    "mlflow": {
+      "scope": "public",
+      "purpose": "experiment-tracking",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 5000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web",
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    }
   },
   "upstream": {
     "image": "ghcr.io/mlflow/mlflow",

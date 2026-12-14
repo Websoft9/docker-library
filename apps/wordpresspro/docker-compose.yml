@@ -1,7 +1,6 @@
 services:
   wordpress:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-wordpress
+    image: wordpress:7.1
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -16,10 +15,9 @@ services:
       - wordpress:/var/www/html
       - ./src/php_exra.ini:/usr/local/etc/php/conf.d/php_exra.ini
       - ./src/websoft9-url.php:/usr/local/share/websoft9-url.php:ro
-      
+
   mysql:
-    image: mysql:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mysql
+    image: mysql:8.4
     restart: unless-stopped
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --innodb_log_buffer_size=30M
     volumes:
@@ -27,12 +25,11 @@ services:
     environment:
       MYSQL_DATABASE: wordpresspro
       MYSQL_USER: wordpresspro
-      MYSQL_PASSWORD: ${W9_POWER_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${W9_POWER_PASSWORD}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
 
   redis:
     image: redis:7.4-alpine
-    container_name: ${W9_ID}-redis
     restart: unless-stopped
     command:
       - redis-server
@@ -46,7 +43,6 @@ services:
 
   redis-bootstrap:
     image: wordpress:cli-2.12-php8.4
-    container_name: ${W9_ID}-redis-bootstrap
     user: root
     restart: on-failure
     env_file: .env
@@ -60,10 +56,9 @@ services:
     command:
       - /bin/sh
       - /usr/local/bin/configure-redis.sh
-      
+
   varnish:
     image: varnish:latest
-    container_name: ${W9_ID}
     restart: unless-stopped
     user: root
     ports:
@@ -82,8 +77,3 @@ volumes:
   wordpress:
   mysql_data:
   redis_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

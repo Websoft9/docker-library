@@ -1,22 +1,5 @@
 {
   "name": "zentao",
-  "access": [
-    {
-      "id": "web",
-      "service": "zentao",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "ZenTao",
   "release": true,
   "edition": [
@@ -28,19 +11,46 @@
       ]
     }
   ],
-  "credentials": {},
-  "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "4"
+  "upstream": {
+    "image": "https://hub.docker.com/r/easysoft/zentao",
+    "docs": [
+      "https://github.com/easysoft/zentaopms"
+    ]
   },
-  "database": [
-    {
-      "id": "mysql",
+  "requirements": {
+    "cpu": 1,
+    "memory": 1,
+    "disk": 4
+  },
+  "services": {
+    "zentao": {
+      "scope": "public",
+      "purpose": "project-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    },
+    "mysql": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mysql",
           "driver": "mysql"
         },
         {
@@ -52,30 +62,42 @@
       ],
       "users": [
         {
-          "user": "root",
-          "password": "${MYSQL_ROOT_PASSWORD}",
+          "user": {
+            "source": "literal",
+            "value": "root"
+          },
+          "password": {
+            "source": "env",
+            "value": "MYSQL_ROOT_PASSWORD"
+          },
           "usage": [
             "application",
             "administration"
           ]
         }
       ],
-      "datasource": {
-        "ZT_MYSQL_HOST": "${host}",
-        "ZT_MYSQL_PORT": "${port}",
-        "ZT_MYSQL_DB": "${name}",
-        "ZT_MYSQL_USER": "${users[*].user}",
-        "ZT_MYSQL_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "ZT_MYSQL_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "ZT_MYSQL_PORT",
+          "value": "{port}"
+        },
+        {
+          "name": "ZT_MYSQL_DB",
+          "value": "{database}"
+        },
+        {
+          "name": "ZT_MYSQL_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "ZT_MYSQL_PASSWORD",
+          "value": "{password}"
+        }
+      ]
     }
-  ],
-  "env": {
-    "first_startup_only": []
-  },
-  "upstream": {
-    "image": "https://hub.docker.com/r/easysoft/zentao",
-    "docs": [
-      "https://github.com/easysoft/zentaopms"
-    ]
   }
 }

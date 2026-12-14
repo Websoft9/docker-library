@@ -25,6 +25,7 @@
   "services": {
     "graylog": {
       "scope": "public",
+      "purpose": "log-management",
       "image": {
         "tagFrom": "edition"
       },
@@ -32,6 +33,7 @@
         {
           "port": 9000,
           "public": true,
+          "usage": "web-access",
           "bindings": [
             {
               "name": "GRAYLOG_EXTERNAL_URL",
@@ -84,47 +86,56 @@
         {
           "port": 5044,
           "protocol": "tcp",
-          "public": false
+          "public": false,
+          "usage": "beats"
         },
         {
           "port": 5140,
           "protocol": "tcp",
-          "public": false
+          "public": false,
+          "usage": "syslog"
         },
         {
           "port": 5140,
           "protocol": "udp",
-          "public": false
+          "public": false,
+          "usage": "syslog"
         },
         {
           "port": 5555,
           "protocol": "tcp",
-          "public": false
+          "public": false,
+          "usage": "raw-log"
         },
         {
           "port": 5555,
           "protocol": "udp",
-          "public": false
+          "public": false,
+          "usage": "raw-log"
         },
         {
           "port": 12201,
           "protocol": "tcp",
-          "public": false
+          "public": false,
+          "usage": "gelf"
         },
         {
           "port": 12201,
           "protocol": "udp",
-          "public": false
+          "public": false,
+          "usage": "gelf"
         },
         {
           "port": 13301,
           "protocol": "tcp",
-          "public": false
+          "public": false,
+          "usage": "graylog-forwarder-data"
         },
         {
           "port": 13302,
           "protocol": "tcp",
-          "public": false
+          "public": false,
+          "usage": "graylog-forwarder-config"
         }
       ],
       "secrets": [
@@ -145,6 +156,7 @@
     },
     "datanode": {
       "scope": "none",
+      "purpose": "search",
       "image": {
         "tagFrom": "edition"
       },

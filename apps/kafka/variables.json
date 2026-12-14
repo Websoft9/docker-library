@@ -33,12 +33,14 @@
   "services": {
     "kafka": {
       "scope": "public",
+      "purpose": "event-streaming",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 9092,
+          "usage": "messaging",
           "public": true,
           "bindings": [
             {

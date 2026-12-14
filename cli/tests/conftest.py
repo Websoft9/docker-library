@@ -87,3 +87,18 @@ def app_factory(repo_fixture: Path):
         return root
 
     return create_app
+
+
+@pytest.fixture
+def v3_app_factory(app_factory):
+    def create_app(name: str, *, archived: bool = False):
+        return app_factory(name, archived=archived, declare_access=False, env="",
+                           compose=f"services:\n  {name}:\n    image: example/{name}:1.0\n    ports: ['9001:80']\n",
+                           variables={"name": name, "trademark": name.title(), "release": True,
+                                      "upstream": {"image": f"https://hub.docker.com/r/example/{name}/tags"},
+                                      "edition": [{"dist": "community", "version": ["1.0"]}],
+                                      "requirements": {"cpu": 1, "memory": 1, "disk": 1},
+                                      "services": {name: {"scope": "public", "ports": [
+                                        {"port": 80, "public": True, "usage": "web-access", "endpoints": [{"roles": ["web"], "scheme": "http", "path": "/"}]},
+                                      ]}}})
+    return create_app

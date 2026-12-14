@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 2026-12-09
+
+- Pin Console, Bulker, Rotor, and Ingest to 2.11.0 and remove the Console EE connection for fresh Compose installations. Do not downgrade existing installations or reuse volumes initialized by newer releases.
+- Verified first login and delivery of a test event to the bundled PostgreSQL on empty volumes.
+
+## 2026-12-07
+
+- Keep the shared password source for bundled PostgreSQL, MongoDB, and ClickHouse in rendered instances.
+
+## 2026-12-04
+
+- Migrated the existing service topology and initialization settings to V3.
+
 ## 2026-11-17
 
 - Migrated `access` to the V2 port-group array and removed deprecated `W9_*` port/URL aliases in `.env` and `docker-compose.yml`.

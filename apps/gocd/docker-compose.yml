@@ -4,8 +4,7 @@
 services:
 
   gocd-server:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: gocd/gocd-server:v26.1.0
     ports:
       - "9001:8153" # Web Console
     env_file:
@@ -20,21 +19,15 @@ services:
     restart: unless-stopped
 
   gocd-agent:
-    container_name: gocd-agent
-    image: gocd/gocd-agent-ubuntu-24.04:${W9_VERSION}
+    image: gocd/gocd-agent-ubuntu-24.04:v26.1.0
     depends_on:
       gocd-server:
         condition: service_healthy
     environment:
-      - GO_SERVER_URL=http://${W9_ID}:8153/go
+      - GO_SERVER_URL=${GO_SERVER_URL}
     volumes:
       - gocd-agent-data:/godata
     restart: unless-stopped
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   gocd-server-data:

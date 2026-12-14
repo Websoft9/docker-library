@@ -1,25 +1,5 @@
 {
   "name": "rundeck",
-  "access": [
-    {
-      "id": "web",
-      "service": "rundeck",
-      "port": 4440,
-      "public": true,
-      "rootUrl": [
-        "RUNDECK_GRAILS_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Rundeck",
   "release": true,
   "upstream": {
@@ -40,18 +20,53 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 4
   },
-  "credentials": {
-    "username": {
-      "source": "inline",
-      "value": "admin"
-    },
-    "password": {
-      "source": "container-env",
-      "name": "W9_LOGIN_PASSWORD"
+  "services": {
+    "rundeck": {
+      "scope": "public",
+      "purpose": "runbook-automation",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 4440,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "literal",
+                    "value": "admin"
+                  },
+                  "password": {
+                    "source": "literal",
+                    "value": "admin"
+                  },
+                  "note": "These are the bundled image defaults. Change them after setup."
+                }
+              ]
+            }
+          ],
+          "bindings": [
+            {
+              "name": "RUNDECK_GRAILS_URL",
+              "value": "{url}"
+            }
+          ]
+        }
+      ]
     }
   }
 }

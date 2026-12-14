@@ -1,25 +1,5 @@
 {
   "name": "lobehub",
-  "access": [
-    {
-      "id": "web",
-      "service": "lobehub",
-      "port": 3210,
-      "public": true,
-      "rootUrl": [
-        "APP_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "LobeHub",
   "release": true,
   "upstream": {
@@ -43,13 +23,62 @@
       ]
     }
   ],
-  "database": [
-    {
-      "id": "rds",
+  "requirements": {
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
+  },
+  "services": {
+    "lobehub": {
+      "scope": "public",
+      "purpose": "ai-workspace",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 3210,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ],
+          "bindings": [
+            {
+              "name": "APP_URL",
+              "value": "{url}"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "KEY_VAULTS_SECRET",
+          "generator": "base64"
+        },
+        {
+          "name": "AUTH_SECRET",
+          "generator": "base64"
+        }
+      ]
+    },
+    "postgresql": {
+      "scope": "internal",
+      "databases": [
+        {
+          "source": "env",
+          "value": "LOBE_DB_NAME"
+        }
+      ],
       "providers": [
         {
           "type": "internal",
-          "service": "postgresql",
           "driver": "postgresql"
         },
         {
@@ -59,38 +88,42 @@
           ]
         }
       ],
-      "datasource": {
-        "DATABASE_URL": "postgresql://${users[*].user}:${users[*].password}@${host}:${port}/${name}"
-      }
+      "bindings": [
+        {
+          "name": "DATABASE_URL",
+          "value": "postgresql://{user}:{password}@{host}:{port}/{database}"
+        }
+      ]
     },
-    {
-      "id": "redis",
+    "redis": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "redis",
           "driver": "redis"
         }
       ],
-      "users": [],
-      "datasource": {
-        "REDIS_URL": "redis://${host}:${port}"
-      }
+      "bindings": [
+        {
+          "name": "REDIS_URL",
+          "value": "redis://{host}:{port}"
+        }
+      ],
+      "users": []
+    },
+    "rustfs": {
+      "scope": "internal",
+      "purpose": "object-storage",
+      "bindings": [
+        {
+          "name": "S3_ENDPOINT",
+          "value": "http://{service.rustfs}:9000"
+        }
+      ]
+    },
+    "rustfs-init": {
+      "scope": "internal",
+      "purpose": "storage-initialization"
     }
-  ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
-  },
-  "env": {
-    "secrets": [
-      {
-        "KEY_VAULTS_SECRET": "base64"
-      },
-      {
-        "AUTH_SECRET": "base64"
-      }
-    ]
   }
 }

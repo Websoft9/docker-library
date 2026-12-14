@@ -2,6 +2,8 @@
 
 `libs` is the docker-library automation interface. Run it from the repository root or any subdirectory inside the repository.
 
+This reference covers command behavior. For task sequencing and approval rules, use the [maintainer entry points](../README.md#maintainer-entry-points) to find the applicable Skill or release specification.
+
 ## Install
 
 ```bash
@@ -55,28 +57,38 @@ py -m venv .venv
 
 ## Commands
 
+`app-info --json` and `app-drift --json` expose `package_images`: per-service raw Compose references and `resolved_image` defaults. Resolution is static and uses the package `.env`, not the calling shell. It supports simple variables and literal `-`/`:-` fallbacks; unresolved references return `null`. It does not apply edition, profile, or deployment selections. Existing raw image fields are unchanged.
+
+`libs app-info --app <app> --json` includes the declared port `usage` in
+`access_metadata.entries`, the automatic selection (if unambiguous) in `version.default`, and
+`version.version_services` listing versions that declare their own service map
+(`versionServices`). Root `services` describe the root Compose. Declared service purposes appear in `service_purposes`, keyed by
+Compose service name. Its `services` field still lists service names. See [V3 consumer fields](../docs/upstream-spec.md#v3-consumer-fields).
+
 - `libs list` - list active apps
 - `libs image-stats` - summarize image usage across all apps by registry: docker.io total with the Docker official vs docker.io third-party split (official % of docker.io), plus other registries; `--app <name>` for one app, `--include-archived` adds archived apps
-- `libs app-info --app <name>` - show one app; `database_connections` contains declarations, `database_metadata` contains validation, `database_lifecycle` contains lifecycle findings (`database` remains the lifecycle compatibility alias), `secrets` contains declared `env.secrets` entries, and `secret_metadata` contains secret template validation. `access` contains valid entry declarations, `access_metadata` contains static evidence and warnings, and `kinds` is the role-derived app capability list. No credentials, runtime addresses or proxy capabilities are resolved.
+- `libs app-info --app <name>` - show one app and its declared access, databases, lifecycle findings, and secret metadata. V3 reads service-scoped declarations. The command does not resolve credentials or prove runtime reachability.
 - Complex app packages declare known bundled database information only and do not offer external databases. Missing fields or unknown managed stores do not block other known declarations; metadata does not require runtime rewiring or initialization separation. See [the database connection specification](../docs/app-database-connection-spec.md#13-复杂应用信息优先与本轮收缩).
-- `libs scan` - scan upstream versions
+- `libs scan` - scan configured options per distribution. JSON `option_checks` exposes each comparison and distinguishes discovered candidates from evidence-backed `version_actions`. Only eligible actions appear in the batch approval checklist.
 - `libs app-check --app <name>` - run structure + policy + database declaration + secret template + access gates; legacy database objects are accepted with migration warnings during transition, but old unused access keys are rejected
-- `libs app-check --app <name> --gate access` - validate the `access` port-group array using [the access contract](../docs/app-access-spec.md) and the shared dictionary. Checks include group IDs and targets, service existence, TCP/UDP listener evidence, `public` agreement with the repository default `docker-compose.yml` mapping, endpoint roles/protocols, duplicate endpoints, safe paths/query, URL-capable requirements for `requireDomain`/`requireHttps`/`rootUrl`/`host`, and single-writer plus `.env` presence for mapped variable names. Missing access returns `not_declared` with `ok: false`, blocking checks, reports, sync and restore; publishing also requires the declaration. An empty array means confirmed no network entry, not unknown. Missing port evidence yields `unverified` warnings rather than fabricated runtime success.
+- `libs app-check --app <name> --gate access` - validate [V3 service port declarations](../docs/app-package-redesign-spec.md#v3-访问声明) with the shared dictionary. Check service and port targets, endpoint roles/protocols, paths, query and bindings. Static port evidence is not proof of reachability or proxy support. Packages that still declare the retired V2 top-level `access` array fail validation.
 - `libs app-check --app <name> --gate database-metadata` - validate declaration shape, component IDs, Compose service references and dictionary drivers; does not connect to databases
-- `libs app-check --app <name> --gate secrets` - validate `env.secrets` declarations against `metadata/secret-rules.json` (plain shape templates, comma-separated lists, `base64`/`fernet`/`jwt:<SECRET_KEY>` rules, and variable references). The dictionary's typed `generator`, `encoding`, `bytes`, and `algorithm` options drive special-template validation; missing or invalid dictionaries fail the gate. This does not generate keys, establish consumer compatibility, prove application-specific key lengths, or rotate credentials; see [the secret contract](../docs/app-secret-spec.md).
+- `libs app-check --app <name> --gate secrets` - validate V3 `services.<service>.secrets[]` against the [V3 secret contract](../docs/app-package-redesign-spec.md) and its rule dictionary. This does not prove successful authentication or rotate credentials.
 - `libs app-check --app <name> --gate structure`
 - `libs app-check --app <name> --gate policy`
-- `libs app-check --batch [--app <name> ...] --json` - run all gates and validate both template and rendered Compose. With no app filter, discover all service-centric packages.
+- `libs app-check --batch [--app <name> ...] --json` - run all gates, validate root Compose bindings against a declared version, and validate rendered Compose for every declared version and distribution, including profiles. This does not check upstream compatibility or start containers.
+- `libs app-deploy --app <name> --instance-id <id> [--dist <dist>] [--version <version>]` - specify a distribution or version when the choice is ambiguous. Restart or stop a saved instance with its original selection. Direct Compose behavior is unchanged.
+- `libs app-tests --app <name> --instance-id <id> --json` - check the saved deployment's Compose and exact project. Use the same target and deployment root as `app-deploy`. `--base-url` overrides only HTTP probe URLs.
 - `libs app-tests --isolated --app <name> [--app <name> ...] --json` - smoke-test selected service-centric packages on a dedicated local Docker host, then clean up temporary projects. This checks startup and HTTP/TCP reachability, not app-specific functional cases. Omit `--isolated` to run the existing deployment checks for one app.
 - `libs app-report --app <name>` - generate a short readiness report
 - `libs app-archive --app <name> --dry-run` - preview archive actions
-- `libs app-restore --app <name> --dry-run` - preview restore actions and access validation; missing, invalid or unused old access blocks before file movement and must be replaced with verified entries (or confirmed no network entry)
+- `libs app-restore --app <name> --dry-run --json` - preview an archive without moving it. Inspect `restore_ready`, `blocking_gates`, and `todo`; real restore requires a V3 package that passes the static package gates. Migrate only the archive being restored, then preview again.
 - `libs app-drift --app <name>` - list dependency images and compare upstream compose drift
 - `libs db-refresh` - refresh the DB lifecycle snapshot from endoflife.date
 - `libs maintenance-check` - validate maintenance/archive metadata against the app tree
-- `libs app-new --name <name> --trademark <brand> --dry-run` - preview a new app scaffold
+- `libs app-new --name <name> --trademark <brand> --dry-run` - preview the V3 scaffold file list without writing files. Verify the generated example against upstream before publishing.
 - `libs app-new --name <name> --trademark <brand> --upstream-releases <url> --upstream-compose <url> --upstream-env <url>` - prefill optional upstream sources used by scan, drift, and README generation
-- `libs app-gen-readme --app <name>` - regenerate one app's README from variables.json
+- `libs app-gen-readme --app <name> [--dist <distribution>]` - regenerate the selected deployable package's README; a distribution index is not overwritten.
 - `libs catalog-pull --app <name> [--from contentful|artifact]` - read one app's commercial data into the local `metadata/.catalog/<name>.json` working copy (live Contentful by default); `--apply` writes, `--only-diff` compares only
 - `libs catalog-push --app <name>` - preview seeding the local `metadata/.catalog/<name>.json` working copy into Contentful (use `--apply` to write)
   - existing entries only get derived machine fields refreshed; content fields are never rewritten unless `--overwrite` is passed
@@ -85,8 +97,12 @@ py -m venv .venv
 - `libs catalog-update --app <name> --fields '<json>'` - preview updating fields on an existing Contentful product entry (use `--apply` to write); e.g. `--fields '{"app_store": false, "production": false}'`; camelCase aliases such as `appStore` are accepted
   - Direct `libs` invocation: single-quote the JSON and use real double quotes inside, e.g. `--fields '{"app_store": false}'`
   - `make libs ARGS="..."` wrapper: the outer double quotes need escapes, e.g. `make libs ARGS="catalog-update --app <name> --fields '{\"app_store\": false}'"`
+- `libs app-acceptance` - report static checks and runtime evidence per app, distribution and version without starting containers. Current evidence must match the selection and `package_revision`. The fingerprint identifies the source package snapshot, not registry digests or deployed configuration. Top-level `ok` reports static gates, not runtime coverage.
+- `libs app-evidence-record --app <name> [--dist <distribution>] --report <path>` - preview one matching result from `libs app-tests --isolated`. Add `--apply` to record observed startup, reachability and cleanup for that selection and revision. No raw logs are copied. Other selections are unchanged.
 - `libs app-deploy --app <name> [--ssh-host <ip>] [--progress] [--verbose]` - deploy one app locally or remotely; `--progress` prints step headers to stderr and `--verbose` also prints raw command output
-- `libs app-deploy --app <name> --version <tag>` - deploy a specific image tag by overriding `W9_VERSION` without modifying the repo `.env`
+- `libs app-deploy --app <name>` - direct Compose mode for existing workflows. It uses the package's fixed V3 Compose images; `--version` overrides legacy `W9_VERSION` only.
+- `libs app-deploy --app <name> --instance-id <id> [--dist <distribution>] [--version <version>] [--target local|remote]` - create a named V3 instance. Select explicitly when more than one choice is available. Existing instances reuse the saved selection, ports, and credentials; a different selection requires a new ID. Files live in `build/v3-instances/` locally or under `<deploy-root>/v3-instances/` remotely and must be protected as secrets. Remote `app-tests --instance-id` requires a matching recorded package revision. The package's declared external network, if any, must already exist.
+- `libs app-deploy --app <name> --instance-id <id> --down` - stop the named instance without deleting its saved package or volumes. Re-run the same command without `--down` to start it again. This does not adopt an existing direct-mode deployment or upgrade a saved instance.
 - `libs app-down --app <name> [--ssh-host <ip>] [--progress] [--json]` - tear one app down with `docker compose down -v`
 - `libs appstore-sync --app <name> --ssh-host <ip> [--version <tag>] [--progress] [--verbose]` - validate declarations before remote writes, then sync `metadata/database-types.json`, `metadata/secret-rules.json`, and `metadata/access-types.json` with checksum verification and backup, followed by the app directory and optional `.catalog/<app>.json` working copy. Finally run `websoft9 appstore reload --local --json`, which records a `localOverlay` marker the next official sync replaces. Reload failure fails the command; success returns dictionary hashes and targets, `catalog_refreshed: true`, and manual rollback commands. `--version` overrides only the synced copy. Confirm downstream support for local reload, database declarations, secret generators, and the new access contract; syncing dictionaries does not implement those capabilities.
 - `libs appstore-deploy --app <name> --ssh-host <ip> [--progress] [--verbose]` - deploy one app into a websoft9 container appstore (not implemented yet; pending the websoft9 container CLI)

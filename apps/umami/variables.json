@@ -22,35 +22,64 @@
       ]
     }
   ],
-  "access": [
-    {
-      "id": "web",
-      "service": "umami",
-      "port": 3000,
-      "public": true,
-      "endpoints": [
+  "requirements": {
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
+  },
+  "services": {
+    "umami": {
+      "scope": "public",
+      "purpose": "web-analytics",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
         {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
+          "port": 3000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "literal",
+                    "value": "admin"
+                  },
+                  "password": {
+                    "source": "literal",
+                    "value": "umami"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "APP_SECRET",
+          "generator": "secretKey"
+        },
+        {
+          "name": "TWO_FACTOR_ENCRYPTION_KEY",
+          "generator": "hex",
+          "bytes": 32
         }
       ]
-    }
-  ],
-  "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
-  },
-  "database": [
-    {
-      "id": "postgres",
+    },
+    "postgresql": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "postgresql",
           "driver": "postgresql"
         },
         {
@@ -62,30 +91,39 @@
       ],
       "users": [
         {
-          "user": "${POSTGRES_USER}",
-          "password": "${POSTGRES_PASSWORD}",
+          "user": {
+            "source": "env",
+            "value": "POSTGRES_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "POSTGRES_PASSWORD"
+          },
           "usage": [
             "initialization",
             "administration"
           ]
         },
         {
-          "user": "umami",
-          "password": "${W9_RCODE}",
+          "user": {
+            "source": "literal",
+            "value": "umami"
+          },
+          "password": {
+            "source": "env",
+            "value": "POSTGRES_UMAMI_PASSWORD"
+          },
           "usage": [
             "application"
           ]
         }
       ],
-      "datasource": {
-        "DATABASE_URL": "${url}"
-      }
+      "bindings": [
+        {
+          "name": "DATABASE_URL",
+          "value": "{url}"
+        }
+      ]
     }
-  ],
-  "env": {
-    "secrets": [
-      "APP_SECRET",
-      "TWO_FACTOR_ENCRYPTION_KEY"
-    ]
   }
 }

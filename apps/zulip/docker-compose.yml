@@ -1,18 +1,16 @@
 services:
   database:
     image: "zulip/zulip-postgresql:14"
-    container_name: ${W9_ID}-postgresql
     restart: unless-stopped
     environment:
       POSTGRES_DB: "zulip"
       POSTGRES_USER: "zulip"
-      POSTGRES_PASSWORD: ${W9_POWER_PASSWORD}
+      POSTGRES_PASSWORD: ${SECRETS_postgres_password}
     volumes:
       - "postgresql-14:/var/lib/postgresql/data:rw"
 
   memcached:
     image: "memcached:alpine"
-    container_name: ${W9_ID}-memcached
     restart: unless-stopped
     command:
       - "sh"
@@ -25,25 +23,23 @@ services:
     environment:
       SASL_CONF_PATH: "/home/memcache/memcached.conf"
       MEMCACHED_SASL_PWDB: "/home/memcache/memcached-sasl-db"
-      MEMCACHED_PASSWORD: ${W9_POWER_PASSWORD}
+      MEMCACHED_PASSWORD: ${SECRETS_postgres_password}
 
   rabbitmq:
     image: "rabbitmq:4.2"
-    container_name: ${W9_ID}-rabbitmq
     restart: unless-stopped
     command:
       - "sh"
       - "-euc"
       - |
         echo 'default_user = zulip' >> /etc/rabbitmq/rabbitmq.conf
-        echo 'default_pass = ${W9_RCODE}' >> /etc/rabbitmq/rabbitmq.conf
+        echo 'default_pass = ${SECRETS_rabbitmq_password}' >> /etc/rabbitmq/rabbitmq.conf
         exec docker-entrypoint.sh rabbitmq-server
     volumes:
       - "rabbitmq:/var/lib/rabbitmq:rw"
 
   redis:
     image: "redis:alpine"
-    container_name: ${W9_ID}-redis
     restart: unless-stopped
     command:
       - "sh"
@@ -52,13 +48,12 @@ services:
         echo "requirepass '$$REDIS_PASSWORD'" > /etc/redis.conf
         exec redis-server /etc/redis.conf
     environment:
-      REDIS_PASSWORD: ${W9_POWER_PASSWORD}
+      REDIS_PASSWORD: ${SECRETS_postgres_password}
     volumes:
       - "redis:/data:rw"
 
   zulip:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: ghcr.io/zulip/zulip-server:12.2-0
     restart: unless-stopped
     ports:
       - "9443:443" # HTTPS
@@ -85,5 +80,5 @@ volumes:
 
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true

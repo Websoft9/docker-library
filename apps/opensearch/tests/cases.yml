@@ -1,5 +1,6 @@
 skip:
   - id: web-access
+    reason: The primary endpoint is an HTTPS API that requires authentication.
 
 optional:
   - id: dashboards-ui

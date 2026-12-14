@@ -1,22 +1,16 @@
 services:
   sqlserver:
-    image: ${W9_REPO}:${W9_VERSION}-latest
-    container_name: ${W9_ID}
+    image: mcr.microsoft.com/mssql/server:2025-latest
     env_file: .env
     environment:
       - ACCEPT_EULA=Y
-      - MSSQL_SA_PASSWORD=${W9_LOGIN_PASSWORD}
+      - MSSQL_SA_PASSWORD=${MSSQL_SA_PASSWORD}
       - MSSQL_PID=${MSSQL_PID}
     ports:
       - "1433:1433" # SQL Server
     volumes:
       - mssql_data:/var/opt/mssql
     restart: unless-stopped
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   mssql_data:

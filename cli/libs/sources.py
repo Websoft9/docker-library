@@ -2,21 +2,34 @@ from __future__ import annotations
 
 import os
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 from urllib.parse import urljoin, urlsplit
 
 from packaging import version
 
 from libs.http import get, get_json_with_fallback, probe_url
-from libs.versioning import normalize_tag, variant_score, select_candidates
+from libs.versioning import normalize_tag, same_minor, variant_score, select_candidates
 
 
 VERSION_START_RE = re.compile(r"^v?(\d+)")
+_SCAN_RESPONSES: ContextVar[dict | None] = ContextVar("scan_responses", default=None)
+
+
+@contextmanager
+def share_scan_responses():
+    token = _SCAN_RESPONSES.set({})
+    try:
+        yield
+    finally:
+        _SCAN_RESPONSES.reset(token)
 
 DOCKERHUB_URLS = ("hub.docker.com",)
 GITHUB_RELEASES_URLS = ("github.com",)
 GHCR_URLS = ("ghcr.io",)
 ECR_PUBLIC_URLS = ("gallery.ecr.aws", "public.ecr.aws")
 REGISTRY_SOURCE_TYPE = "registry-v2-tags"
+POSTGRESQL_RELEASE_INDEX = "https://www.postgresql.org/versions.json"
 MANIFEST_ACCEPT = (
     "application/vnd.oci.image.index.v1+json, "
     "application/vnd.docker.distribution.manifest.list.v2+json, "
@@ -35,6 +48,8 @@ def detect_source_type(url: str) -> str | None:
     if host in ECR_PUBLIC_URLS:
         return "ecr-public"
     if host in GITHUB_RELEASES_URLS:
+        if "/tree/" in parsed.path.lower():
+            return "github-dirs"
         if "releases" in parsed.path.lower():
             return "github-releases"
         return "github-tags"
@@ -69,6 +84,8 @@ def fetch_candidates(
         return _fetch_github_releases(url, current_version, page_size, candidate_limit)
     if source_type == "github-tags":
         return _fetch_github_tags(url, current_version, page_size, candidate_limit)
+    if source_type == "github-dirs":
+        return _fetch_github_dirs(url, current_version, page_size, candidate_limit)
     return None, f"unsupported source type: {source_type}"
 
 
@@ -187,7 +204,13 @@ def _get_json(
         token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
         if token:
             request_headers["Authorization"] = "Bearer " + token
+    cache = _SCAN_RESPONSES.get()
+    key = (url, repr(sorted((params or {}).items())), tuple(sorted(request_headers.items())))
+    if cache is not None and key in cache:
+        return cache[key]
     data, _headers, error = get_json_with_fallback(url, params, request_headers or None)
+    if cache is not None:
+        cache[key] = (data, error)
     return data, error
 
 
@@ -207,6 +230,51 @@ def _dockerhub_api_url(url: str) -> str | None:
         return None
     except Exception:
         return None
+
+
+def dockerhub_tag_status(url: str, tag: str) -> str:
+    endpoint = _dockerhub_api_url(url) if detect_source_type(url) == "dockerhub-tags" else None
+    if not endpoint:
+        return "unconfirmed"
+    data, _, error = get_json_with_fallback(f"{endpoint}/{tag}", timeout=(2, 2))
+    return "verified" if not error and isinstance(data, dict) and data.get("name") == tag else "unconfirmed"
+
+
+def github_patch_notes(url: str, target: str) -> tuple[str, str] | None:
+    api_url = _github_api_url(url) if detect_source_type(url) == "github-releases" else None
+    if not api_url or not re.fullmatch(r"v?[0-9]+\.[0-9]+\.[0-9]+", target):
+        return None
+    alternate = target[1:] if target.startswith("v") else f"v{target}"
+    for tag in (target, alternate):
+        endpoint = f"{api_url}/releases/tags/{tag}"
+        data, _, error = get_json_with_fallback(endpoint, timeout=(2, 2))
+        if not error and isinstance(data, dict) and data.get("tag_name") == tag and (
+            data.get("draft") is False and data.get("prerelease") is False and isinstance(data.get("body"), str)
+        ):
+            project = api_url.removeprefix("https://api.github.com/repos/")
+            return data["body"], f"https://github.com/{project}/releases/tag/{tag}"
+    return None
+
+
+def postgresql_lifecycle() -> tuple[list[dict], str | None]:
+    data, _, error = get_json_with_fallback(POSTGRESQL_RELEASE_INDEX, timeout=(2, 2))
+    if error or not isinstance(data, list):
+        return [], error or "Invalid PostgreSQL lifecycle index"
+    lines = {}
+    for row in data:
+        if not isinstance(row, dict):
+            return [], "Invalid PostgreSQL lifecycle row"
+        major = str(row.get("major", ""))
+        minor = str(row.get("latestMinor", ""))
+        supported = row.get("supported")
+        if (not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", major) or not re.fullmatch(r"[0-9]+", minor)
+                or not isinstance(supported, bool) or major in lines):
+            return [], "Invalid PostgreSQL lifecycle row"
+        lines[major] = {"line": major, "alias": major, "latest": f"{major}.{minor}",
+                        "supported": supported, "source": POSTGRESQL_RELEASE_INDEX}
+    if not any(line["supported"] for line in lines.values()):
+        return [], "PostgreSQL lifecycle index has no supported releases"
+    return sorted(lines.values(), key=lambda line: version.Version(line["line"]), reverse=True), None
 
 
 def _fetch_dockerhub(url: str, current_version: str, major_ahead: int, page_size: int, candidate_limit: int = 1) -> tuple[dict | None, str | None]:
@@ -453,7 +521,56 @@ def _github_api_url(version_from_url: str) -> str | None:
         return None
 
 
-def _fetch_github_releases(url: str, current_version: str, page_size: int, candidate_limit: int = 1) -> tuple[dict | None, str | None]:
+def github_release_series(url: str) -> str:
+    path = urlsplit(url if "://" in url else f"https://{url}").path
+    match = re.fullmatch(r"/[^/]+/[^/]+/releases/tag/([a-z][a-z_/-]*/)(?:v)?\d[^/]*", path, re.IGNORECASE)
+    return match.group(1) if match else ""
+
+
+def _github_dirs_url(url: str) -> tuple[str, str] | None:
+    """Return (contents API endpoint, branch) for a GitHub tree URL."""
+    parts = [part for part in urlsplit(url if "://" in url else f"https://{url}").path.split("/") if part]
+    if len(parts) < 5 or parts[2] != "tree":
+        return None
+    api_url = _github_api_url(url)
+    if not api_url:
+        return None
+    branch = parts[3]
+    return f"{api_url}/contents/{'/'.join(parts[4:])}", branch
+
+
+def _fetch_github_dirs(url: str, current_version: str, page_size: int, candidate_limit: int = 1) -> tuple[dict | None, str | None]:
+    """List versions from the subdirectory names of a GitHub tree URL."""
+    resolved = _github_dirs_url(url)
+    if not resolved:
+        return None, "invalid GitHub tree URL"
+    endpoint, branch = resolved
+    data, error = _get_json(endpoint, {"ref": branch})
+    if error:
+        return None, error
+    if not isinstance(data, list):
+        return None, "invalid GitHub contents response"
+    tags = [
+        {"name": item["name"], "last_updated": ""}
+        for item in data
+        if isinstance(item, dict) and item.get("type") == "dir" and isinstance(item.get("name"), str)
+    ]
+    selected = select_candidates(tags, current_version, candidate_limit)
+    if selected:
+        selected["image_status"] = "unverified"
+        for candidate in selected.get("candidates", []):
+            candidate["image_status"] = "unverified"
+    return selected, None
+
+
+def _select_github_candidates(tags: list[dict], current_version: str, candidate_limit: int, series: str) -> dict | None:
+    if series:
+        tags = [tag for tag in tags if tag["name"].startswith(series)]
+        current_version = series + ("0" if current_version.lower() == "latest" else current_version.removeprefix(series))
+    return select_candidates(tags, current_version, candidate_limit)
+
+
+def _fetch_github_releases(url: str, current_version: str, page_size: int, candidate_limit: int = 1, series: str = "") -> tuple[dict | None, str | None]:
     api_url = _github_api_url(url)
     if not api_url:
         return None, "invalid GitHub releases URL"
@@ -472,16 +589,16 @@ def _fetch_github_releases(url: str, current_version: str, page_size: int, candi
         })
 
     if not tags:
-        return _fetch_github_tags(url, current_version, page_size, candidate_limit)
+        return _fetch_github_tags(url, current_version, page_size, candidate_limit, series)
 
-    return select_candidates(tags, current_version, candidate_limit), None
+    return _select_github_candidates(tags, current_version, candidate_limit, series or github_release_series(url)), None
 
 
-def _fetch_github_tags(url: str, current_version: str, page_size: int, candidate_limit: int = 1) -> tuple[dict | None, str | None]:
+def _fetch_github_tags(url: str, current_version: str, page_size: int, candidate_limit: int = 1, series: str = "") -> tuple[dict | None, str | None]:
     tags, error = _github_tags_raw(url, page_size)
     if error:
         return None, error
-    return select_candidates(tags, current_version, candidate_limit), None
+    return _select_github_candidates(tags, current_version, candidate_limit, series or github_release_series(url)), None
 
 
 def _github_tags_raw(url: str, page_size: int, max_pages: int = 10) -> tuple[list[dict], str | None]:
@@ -563,7 +680,13 @@ def _stable_candidates(tags: list[dict], current_version: str, limit: int = 5) -
 
     ordered = sorted(candidates, key=lambda name: (version_key(name), name), reverse=True)
     ordered.sort(key=lambda name: variant_score(name, current_version))
-    return ordered[:limit]
+    selected = ordered[:limit]
+    for in_line in (True, False):
+        if not any(same_minor(name, current_version) == in_line for name in selected):
+            extra = next((name for name in ordered if same_minor(name, current_version) == in_line), None)
+            if extra:
+                selected.append(extra)
+    return selected
 
 
 def _dockerhub_verify(api_url: str, candidate: str, page_size: int) -> dict | None:
@@ -613,8 +736,17 @@ def fetch_verified_candidates(
             candidate_limit=candidate_limit,
         )
 
+    # Directory listings come from the upstream build repository. The registry
+    # may require authentication, so versions are reported as listed versions
+    # without a registry tag check.
+    if index_type == "github-dirs":
+        return _fetch_github_dirs(index_url, current_version, page_size, candidate_limit)
+
     if verify_type in {"github-releases", "github-tags"}:
         if index_type in {"github-releases", "github-tags"}:
+            if series := github_release_series(verify_url):
+                fetch = _fetch_github_tags if index_type == "github-tags" else _fetch_github_releases
+                return fetch(index_url, current_version, page_size, candidate_limit, series)
             return fetch_candidates(
                 index_type,
                 index_url,
@@ -651,7 +783,11 @@ def fetch_verified_candidates(
         {version.parse(normalize_tag(name, current_version)).release[:2] for name in candidates},
         reverse=True,
     )
-    wanted = [".".join(str(p) for p in minor) for minor in minors] + candidates
+    wanted = sorted(
+        set(candidates) | {".".join(str(p) for p in minor) for minor in minors},
+        key=lambda tag: (version.parse(normalize_tag(tag, current_version)), tag),
+        reverse=True,
+    )
 
     # A minor tag equal to the current version must never be reported as a
     # candidate: verifying it would echo the current version back.
@@ -683,7 +819,7 @@ def fetch_verified_candidates(
             confirmed = _dockerhub_verify(api_url, candidate, page_size)
             if confirmed:
                 result = collect(confirmed)
-                if len({tag["name"] for tag in confirmed_tags}) >= max(1, min(candidate_limit, 3)):
+                if candidate_limit == 1:
                     return result, None
         if confirmed_tags:
             return select_candidates(confirmed_tags, current_version, candidate_limit), None
@@ -712,7 +848,7 @@ def fetch_verified_candidates(
             actual = next((name for name in (candidate, candidate.lstrip("v")) if name in tag_set), None)
             if actual:
                 result = collect({"version": actual, "last_updated": ""})
-                if len({tag["name"] for tag in confirmed_tags}) >= max(1, min(candidate_limit, 3)):
+                if candidate_limit == 1:
                     return result, None
         if confirmed_tags:
             return select_candidates(confirmed_tags, current_version, candidate_limit), None
@@ -734,7 +870,7 @@ def fetch_verified_candidates(
                     return fallback()
                 if exists:
                     result = collect({"version": tag, "last_updated": ""})
-                    if len({item["name"] for item in confirmed_tags}) >= max(1, min(candidate_limit, 3)):
+                    if candidate_limit == 1:
                         return result, None
                     break
         if confirmed_tags:

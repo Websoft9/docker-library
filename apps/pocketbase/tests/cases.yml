@@ -1,5 +1,6 @@
 skip:
   - id: web-access
+    reason: The admin console is checked at /_/ instead of the root.
 
 optional:
   - id: admin-console

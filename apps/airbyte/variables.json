@@ -1,27 +1,6 @@
 {
   "name": "airbyte",
-  "access": [
-    {
-      "id": "web",
-      "service": "airbyte",
-      "port": 30080,
-      "public": true,
-      "rootUrl": [
-        "AIRBYTE_PUBLIC_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Airbyte",
-  "runtime": "k3s-helm",
   "release": false,
   "upstream": {
     "image": "https://hub.docker.com/r/airbyte/server",
@@ -40,8 +19,41 @@
     }
   ],
   "requirements": {
-    "cpu": "4",
-    "memory": "8",
-    "disk": "20"
+    "cpu": 4,
+    "memory": 8,
+    "disk": 20
+  },
+  "services": {
+    "airbyte": {
+      "scope": "public",
+      "purpose": "data-integration",
+      "versionEnv": "AIRBYTE_CHART_VERSION",
+      "ports": [
+        {
+          "port": 30080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ],
+          "bindings": [
+            {
+              "name": "AIRBYTE_PUBLIC_URL",
+              "value": "{url}"
+            }
+          ]
+        }
+      ]
+    },
+    "airbyte-installer": {
+      "scope": "none",
+      "purpose": "platform-installation"
+    }
   }
 }

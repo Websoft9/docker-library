@@ -55,7 +55,7 @@ Data is kept inside the container; a named volume is recommended for persistence
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
 
 
-Note: `W9_LOGIN_USER`, `W9_LOGIN_PASSWORD`, `W9_ZULIP_REALM_NAME`, `W9_ZULIP_REALM_STRING_ID`, `W9_ZULIP_ADMIN_FULL_NAME` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
+Note: `ZULIP_ADMIN_EMAIL`, `ZULIP_ADMIN_PASSWORD`, `ZULIP_REALM_NAME`, `ZULIP_REALM_STRING_ID`, `ZULIP_ADMIN_FULL_NAME` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
 
 
 ### Configuration Files

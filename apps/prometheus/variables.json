@@ -27,12 +27,14 @@
   "services": {
     "prometheus": {
       "scope": "public",
+      "purpose": "metrics-monitoring",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 9090,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {
@@ -61,10 +63,12 @@
       ]
     },
     "prometheus-pushgateway": {
-      "scope": "internal"
+      "scope": "internal",
+      "purpose": "metrics-push-gateway"
     },
     "prometheus-alertmanager": {
-      "scope": "internal"
+      "scope": "internal",
+      "purpose": "alert-routing"
     }
   }
 }

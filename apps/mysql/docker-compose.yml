@@ -1,13 +1,10 @@
 # refer to: https://github.com/docker-library/docs/blob/master/mongo/stack.yml
 # image: https://hub.docker.com/_/mysql
 
-version: '3.8'
-
 services:
 
   mysql:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: mysql:9.7
     restart: unless-stopped
     ports:
      - "3306:3306" # MySQL
@@ -17,8 +14,6 @@ services:
      - ./src/conf.d/:/etc/mysql/conf.d
      - ./src/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d
     env_file: .env
-    environment:
-      MYSQL_ROOT_PASSWORD: ${W9_LOGIN_PASSWORD}
 
 volumes:
   mysql_data:
@@ -26,5 +21,5 @@ volumes:
   
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true

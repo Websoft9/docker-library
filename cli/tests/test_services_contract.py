@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import re
+import shutil
 from pathlib import Path
 
 import jsonschema
@@ -16,6 +17,129 @@ from libs import main, package_checks, services, validate
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_influxdb_version_services_replace_root_ports_and_stage_metadata(tmp_path):
+    target = tmp_path / "influxdb"
+    shutil.copytree(REPO_ROOT / "apps" / "influxdb", target)
+    metadata_path = target / "variables.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    assert metadata["edition"][0]["version"] == ["2.9", "latest", "3-core"]
+    assert services.default_version(metadata) == "2.9"
+    assert sorted(metadata["versionServices"]) == ["3-core"]
+
+    from libs.package_layout import require_instance_version
+
+    with pytest.raises(ValueError, match="Select a version with --version"):
+        require_instance_version(target, None)
+    default = services.render_instance(target, instance_id="influxdb-test", version="2.9")
+    assert default["compose"]["services"]["influxdb"]["ports"] == ["8086:8086"]
+    check = services.validate_services_app(target, version="3-core")
+    assert check["ok"], check["errors"]
+
+    staged = tmp_path / "instance"
+    version = services.stage_instance(target, staged, instance_id="influxdb-test", version="3-core")
+    assert version["compose"]["services"]["influxdb"]["ports"] == ["8181:8181"]
+    staged_metadata = json.loads((staged / "variables.json").read_text())
+    port, = staged_metadata["services"]["influxdb"]["ports"]
+    assert port["endpoints"] == [{"roles": ["api"], "scheme": "http", "path": "/api/v3/"}]
+    assert "versionServices" not in staged_metadata
+    assert not (staged / "src" / "config.yml").exists()
+
+    metadata["edition"][0]["version"].reverse()
+    metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+    assert services.validate_services_app(target, version="3-core")["ok"]
+
+    (target / "versions" / "3-core" / ".env").unlink()
+    with pytest.raises(ValueError, match=r"requires versions/3-core/ with \.env"):
+        services.render_instance(target, instance_id="influxdb-test", version="3-core")
+
+
+def test_distribution_package_resolution_validates_index(v3_app_factory):
+    from libs.package_layout import resolve_package
+
+    root = v3_app_factory("demo")
+    manifest_path = root / "variables.json"
+    metadata = json.loads(manifest_path.read_text())
+    assert resolve_package(root) == root
+    editions = [{"dist": "community", "version": ["1.0"]}, {"dist": "enterprise", "version": ["1.0"]}]
+    for edition in editions:
+        child = root / edition["dist"]
+        child.mkdir()
+        for name in ("docker-compose.yml", ".env"):
+            shutil.copyfile(root / name, child / name)
+        (child / "variables.json").write_text(json.dumps({**metadata, "edition": [edition]}))
+    (root / "docker-compose.yml").unlink()
+    manifest_path.write_text(json.dumps({"name": "demo", "edition": editions}))
+    with pytest.raises(ValueError, match="Select a distribution"):
+        resolve_package(root)
+    assert resolve_package(root, "enterprise") == root / "enterprise"
+    editions[1]["version"] = ["2.0"]
+    manifest_path.write_text(json.dumps({"name": "demo", "edition": editions}))
+    with pytest.raises(ValueError, match="Distribution index does not match"):
+        resolve_package(root, "enterprise")
+
+
+def test_version_services_rules_require_assets_and_reject_undeclared_versions(v3_app_factory):
+    target = v3_app_factory("demo")
+    path = target / "variables.json"
+    metadata = json.loads(path.read_text(encoding="utf-8"))
+    default = metadata["edition"][0]["version"][0]
+
+    metadata["versionServices"] = {default: metadata["services"]}
+    path.write_text(json.dumps(metadata), encoding="utf-8")
+    with pytest.raises(ValueError, match="requires versions/"):
+        services.effective_services(target, metadata, default)
+
+    metadata["versionServices"] = {"9.9": {"web": {"scope": "public", "purpose": "web", "ports": [
+        {"port": 80, "usage": "web-access", "public": True,
+         "endpoints": [{"roles": ["web"], "scheme": "http", "path": "/"}]}]}}}
+    path.write_text(json.dumps(metadata), encoding="utf-8")
+    with pytest.raises(ValueError, match="Unsupported version"):
+        services.render_instance(target, instance_id="demo-test", version="9.9")
+
+
+def test_schema_rejects_edition_scoped_services():
+    schema = services.load_schema()
+    validator = jsonschema.Draft202012Validator(schema)
+    base = json.loads((REPO_ROOT / "apps" / "influxdb" / "variables.json").read_text(encoding="utf-8"))
+    validator.validate(base)
+    broken = json.loads(json.dumps(base))
+    broken["edition"][0]["services"] = broken["versionServices"]["3-core"]
+    assert not validator.is_valid(broken)
+
+
+def test_v3_access_gate_accepts_custom_port_usage(v3_app_factory):
+    target = v3_app_factory("demo")
+    path = target / "variables.json"
+    metadata = json.loads(path.read_text(encoding="utf-8"))
+    service = next(service for service in metadata["services"].values() if service.get("ports"))
+    service["ports"][0]["usage"] = "application-console"
+    path.write_text(json.dumps(metadata), encoding="utf-8")
+
+    check = services.validate_services_app(target)
+    assert check["ok"], check["errors"]
+    assert check["access_entries"][0]["usage"] == "application-console"
+
+
+@pytest.mark.parametrize("endpoints", [[], [{"scheme": "http", "roles": ["web"], "path": "/"}]])
+def test_v3_port_requires_usage_independent_of_endpoints(endpoints):
+    schema = services.load_schema()
+    validator = jsonschema.Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/servicePort"})
+    port = {"port": 8080, "public": True, "endpoints": endpoints}
+
+    assert [error.validator for error in validator.iter_errors(port)] == ["required"]
+    assert validator.is_valid({**port, "usage": "web-access"})
+    assert not validator.is_valid({**port, "usage": "web-access", "purpose": "web-access"})
+
+
+def test_v3_portless_service_accepts_a_purpose():
+    schema = services.load_schema()
+    validator = jsonschema.Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/serviceItem"})
+
+    assert validator.is_valid({"scope": "none", "purpose": "search"})
+    assert not validator.is_valid({"scope": "none", "purpose": "Search engine"})
+    assert not validator.is_valid({"scope": "none", "usage": "search"})
 
 
 def test_dictionaries_match_schema_and_spec_doc():
@@ -59,8 +183,8 @@ def test_spec_doc_v3_app_examples_all_validate_against_schema():
     {"help": {"db": "x"}},
     {"runtime": "k3s-helm"},
     {"requirements": {"cpu": "1", "memory": 1, "disk": 1}},
-    {"services": {"ffmpeg": {"scope": "public", "ports": [{"id": "web", "port": 80, "public": True, "endpoints": [{"roles": ["web"], "scheme": "http", "path": "/"}]}]}}},
-    {"services": {"ffmpeg": {"scope": "public", "ports": [{"port": 80, "public": True, "endpoints": [{"roles": ["web"], "scheme": "http"}]}]}}},
+    {"services": {"ffmpeg": {"scope": "public", "ports": [{"id": "web", "port": 80, "public": True, "usage": "web-access", "endpoints": [{"roles": ["web"], "scheme": "http", "path": "/"}]}]}}},
+    {"services": {"ffmpeg": {"scope": "public", "ports": [{"port": 80, "public": True, "usage": "web-access", "endpoints": [{"roles": ["web"], "scheme": "http"}]}]}}},
 ])
 def test_v3_schema_rejects_legacy_fields_string_requirements_port_id_and_omitted_http_path(bad_patch):
     schema = json.loads((REPO_ROOT / "metadata" / "variables.schema.json").read_text(encoding="utf-8"))
@@ -134,6 +258,7 @@ def _create_v3_wordpress(app_factory) -> Path:
                         {
                             "port": 80,
                             "public": True,
+                            "usage": "web-access",
                             "bindings": [
                                 {"name": "WP_HOME", "value": "{url}"},
                                 {"name": "WP_SITEURL", "value": "{url}"},
@@ -181,6 +306,7 @@ def test_render_preserves_compose_dynamic_port_relationship(tmp_path, mapping, p
     (tmp_path / "variables.json").write_text(json.dumps({
         "services": {"app": {"ports": [{
             "port": "${APP_PORT}", "protocol": protocol, "public": True,
+            "usage": "application-traffic",
             "bindings": [{"name": "ADVERTISED_PORT", "value": "{port}"}],
         }]}},
     }), encoding="utf-8")
@@ -341,6 +467,7 @@ def test_v3_graylog_multi_service_tags_sha256_secret_and_collector_ports(app_fac
                         {
                             "port": 9000,
                             "public": True,
+                            "usage": "web-access",
                             "bindings": [
                                 {"name": "GRAYLOG_HTTP_EXTERNAL_URI", "value": "{url}/"}
                             ],
@@ -366,8 +493,8 @@ def test_v3_graylog_multi_service_tags_sha256_secret_and_collector_ports(app_fac
                                 }
                             ],
                         },
-                        {"port": 5140, "protocol": "tcp", "public": False},
-                        {"port": 5140, "protocol": "udp", "public": False},
+                        {"port": 5140, "protocol": "tcp", "public": False, "usage": "syslog"},
+                        {"port": 5140, "protocol": "udp", "public": False, "usage": "syslog"},
                     ],
                     "secrets": [
                         {"name": "GRAYLOG_PASSWORD_SECRET", "generator": "secretKey"},
@@ -393,6 +520,14 @@ def test_v3_graylog_multi_service_tags_sha256_secret_and_collector_ports(app_fac
     )
 
     assert validate.check_app("graylog", gate="all")["ok"] is True
+    entries = services.validate_services_app(target)["access_entries"]
+    web_port = next(entry for entry in entries if entry["container_port"] == 9000)
+    assert web_port["usage"] == "web-access"
+    assert web_port["endpoints"][0]["roles"] == ["dashboard"]
+    assert {(entry["protocol"], entry["usage"]) for entry in entries if entry["container_port"] == 5140} == {
+        ("tcp", "syslog"), ("udp", "syslog"),
+    }
+    assert all(not entry["endpoints"] for entry in entries if entry["container_port"] == 5140)
 
     rendered = services.render_instance(target, instance_id="gl-01", version="7.3", domain="https://logs.example.com")
     assert rendered["compose"]["services"]["graylog"]["image"] == "graylog/graylog:7.3"
@@ -447,6 +582,7 @@ def test_v3_jwt_signing_django_version_env_and_inline_cross_service_bindings(app
                         {
                             "port": 8000,
                             "public": True,
+                            "usage": "web-access",
                             "bindings": [{"name": "CSRF_TRUSTED_ORIGINS", "value": "{url}"}],
                             "endpoints": [{"roles": ["admin"], "scheme": "http", "path": "/admin/"}],
                         }
@@ -536,6 +672,7 @@ def test_cli_app_render_and_app_import_commands(app_factory, tmp_path):
         "    image: ghost:5.100\n"
         "    ports:\n"
         "      - '2368:2368'\n"
+        "      - '10000:10000/udp'\n"
         "  db:\n"
         "    image: mysql:8.4\n"
         "  worker:\n"
@@ -550,6 +687,9 @@ def test_cli_app_render_and_app_import_commands(app_factory, tmp_path):
     assert res_import.exit_code == 0, res_import.output
     imported = json.loads(out_vars.read_text(encoding="utf-8"))
     assert imported["services"]["web"]["scope"] == "public"
+    tcp_port, udp_port = imported["services"]["web"]["ports"]
+    assert tcp_port["usage"] == "web-access"
+    assert udp_port == {"port": 10000, "protocol": "udp", "public": True, "usage": "unclassified"}
     assert imported["services"]["db"] == {"scope": "internal", "providers": [{"type": "internal", "driver": "mysql"}]}
     assert imported["services"]["worker"]["scope"] == "none"
 
@@ -588,6 +728,7 @@ def test_stage2_pilot_apps_pass_all_gates_and_render_valid_compose(app_name, tmp
     rendered = services.render_instance(
         target,
         instance_id=f"{app_name}-01",
+        version=services.default_version(json.loads((target / "variables.json").read_text())),
         domain=f"https://{app_name}.example.com",
         output_dir=out_dir,
     )
@@ -612,10 +753,11 @@ def test_stage2_pilot_apps_pass_all_gates_and_render_valid_compose(app_name, tmp
 
 def test_cloudbeaver_render_binds_url_and_reuses_initial_admin_password():
     target = REPO_ROOT / "apps" / "cloudbeaver"
-    first = services.render_instance(target, instance_id="cloudbeaver-01")
+    first = services.render_instance(target, instance_id="cloudbeaver-01", version="26.2.0")
     recreated = services.render_instance(
         target,
         instance_id="cloudbeaver-01",
+        version=first["version"],
         domain="https://cloudbeaver.example.com",
         existing_secrets=first["secrets"],
     )
@@ -629,9 +771,9 @@ def test_cloudbeaver_render_binds_url_and_reuses_initial_admin_password():
 
 def test_redis_render_reuses_password_and_preserves_service_storage():
     target = REPO_ROOT / "apps" / "redis"
-    first = services.render_instance(target, instance_id="redis-01")
+    first = services.render_instance(target, instance_id="redis-01", version="8.10")
     recreated = services.render_instance(
-        target, instance_id="redis-01", existing_secrets=first["secrets"]
+        target, instance_id="redis-01", version=first["version"], existing_secrets=first["secrets"]
     )
 
     password = first["secrets"]["REDIS_PASSWORD"]
@@ -645,9 +787,9 @@ def test_redis_render_reuses_password_and_preserves_service_storage():
 
 def test_drupal_render_keeps_installer_driven_database_configuration():
     target = REPO_ROOT / "apps" / "drupal"
-    first = services.render_instance(target, instance_id="drupal-01")
+    first = services.render_instance(target, instance_id="drupal-01", version="11.4-apache")
     recreated = services.render_instance(
-        target, instance_id="drupal-01", existing_secrets=first["secrets"]
+        target, instance_id="drupal-01", version=first["version"], existing_secrets=first["secrets"]
     )
     assert set(first["secrets"]) == {"MYSQL_ROOT_PASSWORD", "MYSQL_PASSWORD"}
     assert recreated["secrets"] == first["secrets"]
@@ -659,6 +801,7 @@ def test_drupal_render_keeps_installer_driven_database_configuration():
         services.render_instance(
             target,
             instance_id="drupal-01",
+            version=first["version"],
             external_db={"mysql": {"driver": "mysql", "host": "db.example.test"}},
         )
 
@@ -683,6 +826,22 @@ def test_jitsi_proxy_and_media_port_are_independent():
     assert env["XMPP_BOSH_URL_BASE"] == "http://jitsi-02-prosody:5280"
     assert [(entry["forward_host"], entry["forward_port"], entry["scheme"])
             for entry in rendered["proxy_targets"]] == [("jitsi-02-web", 8443, "https")]
+
+
+@pytest.mark.parametrize(("profiles", "extra"), [(None, True), ([], False), (["*"], True)])
+def test_render_and_deploy_use_the_same_profiles(app_factory, tmp_path, profiles, extra):
+    target = app_factory(
+        "demo-app", env="COMPOSE_PROFILES=optional\n",
+        variables={"services": {"web": {}, "worker": {}}}, declare_access=False,
+        compose="services:\n  web:\n    image: nginx:1\n  worker:\n    image: busybox:1\n"
+                "    profiles: [optional]\n    ports: ['9911:80']\n",
+    )
+    rendered = services.render_instance(target, instance_id="demo-app", profiles=profiles,
+                                        network_name=None, output_dir=tmp_path)
+    assert "networks" not in rendered["compose"]
+    assert rendered["images"] == (["nginx:1", "busybox:1"] if extra else ["nginx:1"])
+    assert package_checks.app_deploy._pull_services("demo-app", tmp_path) == (["web", "worker"] if extra else ["web"])
+    assert len(package_checks.app_deploy._compose_port_bindings(tmp_path, rendered["env_map"])) == int(extra)
 
 
 def test_package_checks_discovers_new_packages_and_reports_all_failures(app_factory, monkeypatch):
@@ -723,27 +882,101 @@ def test_single_app_commands_keep_existing_report_shape(monkeypatch):
     assert json.loads(tested.output) == {"ok": True, "app": "legacy"}
 
 
-def test_package_checks_cleans_up_after_failed_start(app_factory, monkeypatch):
-    target = app_factory("demo-app")
-    calls = []
+@pytest.mark.parametrize("scenario", ["image-drift", "env-drift", "env-file", "alternate-invalid", "alternate-services", "unbound", "compatible", "root-second"])
+def test_package_checks_validates_default_and_alternate_versions(app_factory, monkeypatch, scenario):
+    declaration = {"versionEnv": "APP_VERSION"} if scenario in {"env-drift", "env-file"} else {"image": {"tagFrom": "edition"}}
+    if scenario == "unbound":
+        declaration = {}
+    target = app_factory("demo-app", env="APP_VERSION=2.0\n", variables={
+        "edition": [{"dist": "community", "version": ["2.0", "1.0"]}],
+        "services": {"web": declaration},
+    })
+    staged_versions = []
+
+    def stage(source, destination, *, version=None, **kwargs):
+        staged_versions.append(version)
+        return {"version": version or "2.0"}
 
     def compose(directory, filename, action, *options, **kwargs):
-        calls.append(action)
+        assert action == "config" and kwargs["all_profiles"]
+        if directory.name.startswith("alternate-") and scenario == "alternate-invalid":
+            raise ValueError("Invalid alternate Compose")
+        if directory.name.startswith("alternate-") and scenario == "alternate-services":
+            return json.dumps({"services": {"replaced": {}}})
+        source = directory.name == "package"
+        return json.dumps({"services": {"web": {
+            "image": {"image-drift": "demo:9.0", "root-second": "demo:1.0"}.get(scenario, "demo:2.0") if source else "demo:2.0",
+            "environment": {} if scenario == "env-file" else {"APP_VERSION": "9.0" if source and scenario == "env-drift" else "2.0"},
+        }}})
+
+    monkeypatch.setattr(validate, "check_app", lambda *args, **kwargs: {"ok": True})
+    monkeypatch.setattr(services, "stage_instance", stage)
+    monkeypatch.setattr(package_checks, "_compose", compose)
+    result = package_checks._verify_one(target, runtime=False, wait_timeout=1)
+
+    if scenario in {"compatible", "root-second", "env-file"}:
+        expected = ["1.0", "2.0"] if scenario == "root-second" else ["2.0", "1.0"]
+        assert result["ok"] and result["checked_versions"] == expected
+        assert staged_versions == expected
+    else:
+        assert not result["ok"] and result["verification"]["static"] == "failed"
+        if scenario.startswith("alternate-"):
+            assert result["failed_version"] == "1.0"
+            assert result["checked_versions"] == ["2.0"]
+        else:
+            assert staged_versions == []
+            assert "do not match any declared version" in result["error"] or "must declare a single version" in result["error"]
+
+
+@pytest.mark.parametrize("existing_resource", [None, "ps", "volume", "network", "inspection-error"])
+def test_package_checks_protects_existing_projects_and_cleans_up_failed_start(app_factory, monkeypatch, existing_resource):
+    target = app_factory("demo-app", variables={"services": {"web": {}}, "edition": [{"version": ["1.0"]}]})
+    calls = []
+    inspections = []
+    config_projects = []
+
+    def compose(directory, filename, action, *options, **kwargs):
+        calls.append((directory.name, action))
         if action == "up":
             override = (directory / filename).read_text(encoding="utf-8")
-            assert "!override" in override and "127.0.0.1" in override
+            assert "!override" in override and "127.0.0.1" in override and "9911" in override
             raise ValueError("port is already allocated")
         if action == "config" and "--format" in options:
-            return json.dumps({"services": {"web": {"ports": [{"target": 80, "published": "9001"}]}}})
+            config_projects.append(directory.parent.name)
+            published = "9911" if directory.name == "rendered" else "9001"
+            return json.dumps({"services": {"web": {"ports": [{"target": 80, "published": published}]}}})
         return ""
 
+    def inspect(command, **kwargs):
+        assert command[0] == "docker"
+        assert command[-2:] == ["--filter", f"label=com.docker.compose.project={config_projects[-1]}"]
+        inspections.append(command[1])
+        return package_checks.subprocess.CompletedProcess(
+            command, int(existing_resource == "inspection-error"),
+            stdout="existing-resource\n" if command[1] == existing_resource else "",
+        )
+
     monkeypatch.setattr(package_checks, "_compose", compose)
+    monkeypatch.setattr(package_checks.subprocess, "run", inspect)
     monkeypatch.setattr(validate, "check_app", lambda *args, **kwargs: {"ok": True})
-    monkeypatch.setattr(services, "render_instance", lambda *args, **kwargs: {})
+    monkeypatch.setattr(services, "render_instance", lambda source, *, output_dir, **kwargs: {
+        filename: (output_dir / filename).touch() for filename in (".env", "docker-compose.yml")
+    })
     result = package_checks._verify_one(target, runtime=True, wait_timeout=1)
 
-    assert calls == ["config", "config", "up", "down"]
+    if existing_resource:
+        assert calls == [("package", "config"), ("rendered", "config")]
+        assert inspections[-1] == ("ps" if existing_resource == "inspection-error" else existing_resource)
+        assert result["checks"] == {"gate": True, "template": True, "render": True, "runtime": False}
+        assert result["verification"]["startup"] == "not-verified"
+        assert "existing Docker resources" in result["error"]
+        assert not result["ok"]
+        return
+
+    assert inspections == ["ps", "volume", "network"]
+    assert calls == [("package", "config"), ("rendered", "config"), ("rendered", "up"), ("rendered", "down")]
     assert result["checks"] == {"gate": True, "template": True, "render": True, "runtime": False, "cleanup": True}
+    assert result["verification"] == {"static": "passed", "startup": "failed", "reachability": "not-verified", "core": "not-verified"}
     assert not result["ok"]
 
 

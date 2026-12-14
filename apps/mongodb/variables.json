@@ -30,12 +30,14 @@
   "services": {
     "mongo": {
       "scope": "public",
+      "purpose": "document-database",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 27017,
+          "usage": "database-access",
           "public": true,
           "endpoints": [
             {

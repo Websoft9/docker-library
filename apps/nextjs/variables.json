@@ -1,22 +1,5 @@
 {
   "name": "nextjs",
-  "access": [
-    {
-      "id": "http",
-      "service": "nextjs",
-      "port": "${PORT}",
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Next.js",
   "release": true,
   "upstream": {
@@ -39,13 +22,31 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "2",
-    "disk": "5"
+    "cpu": 2,
+    "memory": 2,
+    "disk": 5
   },
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "nextjs": {
+      "scope": "public",
+      "purpose": "web-application-runtime",
+      "versionEnv": "NEXTJS_VERSION",
+      "ports": [
+        {
+          "port": "${PORT}",
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ],
       "providers": [
         {
           "type": "external",
@@ -56,19 +57,12 @@
           ]
         }
       ],
-      "datasource": {
-        "DATABASE_URL": "${url}"
-      }
+      "bindings": [
+        {
+          "name": "DATABASE_URL",
+          "value": "{url}"
+        }
+      ]
     }
-  ],
-  "credentials": {},
-  "env": {
-    "first_startup_only": [
-      "NEXTJS_CREATE_FLAGS",
-      "NEXTJS_PACKAGE_MANAGER"
-    ]
-  },
-  "help": {
-    "db": "Next.js itself does not require a database. Upload your project source into the mounted app directory and connect any database or API from your own application code."
   }
 }

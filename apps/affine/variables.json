@@ -1,25 +1,5 @@
 {
   "name": "affine",
-  "access": [
-    {
-      "id": "web",
-      "service": "affine",
-      "port": 3010,
-      "public": true,
-      "rootUrl": [
-        "AFFINE_SERVER_EXTERNAL_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "AFFiNE",
   "release": true,
   "upstream": {
@@ -43,17 +23,52 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "8"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 8
   },
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "affine": {
+      "scope": "public",
+      "purpose": "collaborative-workspace",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 3010,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ],
+          "bindings": [
+            {
+              "name": "AFFINE_SERVER_EXTERNAL_URL",
+              "value": "{url}"
+            }
+          ]
+        }
+      ]
+    },
+    "affine-migration": {
+      "scope": "internal",
+      "purpose": "database-migration",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "postgres": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "postgres",
           "driver": "postgresql"
         },
         {
@@ -63,28 +78,28 @@
           ]
         }
       ],
-      "datasource": {
-        "DATABASE_URL": "postgresql://${users[*].user}:${users[*].password}@${host}:${port}/${name}"
-      }
+      "bindings": [
+        {
+          "name": "DATABASE_URL",
+          "value": "{url}"
+        }
+      ]
     },
-    {
-      "id": "redis",
+    "redis": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "redis",
           "driver": "redis"
         }
       ],
-      "users": [],
-      "datasource": {
-        "REDIS_SERVER_HOST": "${host}"
-      }
+      "bindings": [
+        {
+          "name": "REDIS_SERVER_HOST",
+          "value": "{host}"
+        }
+      ],
+      "users": []
     }
-  ],
-  "env": {
-    "first_startup_only": [
-      "W9_POWER_PASSWORD"
-    ]
   }
 }

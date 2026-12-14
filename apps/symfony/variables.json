@@ -1,22 +1,5 @@
 {
   "name": "symfony",
-  "access": [
-    {
-      "id": "web",
-      "service": "symfony",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Symfony",
   "release": true,
   "upstream": {
@@ -33,17 +16,42 @@
     {
       "dist": "community",
       "version": [
-        "8.1.11",
+        "8.1.12",
         "latest"
       ]
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "5"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 5
   },
-  "help": {
-    "db": "No database is bundled. Install Doctrine ORM/DBAL in your application to use DATABASE_URL with an external database."
+  "services": {
+    "symfony": {
+      "scope": "public",
+      "purpose": "web-application-runtime",
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ],
+      "versionEnv": "SYMFONY_VERSION",
+      "note": "No database is bundled. Install Doctrine ORM/DBAL in your application to use DATABASE_URL with an external database."
+    },
+    "permissions": {
+      "scope": "internal",
+      "purpose": "filesystem-permissions"
+    }
   }
 }

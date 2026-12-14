@@ -2,6 +2,7 @@
 # not apply. The custom script waits for the dashboard over HTTPS instead.
 skip:
   - id: web-access
+    reason: The HTTPS dashboard requires the dedicated TLS check.
 
 optional:
   - id: dashboard-https

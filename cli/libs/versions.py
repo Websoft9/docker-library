@@ -6,11 +6,15 @@ from datetime import date, datetime
 
 import typer
 
-from libs import http, scan_state
+from libs import http, scan_state, sources
 from libs.metadata import active_app_dirs, resolve_app_metadata
 from libs.output import print_output
-from libs.sources import detect_source_type, fetch_candidates, fetch_verified_candidates
-from libs.versioning import get_current_versions, normalize_tag, update_status
+from libs.package_layout import distribution_packages
+from libs.sources import detect_source_type, fetch_candidates, fetch_verified_candidates, github_release_series
+from libs.versioning import (
+    get_current_versions, is_exact_patch_upgrade, normalize_tag, patch_fix_reason,
+    plan_version_actions, same_minor, update_status, variant_score,
+)
 from packaging.version import Version, InvalidVersion
 
 
@@ -49,6 +53,126 @@ def resolve_source_type(variables: dict) -> str:
     if image:
         return detect_source_type(image) or "unknown"
     return "unknown"
+
+
+def _scan_version_actions(policy: dict, configured: list[str], image_url: str) -> dict:
+    result = {"version_actions": [], "latest_version": None}
+    if not isinstance(policy, dict) or policy.get("source") != "postgresql-lifecycle":
+        return {**result, "version_status": "unavailable", "error": "Unsupported version selection policy"}
+    strategy = policy.get("strategy")
+    compatibility = policy.get("compatibility_line")
+    if strategy not in ("all-supported", "maintained-lines") or (
+        strategy == "maintained-lines" and not isinstance(compatibility, str) and compatibility is not None
+    ):
+        return {**result, "version_status": "unavailable", "error": "Unsupported version selection policy"}
+    lines, error = sources.postgresql_lifecycle()
+    if error:
+        return {**result, "version_status": "unavailable", "error": error}
+    actions = plan_version_actions(configured, lines)
+    if strategy == "maintained-lines":
+        has_alternate = any(tag.lower() != "latest" for tag in configured[1:])
+        actions = [action for action in actions if action["action"] == "remove-option" or (
+            not has_alternate and action["action"] == "add-option" and action["line"] == compatibility
+        )]
+    for action in actions:
+        if action["action"] == "remove-option":
+            action["reason"] = "Upstream support has ended"
+        elif action["action"] == "add-option":
+            action["reason"] = ("Configured compatibility line; the default stays unchanged"
+                                if strategy == "maintained-lines" else "Upstream-supported version line")
+    for action in actions:
+        if target := action.get("target"):
+            action["image_status"] = sources.dockerhub_tag_status(image_url, target)
+    return {**result, "version_actions": actions, "version_lines": [line for line in lines if line["supported"]],
+            "version_status": "review-actions" if actions else "up-to-date"}
+
+
+def _record_patch_recommendation(payload: dict, edition: list[dict], releases: str | None, pending: list[dict], current: str) -> None:
+    payload["version_actions"] = []
+    if not pending:
+        return
+    payload["recommendation_note"] = "Candidates found; no qualifying package fix was confirmed"
+    if payload["source_type"] != "dockerhub-tags" or not releases or (not payload.get("dist") and any(
+        item.get("dist") != "community" and item.get("version") for item in edition
+    )):
+        return
+    if not (candidate := next((item["version"] for item in pending if is_exact_patch_upgrade(current, item["version"])), None)):
+        return
+    if not (notes := sources.github_patch_notes(releases, candidate)) or not (reason := patch_fix_reason(notes[0])):
+        return
+    image_status = sources.dockerhub_tag_status(payload["upstream_image"], candidate)
+    payload.pop("recommendation_note")
+    payload["version_actions"] = [{"action": "upgrade-line", "current": current, "target": candidate,
+                                   "image_status": image_status, "reason": reason, "source": notes[1]}]
+
+
+def _scan_source_line(payload: dict, variables: dict, configured: list[str], current: str,
+                      major_ahead: int, page_size: int) -> dict:
+    source_type = payload["source_type"]
+    image = payload["upstream_image"]
+    series = github_release_series(image) if source_type.startswith("github-") else ""
+    comparison = series + current.removeprefix(series) if series and current.lower() != "latest" else current
+    releases = (variables.get("upstream") or {}).get("releases")
+    release_source = detect_source_type(releases) if releases else None
+    options = {"major_ahead": major_ahead, "page_size": page_size, "candidate_limit": 3}
+    if releases:
+        latest, error = fetch_verified_candidates(source_type, image, release_source or "github-tags", releases, current, **options)
+    else:
+        latest, error = fetch_candidates(source_type, image, current, **options)
+    result = {"current": current, "version_actions": []}
+    if error:
+        return {**result, "version_status": "unavailable", "error": f"Failed to fetch tags: {error}"}
+    ranked = (latest or {}).get("candidates", [latest] if latest else [])
+    pending = [item for item in ranked if not any(
+        _comparable(item["version"], comparison) == _comparable(tag, comparison)
+        and variant_score(item["version"].removeprefix(series), tag.removeprefix(series))[0] == 0
+        for tag in configured
+    )]
+    maintenance = next((item for item in pending if same_minor(item["version"], comparison)), None)
+    result.update(
+        maintenance_candidate=maintenance,
+        cross_line_candidate=next((item for item in pending if not same_minor(item["version"], comparison)), None)
+        if current.lower() != "latest" else None,
+        latest_candidates=pending,
+        version_status=update_status(comparison, pending[0] if pending else None),
+    )
+    if "github-dirs" in {release_source, source_type}:
+        result.update(version_status="unverified", recommendation_note="Upstream directories only; registry images were not verified")
+    else:
+        context = {**payload, **result}
+        _record_patch_recommendation(context, variables.get("edition", []), releases, pending, current)
+        result["version_actions"] = context["version_actions"]
+        if context.get("recommendation_note"):
+            result["recommendation_note"] = context["recommendation_note"]
+    baseline = _comparable(current, comparison)
+    if maintenance and baseline and len(baseline.release) == 2 and not series and not source_type.startswith("github-"):
+        result["current_tag_coverage"] = "unverified"
+    return result
+
+
+def _merge_source_lines(payload: dict, lines: list[dict]) -> None:
+    def ranked(items):
+        distinct = {item["version"]: item for item in items if item}
+        return sorted(distinct.values(), key=lambda item: (_comparable(item["version"]) or Version("0"), item["version"]), reverse=True)
+
+    candidates = ranked(item for line in lines for item in line.get("latest_candidates", []))
+    payload.update(option_checks=lines, latest_candidates=candidates[:3], latest_version=next(iter(candidates), None),
+                   version_actions=[action for line in lines for action in line["version_actions"]])
+    for field in ("maintenance_candidate", "cross_line_candidate"):
+        payload[field] = next(iter(ranked(line.get(field) for line in lines)), None)
+    errors = list(dict.fromkeys(line["error"] for line in lines if line.get("error")))
+    if errors:
+        status = "unavailable" if all(line.get("error") for line in lines) else "partial"
+        payload.update(error="; ".join(errors), version_status=status)
+    elif any(line["version_status"] == "unverified" for line in lines):
+        payload["version_status"] = "unverified"
+    else:
+        payload["version_status"] = next((line["version_status"] for line in lines if line.get("latest_candidates")), "up-to-date")
+    notes = list(dict.fromkeys(line["recommendation_note"] for line in lines if line.get("recommendation_note")))
+    if notes and not payload["version_actions"]:
+        payload["recommendation_note"] = "; ".join(notes)
+    if any(line.get("current_tag_coverage") == "unverified" for line in lines):
+        payload["current_tag_coverage"] = "unverified"
 
 
 def scan_apps(
@@ -99,14 +223,17 @@ def scan_apps(
             continue
 
         variables = json.loads(variables_path.read_text(encoding="utf-8"))
-        if selection == "due" and not variables.get("release", False):
+        distributions = distribution_packages(app_dir)
+        manifests = {dist: json.loads((path / "variables.json").read_text(encoding="utf-8"))
+                 for dist, path in distributions.items()} if distributions else {None: variables}
+        if selection == "due" and not any(manifest.get("release") for manifest in manifests.values()):
             continue
 
         candidates.append({
             "app_dir": app_dir,
             "metadata": metadata,
             "selected_by": selected_by,
-            "variables": variables,
+            "manifests": manifests,
             "attempt_at": entry.get("attempt_at") or "",
         })
 
@@ -117,12 +244,12 @@ def scan_apps(
 
     output = []
 
-    for candidate in candidates:
-        app_dir = candidate["app_dir"]
+    for candidate, dist, variables in (
+        (candidate, dist, variables) for candidate in candidates for dist, variables in candidate["manifests"].items()
+    ):
         metadata = candidate["metadata"]
         selected_by = candidate["selected_by"]
-        variables = candidate["variables"]
-        current_versions, all_versions = get_current_versions(variables.get("edition", []))
+        current_versions, all_versions = get_current_versions(variables.get("edition", []), dist or "community")
         reported_versions = all_versions if plan_only else [
             value for value in all_versions if str(value).lower() != "latest"
         ]
@@ -132,6 +259,7 @@ def scan_apps(
         image_url = upstream.get("image") or ""
         payload = {
             "name": variables["name"],
+            **({"dist": dist} if dist else {}),
             "status": metadata.status,
             "cadence": metadata.cadence,
             "update_policy": metadata.update_policy,
@@ -147,7 +275,8 @@ def scan_apps(
             output.append(payload)
             continue
 
-        if not variables.get("release", False) and not app_filter:
+        payload["configured_versions"] = all_versions
+        if not variables.get("release", False) and (dist or not app_filter):
             payload["scan_note"] = "Skipped because release=false"
             payload["latest_version"] = None
             payload["version_status"] = "not-released"
@@ -156,9 +285,7 @@ def scan_apps(
             output.append(payload)
             continue
 
-        numeric_versions = [current for current in current_versions if current != "latest"]
-        floating_latest = bool(all_versions) and all(str(raw).lower() == "latest" for raw in all_versions)
-        if not numeric_versions and not floating_latest:
+        if not current_versions:
             payload["error"] = "No valid current versions found"
             payload["latest_version"] = None
             payload["network"] = http.network_snapshot()
@@ -166,48 +293,21 @@ def scan_apps(
             output.append(payload)
             continue
 
-        if numeric_versions:
-            highest_version = max(numeric_versions)
-            # Preserve the exact configured tag through discovery as well as display.
-            current_tag = next(
-                str(raw) for raw in all_versions
-                if str(raw).lower() != "latest" and _comparable(str(raw), str(raw)) == highest_version
-            )
+        if metadata.version_selection is not None and dist in {None, "community"}:
+            payload.update(_scan_version_actions(metadata.version_selection, list(map(str, all_versions)), image_url))
         else:
-            current_tag = "latest"
-        releases = upstream.get("releases")
-        if releases:
-            latest_version, error = fetch_verified_candidates(
-                payload["source_type"],
-                image_url,
-                detect_source_type(releases) or "github-tags",
-                releases,
-                current_tag,
-                major_ahead=major_ahead,
-                page_size=page_size,
-                candidate_limit=3,
-            )
-        else:
-            latest_version, error = fetch_candidates(
-                payload["source_type"],
-                image_url,
-                current_tag,
-                major_ahead=major_ahead,
-                page_size=page_size,
-                candidate_limit=3,
-            )
-        if error:
-            payload["error"] = f"Failed to fetch tags: {error}"
-            payload["latest_version"] = None
-            payload["version_status"] = "unavailable"
-        else:
-            if latest_version:
-                latest_version = dict(latest_version)
-                payload["latest_candidates"] = latest_version.pop("candidates", [dict(latest_version)])
+            configured = list(dict.fromkeys(map(str, all_versions)))
+            concrete = sorted(tag for tag in configured if tag.lower() != "latest")
+            active = [tag for tag in concrete if _comparable(tag, tag) is not None] if concrete else ["latest"]
+            with sources.share_scan_responses():
+                lines = [_scan_source_line(payload, variables, configured, tag, major_ahead, page_size) for tag in active]
+            if not lines:
+                payload.update(error="No valid current versions found", latest_version=None, version_status="unavailable")
             else:
-                payload["latest_candidates"] = []
-            payload["latest_version"] = latest_version
-            payload["version_status"] = update_status(current_tag, latest_version)
+                lines.extend({"current": tag, "error": f"Cannot compare declared version {tag!r}",
+                              "version_status": "unavailable", "version_actions": []}
+                             for tag in concrete if tag not in active)
+                _merge_source_lines(payload, lines)
 
         payload["network"] = http.network_snapshot()
         payload["scan_elapsed_ms"] = int((time.monotonic() - started) * 1000)

@@ -3,12 +3,14 @@
   "services": {
     "meilisearch": {
       "scope": "public",
+      "purpose": "search",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 7700,
+          "usage": "api-access",
           "public": true,
           "endpoints": [
             {

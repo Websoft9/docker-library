@@ -1,5 +1,6 @@
 skip:
   - id: web-access
+    reason: The chart installation is verified by the dedicated Airbyte health check.
 
 optional:
   - id: airbyte-health

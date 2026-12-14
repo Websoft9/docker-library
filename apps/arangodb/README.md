@@ -17,9 +17,7 @@
 
 ### Change Password
 
-1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update the password in `.env` and save.
-3. Rebuild the app.
+Change the existing root account password in ArangoDB. `ARANGO_ROOT_PASSWORD` initializes a fresh data volume and does not rotate the password of an existing account.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference
@@ -57,7 +55,7 @@ Data is kept inside the container; a named volume is recommended for persistence
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
 
 
-Note: `ARANGO_ROOT_PASSWORD` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
+Note: `ARANGO_ROOT_PASSWORD` takes effect only when the data volume is initialized.
 
 
 ### Configuration Files

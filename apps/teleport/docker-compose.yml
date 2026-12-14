@@ -2,19 +2,18 @@ services:
 
   teleport-init:
     image: httpd:2.4-alpine
-    container_name: ${W9_ID}-init
     restart: "no"
     env_file: .env
     entrypoint:
       - /bin/sh
       - -ec
       - |
-        password_hash="$$(htpasswd -nbBC 10 "" "$${W9_LOGIN_PASSWORD}" | sed 's/^://')"
+        password_hash="$$(htpasswd -nbBC 10 "" "$${TELEPORT_ADMIN_PASSWORD}" | sed 's/^://')"
         password_hash_b64="$$(printf '%s' "$${password_hash}" | base64 | tr -d '\n')"
         sed -e "s|\$${TELEPORT_PUBLIC_HOST}|$${TELEPORT_PUBLIC_HOST}|g" /templates/teleport.yaml.tmpl > /work/teleport.yaml
         sed \
-          -e "s|\$${W9_LOGIN_USER}|$${W9_LOGIN_USER}|g" \
-          -e "s|\$${W9_LOGIN_PASSWORD_HASH}|$${password_hash_b64}|g" \
+          -e "s|\$${TELEPORT_ADMIN_USER}|$${TELEPORT_ADMIN_USER}|g" \
+          -e "s|\$${TELEPORT_ADMIN_PASSWORD_HASH}|$${password_hash_b64}|g" \
           /templates/bootstrap.yaml.tmpl > /work/bootstrap.yaml
     volumes:
       - ./src/config:/work
@@ -22,8 +21,7 @@ services:
       - ./src/config/bootstrap.yaml.tmpl:/templates/bootstrap.yaml.tmpl:ro
 
   teleport:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: public.ecr.aws/gravitational/teleport-distroless:18.10
     hostname: localhost
     restart: unless-stopped
     depends_on:
@@ -47,7 +45,7 @@ services:
 
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true
 
 volumes:

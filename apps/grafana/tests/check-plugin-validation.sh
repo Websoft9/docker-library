@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-container="${W9_ID:-grafana}"
+port=$(python3 -c 'import sys; from urllib.parse import urlsplit; url=urlsplit(sys.argv[1]); print(url.port or (443 if url.scheme == "https" else 80))' "${BASE_URL:?BASE_URL is required}")
+mapfile -t containers < <(docker ps --filter label=com.docker.compose.service=grafana --format '{{.ID}}' | while read -r candidate; do
+  if docker port "$candidate" 3000/tcp 2>/dev/null | grep -Eq ":${port}$"; then
+    printf '%s\n' "$candidate"
+  fi
+done)
+if [[ ${#containers[@]} != 1 ]]; then
+  echo "Expected one Grafana container publishing port ${port}" >&2
+  exit 1
+fi
+container=${containers[0]}
 stale_plugin="/var/lib/grafana/plugins/grafana-simple-json-datasource"
 
 if docker exec "$container" test -d "$stale_plugin"; then

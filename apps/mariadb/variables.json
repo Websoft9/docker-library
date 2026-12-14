@@ -25,12 +25,14 @@
   "services": {
     "mariadb": {
       "scope": "public",
+      "purpose": "relational-database",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 3306,
+          "usage": "database-access",
           "public": true,
           "endpoints": [
             {

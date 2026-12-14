@@ -27,12 +27,14 @@
   "services": {
     "gitea": {
       "scope": "public",
+      "purpose": "git-hosting",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 3000,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {
@@ -60,6 +62,7 @@
         },
         {
           "port": 22,
+          "usage": "ssh-access",
           "public": true,
           "bindings": [
             {

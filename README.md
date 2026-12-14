@@ -24,7 +24,7 @@ Core design goals:
 Use the following prompt with your AI agent:
 
 ```text
-git colone https://github.com/Websoft9/docker-library.git, then deploy one app for me using the `install-app` skill.
+Clone https://github.com/Websoft9/docker-library.git, then deploy one app for me using the `install-app` skill.
 Start by listing `apps/`, ask me which app to deploy if I did not specify one,
 and return the final access URL plus a short validation summary.
 ```
@@ -45,10 +45,9 @@ and return the final access URL plus a short validation summary.
    cd docker-library && ls apps
    ```
 
-3. Enter an app directory, review `.env` (at minimum set `W9_POWER_PASSWORD`), and start it.
+3. Enter an app directory, read its README, and review its native settings in `.env` before starting it. Set any required credentials and check the package-specific port and network requirements.
 
    ```bash
-   docker network create websoft9
    cd apps/wordpress
    sudo docker compose up -d
    ```
@@ -117,6 +116,16 @@ Command adapters are generated from `skills/commands.manifest.json` by `make bui
 ## Where images come from
 
 All images come from the official project or an authoritative third party (for example, Bitnami). Websoft9 does not maintain these images. Websoft9 verifies the upstream image and Compose configuration so that each package can run directly with `docker compose up` using the provided defaults.
+
+## Maintainer Entry Points
+
+| Task | Start here |
+| --- | --- |
+| Add an application | [New app workflow](skills/new-app/SKILL.md) and [V3 package contract](docs/app-package-redesign-spec.md) |
+| Assess or update an application | [Update assessment](skills/update-assessment/SKILL.md), then [app update](skills/app-update/SKILL.md) when approved by the workflow |
+| Validate a package or review evidence | [CLI command reference](cli/README.md#commands), [deployment validation](skills/deploy-validation/SKILL.md), and [manual runbook](docs/runbook.md) |
+| Publish Appstore artifacts | [Release specification](docs/appstore-release-spec.md) and [publish workflow](.github/workflows/appstore-publish.yml) |
+| Archive or restore a package | [Archive workflow](skills/archive-app/SKILL.md) and [restore workflow](skills/restore-app/SKILL.md) |
 
 ## Documentation
 

@@ -1,22 +1,5 @@
 {
   "name": "nextcloud",
-  "access": [
-    {
-      "id": "web",
-      "service": "nextcloud",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Nextcloud",
   "release": true,
   "upstream": {
@@ -37,42 +20,86 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 4
   },
-  "database": [
-    {
-      "id": "mysql",
+  "services": {
+    "nextcloud": {
+      "scope": "public",
+      "purpose": "file-sync-and-sharing",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "NEXTCLOUD_ADMIN_USER"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "NEXTCLOUD_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "NEXTCLOUD_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ],
+      "note": "Fresh installations use PostgreSQL 18. Existing MySQL installations require a separate database migration."
+    },
+    "db": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "db",
-          "driver": "mysql"
+          "driver": "postgresql"
         },
         {
           "type": "external",
           "drivers": [
-            "mysql",
-            "mariadb"
+            "postgresql"
           ]
         }
       ],
-      "datasource": {
-        "MYSQL_HOST": "${host}",
-        "MYSQL_DATABASE": "${name}",
-        "MYSQL_USER": "${users[*].user}",
-        "MYSQL_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "POSTGRES_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "POSTGRES_DB",
+          "value": "{database}"
+        },
+        {
+          "name": "POSTGRES_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "POSTGRES_PASSWORD",
+          "value": "{password}"
+        }
+      ]
     }
-  ],
-  "env": {
-    "first_startup_only": [
-      "NEXTCLOUD_ADMIN_USER",
-      "NEXTCLOUD_ADMIN_PASSWORD"
-    ]
-  },
-  "help": {
-    "db": "Nextcloud 35 supports MySQL 8.4 / 9.7 and MariaDB 10.11+. This package bundles MySQL 8.4 for a single-node deployment."
   }
 }

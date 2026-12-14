@@ -1,22 +1,5 @@
 {
   "name": "mautic",
-  "access": [
-    {
-      "id": "web",
-      "service": "mautic_web",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Mautic",
   "release": true,
   "edition": [
@@ -27,18 +10,58 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "4"
+  "upstream": {
+    "image": "https://hub.docker.com/r/mautic/mautic"
   },
-  "database": [
-    {
-      "id": "rds",
+  "requirements": {
+    "cpu": 1,
+    "memory": 1,
+    "disk": 4
+  },
+  "services": {
+    "mautic_web": {
+      "scope": "public",
+      "purpose": "marketing-automation",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "note": "Complete the web installer to create the first administrator."
+            }
+          ]
+        }
+      ]
+    },
+    "mautic_cron": {
+      "scope": "none",
+      "purpose": "job-scheduling",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "mautic_worker": {
+      "scope": "none",
+      "purpose": "background-job-processing",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "db": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "db",
           "driver": "mysql"
         },
         {
@@ -48,16 +71,28 @@
           ]
         }
       ],
-      "datasource": {
-        "MAUTIC_DB_HOST": "${host}",
-        "MAUTIC_DB_PORT": "${port}",
-        "MAUTIC_DB_DATABASE": "${name}",
-        "MAUTIC_DB_USER": "${users[*].user}",
-        "MAUTIC_DB_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "MAUTIC_DB_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "MAUTIC_DB_PORT",
+          "value": "{port}"
+        },
+        {
+          "name": "MAUTIC_DB_DATABASE",
+          "value": "{database}"
+        },
+        {
+          "name": "MAUTIC_DB_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "MAUTIC_DB_PASSWORD",
+          "value": "{password}"
+        }
+      ]
     }
-  ],
-  "upstream": {
-    "image": "https://hub.docker.com/r/mautic/mautic"
   }
 }

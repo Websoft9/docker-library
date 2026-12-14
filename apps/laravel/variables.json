@@ -1,25 +1,5 @@
 {
   "name": "laravel",
-  "access": [
-    {
-      "id": "web",
-      "service": "laravel",
-      "port": 8080,
-      "public": true,
-      "rootUrl": [
-        "APP_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Laravel",
   "release": true,
   "upstream": {
@@ -35,19 +15,43 @@
     {
       "dist": "community",
       "version": [
-        "13.40.0",
+        "13.44.1",
         "latest"
       ]
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "2",
-    "disk": "5"
+    "cpu": 2,
+    "memory": 2,
+    "disk": 5
   },
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "laravel": {
+      "scope": "public",
+      "purpose": "web-application-runtime",
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ],
+          "bindings": [
+            {
+              "name": "APP_URL",
+              "value": "{url}"
+            }
+          ]
+        }
+      ],
+      "versionEnv": "LARAVEL_VERSION",
       "providers": [
         {
           "type": "external",
@@ -58,12 +62,17 @@
           ]
         }
       ],
-      "datasource": {
-        "DATABASE_URL": "${url}"
-      }
+      "bindings": [
+        {
+          "name": "DATABASE_URL",
+          "value": "{url}"
+        }
+      ],
+      "note": "No database by default (SQLite). Uncomment DATABASE_URL in .env to use an external MySQL or PostgreSQL database."
+    },
+    "permissions": {
+      "scope": "internal",
+      "purpose": "filesystem-permissions"
     }
-  ],
-  "help": {
-    "db": "No database by default (SQLite). Uncomment DATABASE_URL in .env to use an external MySQL or PostgreSQL database."
   }
 }

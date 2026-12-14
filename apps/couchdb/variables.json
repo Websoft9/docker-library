@@ -29,12 +29,14 @@
   "services": {
     "couchdb": {
       "scope": "public",
+      "purpose": "document-database",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 5984,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

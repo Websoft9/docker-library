@@ -3,12 +3,14 @@
   "services": {
     "homeassistant": {
       "scope": "public",
+      "purpose": "home-automation",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 8123,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

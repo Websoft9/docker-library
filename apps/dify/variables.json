@@ -1,29 +1,5 @@
 {
   "name": "dify",
-  "access": [
-    {
-      "id": "web",
-      "service": "nginx",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/v1"
-        }
-      ]
-    }
-  ],
   "trademark": "Dify",
   "release": true,
   "edition": [
@@ -35,72 +11,164 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "9"
+  "upstream": {
+    "image": "https://hub.docker.com/r/langgenius/dify-api"
   },
-  "database": [
-    {
-      "id": "postgres",
+  "requirements": {
+    "cpu": 2,
+    "memory": 4,
+    "disk": 9
+  },
+  "services": {
+    "api": {
+      "scope": "internal",
+      "purpose": "application-backend",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "bindings": [
+        {
+          "name": "DB_HOST",
+          "value": "{service.db}"
+        },
+        {
+          "name": "REDIS_HOST",
+          "value": "{service.redis}"
+        },
+        {
+          "name": "WEAVIATE_ENDPOINT",
+          "value": "http://{service.weaviate}:8080"
+        }
+      ]
+    },
+    "worker": {
+      "scope": "internal",
+      "purpose": "background-job-processing",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "web": {
+      "scope": "internal",
+      "purpose": "web-frontend",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "db": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "db",
           "driver": "postgresql"
         }
       ],
-      "name": [
-        "${POSTGRES_DB}",
-        "${DB_PLUGIN_DATABASE}"
-      ],
       "users": [
         {
-          "user": "postgres",
-          "password": "${POSTGRES_PASSWORD}"
+          "user": {
+            "source": "literal",
+            "value": "postgres"
+          },
+          "password": {
+            "source": "env",
+            "value": "DB_PASSWORD"
+          }
         }
       ]
     },
-    {
-      "id": "redis",
+    "redis": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "redis",
           "driver": "redis"
         }
       ],
-      "name": [
-        "0",
-        "1"
+      "users": [
+        {
+          "user": {
+            "source": "literal",
+            "value": "default"
+          },
+          "password": {
+            "source": "env",
+            "value": "DB_PASSWORD"
+          },
+          "usage": [
+            "application"
+          ]
+        }
       ]
     },
-    {
-      "id": "weaviate",
+    "sandbox": {
+      "scope": "internal",
+      "purpose": "isolated-code-execution"
+    },
+    "plugin_daemon": {
+      "scope": "internal",
+      "purpose": "plugin-management"
+    },
+    "ssrf_proxy": {
+      "scope": "internal",
+      "purpose": "outbound-proxy"
+    },
+    "nginx": {
+      "scope": "public",
+      "purpose": "reverse-proxy",
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/v1"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "SECRET_KEY",
+          "generator": "base64"
+        },
+        {
+          "name": "PLUGIN_DAEMON_KEY",
+          "generator": "base64"
+        },
+        {
+          "name": "PLUGIN_DIFY_INNER_API_KEY",
+          "generator": "base64"
+        },
+        {
+          "name": "WEAVIATE_API_KEY",
+          "generator": "secretKey"
+        },
+        {
+          "name": "DB_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    },
+    "weaviate": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "weaviate",
           "driver": "weaviate"
         }
       ]
     }
-  ],
-  "upstream": {
-    "image": "https://hub.docker.com/r/langgenius/dify-api"
-  },
-  "env": {
-    "secrets": [
-      {
-        "SECRET_KEY": "base64"
-      },
-      {
-        "PLUGIN_DAEMON_KEY": "base64"
-      },
-      {
-        "PLUGIN_DIFY_INNER_API_KEY": "base64"
-      },
-      "WEAVIATE_API_KEY"
-    ]
   }
 }

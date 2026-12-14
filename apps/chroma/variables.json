@@ -31,12 +31,14 @@
   "services": {
     "chromadb": {
       "scope": "public",
+      "purpose": "vector-database",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 8000,
+          "usage": "database-access",
           "public": true,
           "endpoints": [
             {

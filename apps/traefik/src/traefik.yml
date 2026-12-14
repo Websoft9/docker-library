@@ -2,6 +2,15 @@
 
 api:
   insecure: true
+  dashboard: true
 
-## define your routers below
+providers:
+  docker:
+    exposedByDefault: false
+
+entryPoints:
+  web:
+    address: ":80"
+  websecure:
+    address: ":443"
 

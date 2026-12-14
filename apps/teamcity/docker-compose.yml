@@ -1,9 +1,7 @@
 services:
   teamcity-server:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: jetbrains/teamcity-server:2026.2
     restart: unless-stopped
-    hostname: ${W9_RCODE}
     depends_on:
       - teamcity-mysql
     env_file: .env
@@ -15,13 +13,12 @@ services:
       - teamcity_temp:/opt/teamcity/temp
 
   teamcity-agent:
-    image: jetbrains/teamcity-agent:${W9_VERSION}
-    container_name: ${W9_ID}-agent
+    image: jetbrains/teamcity-agent:2026.2
     restart: unless-stopped
     privileged: true
     environment:
-      - SERVER_URL=${W9_RCODE}:8111  # TeamCity hostname must not contain underscores
-      - AGENT_NAME=${W9_ID}-agent
+      - SERVER_URL=teamcity-server:8111  # TeamCity hostname must not contain underscores
+      - AGENT_NAME=teamcity-agent
       - OWN_PORT=9090
       - DOCKER_IN_DOCKER=start
     volumes:
@@ -36,21 +33,15 @@ services:
       - agent_docker:/var/lib/docker
 
   teamcity-mysql:
-    image: mysql:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mysql
+    image: mysql:8.4
     environment:
-      - MYSQL_ROOT_PASSWORD=${W9_POWER_PASSWORD}
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
       - MYSQL_DATABASE=teamcity
       - MYSQL_USER=teamcity
-      - MYSQL_PASSWORD=${W9_POWER_PASSWORD}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
     volumes:
       - mysql_data:/var/lib/mysql
     restart: unless-stopped
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   teamcity_logs:

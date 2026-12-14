@@ -26,12 +26,14 @@
   "services": {
     "pgvector": {
       "scope": "public",
+      "purpose": "relational-database",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 5432,
+          "usage": "database-access",
           "public": true,
           "endpoints": [
             {

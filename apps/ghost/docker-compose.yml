@@ -2,8 +2,7 @@ version: '3.8'
 
 services:
   ghost:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: ghost:6.69
     restart: unless-stopped
     ports:
       - "9001:2368" # Ghost web site and admin console
@@ -14,8 +13,7 @@ services:
       - mysql
 
   mysql:
-    image: mysql:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mysql
+    image: mysql:8.0
     restart: unless-stopped
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     volumes:
@@ -23,13 +21,9 @@ services:
     environment:
       MYSQL_DATABASE: ghost
       MYSQL_USER: ghost
-      MYSQL_PASSWORD: ${W9_POWER_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${W9_POWER_PASSWORD}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
 
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   ghost:

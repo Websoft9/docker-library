@@ -1,25 +1,5 @@
 {
   "name": "activepieces",
-  "access": [
-    {
-      "id": "web",
-      "service": "activepieces",
-      "port": 80,
-      "public": true,
-      "rootUrl": [
-        "AP_FRONTEND_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Activepieces",
   "release": true,
   "upstream": {
@@ -44,13 +24,76 @@
       ]
     }
   ],
-  "database": [
-    {
-      "id": "rds",
+  "requirements": {
+    "cpu": 2,
+    "memory": 4,
+    "disk": 8
+  },
+  "services": {
+    "activepieces": {
+      "scope": "public",
+      "purpose": "workflow-automation",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ],
+          "bindings": [
+            {
+              "name": "AP_FRONTEND_URL",
+              "value": "{url}"
+            }
+          ]
+        }
+      ],
+      "bindings": [
+        {
+          "name": "AP_INTERNAL_URL",
+          "value": "http://{service.activepieces}/api"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "AP_API_KEY",
+          "generator": "hex",
+          "bytes": 64
+        },
+        {
+          "name": "AP_ENCRYPTION_KEY",
+          "generator": "hex",
+          "bytes": 16
+        },
+        {
+          "name": "AP_JWT_SECRET",
+          "generator": "hex",
+          "bytes": 32
+        }
+      ]
+    },
+    "worker": {
+      "scope": "internal",
+      "purpose": "workflow-execution",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "postgres": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "postgres",
           "driver": "postgresql"
         },
         {
@@ -60,40 +103,47 @@
           ]
         }
       ],
-      "datasource": {
-        "AP_POSTGRES_HOST": "${host}",
-        "AP_POSTGRES_PORT": "${port}",
-        "AP_POSTGRES_DATABASE": "${name}",
-        "AP_POSTGRES_USERNAME": "${users[*].user}",
-        "AP_POSTGRES_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "AP_POSTGRES_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "AP_POSTGRES_PORT",
+          "value": "{port}"
+        },
+        {
+          "name": "AP_POSTGRES_DATABASE",
+          "value": "{database}"
+        },
+        {
+          "name": "AP_POSTGRES_USERNAME",
+          "value": "{user}"
+        },
+        {
+          "name": "AP_POSTGRES_PASSWORD",
+          "value": "{password}"
+        }
+      ]
     },
-    {
-      "id": "redis",
+    "redis": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "redis",
           "driver": "redis"
         }
       ],
-      "users": [],
-      "datasource": {
-        "AP_REDIS_HOST": "${host}",
-        "AP_REDIS_PORT": "${port}"
-      }
+      "bindings": [
+        {
+          "name": "AP_REDIS_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "AP_REDIS_PORT",
+          "value": "{port}"
+        }
+      ]
     }
-  ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "8"
-  },
-  "env": {
-    "secrets": [
-      "AP_API_KEY",
-      "AP_ENCRYPTION_KEY",
-      "AP_JWT_SECRET"
-    ]
   }
 }

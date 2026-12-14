@@ -25,8 +25,8 @@ spec:
 kind: user
 version: v2
 metadata:
-  name: ${W9_LOGIN_USER}
+  name: ${TELEPORT_ADMIN_USER}
 spec:
   roles: ["admin"]
   local_auth:
-    password_hash: ${W9_LOGIN_PASSWORD_HASH}
+    password_hash: ${TELEPORT_ADMIN_PASSWORD_HASH}

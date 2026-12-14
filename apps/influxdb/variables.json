@@ -18,10 +18,38 @@
       "dist": "community",
       "version": [
         "2.9",
-        "latest"
+        "latest",
+        "3-core"
       ]
     }
   ],
+  "versionServices": {
+    "3-core": {
+      "influxdb": {
+        "scope": "public",
+        "purpose": "time-series-database",
+        "image": {
+          "tagFrom": "edition"
+        },
+        "ports": [
+          {
+            "port": 8181,
+            "usage": "http-api",
+            "public": true,
+            "endpoints": [
+              {
+                "roles": [
+                  "api"
+                ],
+                "scheme": "http",
+                "path": "/api/v3/"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
   "requirements": {
     "cpu": 1,
     "memory": 1,
@@ -30,12 +58,14 @@
   "services": {
     "influxdb": {
       "scope": "public",
+      "purpose": "time-series-database",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 8086,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

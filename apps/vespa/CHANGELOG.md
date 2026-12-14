@@ -2,7 +2,7 @@
 
 ## 2026-11-20
 
-- Moved the query/document API (`8080`) ahead of the config-server deployment API so it becomes the primary entry, and set the `deployment` port group (`19071`) to `public: false` per `docs/app-access-spec.md` section 4.2. The upstream compose port mappings are left unchanged.
+- Moved the query/document API (`8080`) ahead of the config-server deployment API so it becomes the primary entry, and set the `deployment` port group (`19071`) to `public: false` per the V3 minimum-exposure policy in `docs/app-package-redesign-spec.md`. The upstream compose port mappings are left unchanged.
 
 ## 2026-11-17
 

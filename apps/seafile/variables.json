@@ -1,25 +1,5 @@
 {
   "name": "seafile",
-  "access": [
-    {
-      "id": "web",
-      "service": "seafile",
-      "port": 80,
-      "public": true,
-      "host": [
-        "SEAFILE_EXTERNAL_HOSTPORT"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Seafile",
   "release": true,
   "edition": [
@@ -30,18 +10,81 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "2",
-    "disk": "4"
+  "upstream": {
+    "image": "https://hub.docker.com/r/seafileltd/seafile-mc",
+    "docs": [
+      "https://manual.seafile.com/latest/setup/setup_ce_by_docker/",
+      "https://manual.seafile.com/latest/extension/only_office/",
+      "https://manual.seafile.com/latest/upgrade/upgrade_notes_for_13.0.x/",
+      "https://manual.seafile.com/latest/setup/use_other_reverse_proxy/"
+    ]
   },
-  "database": [
-    {
-      "id": "mariadb",
+  "requirements": {
+    "cpu": 2,
+    "memory": 2,
+    "disk": 4
+  },
+  "services": {
+    "seafile": {
+      "scope": "public",
+      "purpose": "file-sync-and-sharing",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "INIT_SEAFILE_ADMIN_EMAIL"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "INIT_SEAFILE_ADMIN_PASSWORD"
+                  },
+                  "note": "The account is created on first startup only."
+                }
+              ],
+              "note": "Set SEAFILE_SERVER_PROTOCOL=https when the app is published behind an HTTPS gateway or domain, and set SEAFILE_EXTERNAL_HOSTPORT to a reachable IP:port when no domain is bound."
+            }
+          ],
+          "bindings": [
+            {
+              "name": "SEAFILE_EXTERNAL_HOSTPORT",
+              "value": "{host}"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "JWT_PRIVATE_KEY",
+          "generator": "hex"
+        },
+        {
+          "name": "INIT_SEAFILE_ADMIN_PASSWORD",
+          "generator": "password",
+          "prefix": "Aa1!"
+        }
+      ]
+    },
+    "db": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "db",
           "driver": "mariadb"
         },
         {
@@ -52,74 +95,88 @@
           ]
         }
       ],
-      "name": [
-        "${SEAFILE_MYSQL_DB_CCNET_DB_NAME}",
-        "${SEAFILE_MYSQL_DB_SEAFILE_DB_NAME}",
-        "${SEAFILE_MYSQL_DB_SEAHUB_DB_NAME}"
+      "databases": [
+        {
+          "source": "env",
+          "value": "SEAFILE_MYSQL_DB_CCNET_DB_NAME"
+        },
+        {
+          "source": "env",
+          "value": "SEAFILE_MYSQL_DB_SEAFILE_DB_NAME"
+        },
+        {
+          "source": "env",
+          "value": "SEAFILE_MYSQL_DB_SEAHUB_DB_NAME"
+        }
       ],
       "users": [
         {
-          "user": "root",
-          "password": "${INIT_SEAFILE_MYSQL_ROOT_PASSWORD}",
+          "user": {
+            "source": "literal",
+            "value": "root"
+          },
+          "password": {
+            "source": "env",
+            "value": "INIT_SEAFILE_MYSQL_ROOT_PASSWORD"
+          },
           "usage": [
             "initialization",
             "administration"
           ]
         },
         {
-          "user": "${SEAFILE_MYSQL_DB_USER}",
-          "password": "${SEAFILE_MYSQL_DB_PASSWORD}",
+          "user": {
+            "source": "env",
+            "value": "SEAFILE_MYSQL_DB_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "SEAFILE_MYSQL_DB_PASSWORD"
+          },
           "usage": [
             "application"
           ]
         }
       ],
-      "datasource": {
-        "SEAFILE_MYSQL_DB_HOST": "${host}",
-        "SEAFILE_MYSQL_DB_PORT": "${port}",
-        "SEAFILE_MYSQL_DB_USER": "${users[*].user}",
-        "SEAFILE_MYSQL_DB_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "SEAFILE_MYSQL_DB_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "SEAFILE_MYSQL_DB_PORT",
+          "value": "{port}"
+        },
+        {
+          "name": "SEAFILE_MYSQL_DB_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "SEAFILE_MYSQL_DB_PASSWORD",
+          "value": "{password}"
+        }
+      ],
+      "note": "Bundled MariaDB and Redis are initialized from the package env on first deployment."
     },
-    {
-      "id": "redis",
+    "redis": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "redis",
           "driver": "redis"
         }
       ],
-      "datasource": {
-        "REDIS_HOST": "${host}",
-        "REDIS_PORT": "${port}",
-        "REDIS_PASSWORD": "${users[*].password}"
-      }
+      "users": [],
+      "bindings": [
+        {
+          "name": "REDIS_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "REDIS_PORT",
+          "value": "{port}"
+        }
+      ]
     }
-  ],
-  "env": {
-    "first_startup_only": [
-      "INIT_SEAFILE_MYSQL_ROOT_PASSWORD",
-      "INIT_SEAFILE_ADMIN_EMAIL",
-      "INIT_SEAFILE_ADMIN_PASSWORD"
-    ],
-    "secrets": [
-      "JWT_PRIVATE_KEY"
-    ]
-  },
-  "help": {
-    "db": "Bundled MariaDB and Redis are initialized from the package env on first deployment.",
-    "init": "The initial administrator account comes from W9_LOGIN_USER and W9_LOGIN_PASSWORD on first startup; later edits do not backfill existing data.",
-    "login": "Sign in with that administrator account.",
-    "url": "Set SEAFILE_SERVER_PROTOCOL=https when the app is published behind an HTTPS gateway or domain, and set SEAFILE_EXTERNAL_HOSTPORT to a reachable IP:port when no domain is bound."
-  },
-  "upstream": {
-    "image": "https://hub.docker.com/r/seafileltd/seafile-mc",
-    "docs": [
-      "https://manual.seafile.com/latest/setup/setup_ce_by_docker/",
-      "https://manual.seafile.com/latest/extension/only_office/",
-      "https://manual.seafile.com/latest/upgrade/upgrade_notes_for_13.0.x/",
-      "https://manual.seafile.com/latest/setup/use_other_reverse_proxy/"
-    ]
   }
 }

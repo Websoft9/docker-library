@@ -7,6 +7,7 @@ import hmac
 import json
 import re
 import secrets as csprng
+import shutil
 import string
 import time
 from pathlib import Path
@@ -35,6 +36,12 @@ DB_BINDING_SLOTS = frozenset({"host", "port", "database", "user", "password", "u
 
 def is_services_variables(variables: dict) -> bool:
     return isinstance(variables, dict) and "services" in variables
+
+
+def service_profile_enabled(service: dict, env: dict[str, str]) -> bool:
+    configured = {profile.strip() for profile in env.get("COMPOSE_PROFILES", "").split(",")}
+    required = service.get("profiles") or []
+    return not required or "*" in configured or bool(configured.intersection(required))
 
 
 def load_schema() -> dict:
@@ -234,7 +241,9 @@ def generate_secret_value(
     raise ValueError(f"Unsupported secret rule type: {kind}")
 
 
-def validate_services_app(target: Path) -> dict:
+def validate_services_app(target: Path, *, version: str | None = None) -> dict:
+    from libs.package_layout import package_app_name
+
     errors: list[str] = []
     warnings: list[str] = []
     access_entries: list[dict] = []
@@ -242,8 +251,9 @@ def validate_services_app(target: Path) -> dict:
     parameter_fields: list[str] = []
 
     variables_path = target / "variables.json"
-    compose_path = target / "docker-compose.yml"
-    env_path = target / ".env"
+    package_dir = target if version is None else target / "versions" / version
+    compose_path = package_dir / "docker-compose.yml"
+    env_path = package_dir / ".env"
 
     try:
         variables = json.loads(variables_path.read_text(encoding="utf-8"))
@@ -254,6 +264,10 @@ def validate_services_app(target: Path) -> dict:
 
     try:
         schema = load_schema()
+        if version is not None:
+            if version_services(variables, version) is None:
+                raise ValueError(f"versionServices has no entry for {version!r}")
+            variables["services"] = effective_services(target, variables, version, schema=schema)
         validator = jsonschema.Draft202012Validator(schema)
         for err in sorted(validator.iter_errors(variables), key=lambda e: list(e.path)):
             loc = "/".join(str(p) for p in err.path) or "<root>"
@@ -267,8 +281,9 @@ def validate_services_app(target: Path) -> dict:
     if errors:
         return {"ok": False, "errors": errors, "warnings": warnings, "access_entries": [], "secret_fields": [], "parameter_fields": []}
 
-    if variables.get("name") != target.name:
-        errors.append(f"variables.json/name: expected {target.name!r}, got {variables.get('name')!r}")
+    expected_name = package_app_name(target)
+    if variables.get("name") != expected_name:
+        errors.append(f"variables.json/name: expected {expected_name!r}, got {variables.get('name')!r}")
 
     env_text = env_path.read_text(encoding="utf-8") if env_path.exists() else ""
     compose_text = compose_path.read_text(encoding="utf-8") if compose_path.exists() else ""
@@ -283,7 +298,7 @@ def validate_services_app(target: Path) -> dict:
     _, env_map = _parse_env_lines(env_text)
     all_env = _all_template_env(env_map, compose)
 
-    errors.extend(_find_w9_residuals(target, env_text, compose_text))
+    errors.extend(_find_w9_residuals(package_dir, env_text, compose_text))
 
     declared_services: dict[str, dict] = variables.get("services") or {}
     missing_in_json = sorted(set(compose_services) - set(declared_services))
@@ -298,6 +313,8 @@ def validate_services_app(target: Path) -> dict:
         for ed in variables.get("edition", [])
         for v in ed.get("version", [])
     ]
+    if version is not None:
+        edition_versions = [version]
     if not edition_versions:
         errors.append("edition: at least one version is required")
 
@@ -459,6 +476,7 @@ def validate_services_app(target: Path) -> dict:
                 "container_port": c_port,
                 "protocol": protocol,
                 "public": port_item["public"],
+                "usage": port_item["usage"],
                 "kinds": kinds,
                 "endpoints": endpoints,
             })
@@ -628,6 +646,49 @@ def _service_networks_of(service: dict) -> set[str]:
     return set()
 
 
+def declared_versions(variables: dict) -> list[str]:
+    return [str(tag) for edition in variables.get("edition", []) for tag in edition.get("version", [])]
+
+
+def default_version(variables: dict) -> str | None:
+    versions = declared_versions(variables)
+    return versions[0] if versions else None
+
+
+def version_services(variables: dict, version: str) -> dict | None:
+    """Return the `versionServices` declaration for `version`, if any."""
+    declared = variables.get("versionServices") or {}
+    entry = declared.get(version) if isinstance(declared, dict) else None
+    return entry if isinstance(entry, dict) else None
+
+
+def effective_services(target: Path, variables: dict, version: str, *, schema: dict | None = None) -> dict:
+    """Resolve the service declarations that describe `version`.
+
+    The root `services` describe the root Compose. A declared version may supply
+    its own complete map in `versionServices[<version>]`; it must then ship `versions/<version>/`
+    with `docker-compose.yml` and `.env`. Declarations replace the root map
+    wholesale; there is no merge or fallback.
+    """
+    versions = declared_versions(variables)
+    if versions and version not in versions:
+        raise ValueError(f"Unsupported version {version!r}; allowed: {versions}")
+    declared = version_services(variables, version)
+    if declared is None:
+        return variables["services"]
+    version_dir = target / "versions" / version
+    missing = [name for name in ("docker-compose.yml", ".env") if not (version_dir / name).is_file()]
+    if missing:
+        raise ValueError(f"versionServices[{version!r}] requires versions/{version}/ with "
+                         + " and ".join(missing))
+    schema = schema or load_schema()
+    try:
+        jsonschema.Draft202012Validator({"$defs": schema["$defs"], **schema["properties"]["services"]}).validate(declared)
+    except jsonschema.ValidationError as exc:
+        raise ValueError(f"versionServices[{version!r}]: {exc.message}") from exc
+    return declared
+
+
 def render_instance(
     target: Path,
     *,
@@ -641,7 +702,7 @@ def render_instance(
     profiles: list[str] | None = None,
     existing_secrets: dict[str, str] | None = None,
     host_ip: str = "localhost",
-    network_name: str = "websoft9",
+    network_name: str | None = "websoft9",
     output_dir: Path | None = None,
 ) -> dict:
     """Render instance-specific docker-compose.yml and .env from a V3 app template."""
@@ -683,7 +744,8 @@ def render_instance(
     _, env_map = _parse_env_lines(env_text)
     all_env = _all_template_env(env_map, compose)
 
-    services_spec: dict[str, dict] = variables["services"]
+    services_spec = effective_services(target, variables, selected_version, schema=schema)
+    package_dir = version_dir if version_services(variables, selected_version) is not None else target
     compose_services: dict[str, dict] = compose.setdefault("services", {})
     external_db = external_db or {}
     port_domains = dict(port_domains or {})
@@ -834,7 +896,7 @@ def render_instance(
         if "network_mode" not in c_svc:
             has_networkable_service = True
 
-    if has_networkable_service:
+    if has_networkable_service and network_name is not None:
         nets = compose.setdefault("networks", {})
         if nets is None:
             nets = {}
@@ -940,7 +1002,7 @@ def render_instance(
                     "scheme": "https" if first_scheme in {"https", "wss"} else "http",
                     "domain": eff_url,
                     "require_https": bool(p_item.get("requireHttps") or first_scheme in {"https", "wss"}),
-                    "proxy_config": "src/nginx-proxy.conf" if (target / "src" / "nginx-proxy.conf").is_file() else None,
+                    "proxy_config": "src/nginx-proxy.conf" if (package_dir / "src" / "nginx-proxy.conf").is_file() else None,
                 })
             else:
                 fmt_ip = _format_host_for_url(host_ip)
@@ -1011,7 +1073,10 @@ def render_instance(
             int_prov = next(p for p in providers if p["type"] == "internal")
             drv_meta = db_types[int_prov["driver"]]
             c_svc = compose_services.get(svc_name, {})
-            svc_env = {**current_env, **_service_env_dict(c_svc)}
+            svc_env = dict(current_env)
+            for name, value in _service_env_dict(c_svc).items():
+                reference = PORT_VAR_RE.fullmatch(value)
+                svc_env[name] = current_env.get(reference[1], "") if reference else value
             eff_dbs = svc_spec["databases"] if "databases" in svc_spec else drv_meta["databases"]
             eff_users = svc_spec["users"] if "users" in svc_spec else drv_meta["users"]
 
@@ -1077,7 +1142,6 @@ def render_instance(
             elif param["required"] and not all_env.get(p_name):
                 raise ValueError(f"Required parameter {p_name!r} must be provided")
 
-    active_profiles = set(profiles or [])
     if profiles is not None:
         env_file_updates["COMPOSE_PROFILES"] = ",".join(profiles)
 
@@ -1090,8 +1154,7 @@ def render_instance(
     for svc_name, c_svc in compose_services.items():
         if not isinstance(c_svc, dict):
             continue
-        svc_profiles = set(c_svc.get("profiles") or [])
-        if svc_profiles and not (svc_profiles & active_profiles):
+        if not service_profile_enabled(c_svc, rendered_env_map):
             continue
         img = c_svc.get("image")
         if isinstance(img, str) and img not in active_images:
@@ -1114,6 +1177,45 @@ def render_instance(
         "pruned_services": sorted(pruned_services),
         "proxy_targets": proxy_targets,
     }
+
+
+def stage_instance(
+    source: Path,
+    destination: Path,
+    *,
+    instance_id: str,
+    version: str | None = None,
+    host_ip: str = "localhost",
+    port_overrides: dict[tuple[str, int, str], int | bool] | None = None,
+    existing_secrets: dict[str, str] | None = None,
+    network_name: str | None = None,
+) -> dict:
+    shutil.copytree(source, destination, symlinks=True, dirs_exist_ok=True)
+    for filename in ("docker-compose.yml", ".env"):
+        (destination / filename).unlink(missing_ok=True)
+    rendered = render_instance(source, instance_id=instance_id, version=version, host_ip=host_ip,
+                               port_overrides=port_overrides, existing_secrets=existing_secrets,
+                               network_name=network_name, output_dir=destination)
+    version_dir = source / "versions" / version if version is not None else None
+    if version_dir is not None and version_services(
+        json.loads((destination / "variables.json").read_text(encoding="utf-8")), version
+    ) is not None:
+        metadata_path = destination / "variables.json"
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        metadata["services"] = effective_services(source, metadata, version)
+        metadata.pop("versionServices", None)
+        metadata_path.unlink()
+        metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        instance_src = destination / "src"
+        if instance_src.is_symlink():
+            instance_src.unlink()
+        elif instance_src.is_dir():
+            shutil.rmtree(instance_src)
+        if (version_dir / "src").is_dir():
+            shutil.copytree(version_dir / "src", instance_src, symlinks=True)
+    (destination / ".env").chmod(0o600)
+    (destination / "docker-compose.yml").chmod(0o600)
+    return rendered
 
 
 def _resolve_value_source(source_obj: dict, env: dict[str, str]) -> str:
@@ -1255,6 +1357,7 @@ def import_compose(
                 if proto != "tcp":
                     p_obj["protocol"] = proto
                 p_obj["public"] = is_pub
+                p_obj["usage"] = "web-access" if proto == "tcp" else "unclassified"
                 if proto == "tcp":
                     scheme = "https" if cp in {443, 8443, 9443} else "http"
                     p_obj["endpoints"] = [{"roles": ["web"], "scheme": scheme, "path": "/"}]

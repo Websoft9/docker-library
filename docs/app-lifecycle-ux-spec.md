@@ -10,10 +10,12 @@
 
 ### 1. Entry First
 
-- supported package model: `variables.json.access` is an ordered array of port groups keyed by service, container port and transport; each group carries `id`, `service`, `port`, `public`, optional `requireDomain`/`requireHttps`, optional `rootUrl`/`host`/`mappedPort` native variable lists, and `endpoints`. An empty array means confirmed no network entry, while missing `access` is unknown; see [App Access Spec](app-access-spec.md)
+- supported package model: V3 declares port groups in `services.<service>.ports[]`, identified by the owning service, container port and transport. Each group controls default publishing with `public`, lists `endpoints` and can declare `requireDomain` / `requireHttps` and native-variable `bindings`; see [V3 access declarations](app-package-redesign-spec.md#v3-访问声明)
 - package validation is implemented; this platform UX and instance resolution are separate downstream work
-- missing access blocks package validation and publishing; an unknown legacy record is not a completed migration
+- a verified no-entry V3 package has no port groups; an unknown legacy record is not a completed migration and must not be treated as confirmed no-entry
 - default UI should show the entry, not raw ports
+- Keep route configuration and reachability separate. Show **Configured, not verified** when user-facing reachability has not been checked; a probe from a Docker network does not prove reachability from the user's browser. Show a detected failure separately from an unconfigured route. Offer **Open** only for browser UI endpoints with an effective user-facing URL; for client endpoints, show the appropriate copyable connection address instead.
+- For a declared endpoint with neither a gateway route nor a published host port, keep its purpose visible (for example, WordPress) and show **No browser access configured** with no **Open** action. If the consumer has verified reachability from the indicated Docker network, show **Docker network only** and offer a copyable internal address such as `wordpress-1uy84:80`, labeled with that network. Use the resolved instance-specific service address and container port, not a bare service key or transient container IP. If the target is inactive or unresolved, show its status without an address. This is distinct from an app with no declared endpoints.
 
 ### 2. Ports Are Secondary
 

@@ -15,7 +15,7 @@
 1. Open the app URL; TeamCity shows a maintenance page titled **Confirming TeamCity first start**.
 2. Click **I'm a server administrator, show me the details**, then **Proceed**.
 3. On **Setting up database connection**, choose **MySQL** and use the **Download** button to fetch the JDBC driver (the image does not bundle it). To install it manually, put `mysql-connector-j-*.jar` in the `teamcity_data` volume under `lib/jdbc`, then click **Refresh JDBC drivers**.
-4. Enter the connection details: host `teamcity-mysql`, port `3306`, database `teamcity`, user `teamcity`, password from `W9_POWER_PASSWORD` in `.env`.
+4. Enter the connection details: host `teamcity-mysql`, port `3306`, database `teamcity`, user `teamcity`, and the `MYSQL_PASSWORD` value from `.env`.
 5. Accept the driver license, then create the first administrator account.
 
 ### Build agents

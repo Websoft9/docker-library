@@ -1,6 +1,6 @@
 # Upstream compose reference: https://github.com/apache/superset/blob/6.1.0/docker-compose-non-dev.yml
 
-x-superset-image: &superset-image ${W9_REPO}:${W9_VERSION}
+x-superset-image: &superset-image apache/superset:6.1.0
 x-superset-volumes:
   &superset-volumes # /app/pythonpath_docker will be appended to the PYTHONPATH in the final container
   - ./src/docker:/app/docker
@@ -9,23 +9,21 @@ x-superset-volumes:
 services:
   redis:
     image: redis:7
-    container_name: ${W9_ID}-cache
     restart: unless-stopped
     volumes:
       - redis:/data
 
   db:
-    image: postgres:${W9_DB_VERSION}
-    container_name: ${W9_ID}-postgresql
+    image: postgres:15
     restart: unless-stopped
     environment:
       - POSTGRES_DB=${POSTGRES_DB}
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
       - EXAMPLES_DB=examples
-      - EXAMPLES_HOST=${W9_ID}-postgresql
+      - EXAMPLES_HOST=${EXAMPLES_HOST}
       - EXAMPLES_USER=examples
-      - EXAMPLES_PASSWORD=${W9_POWER_PASSWORD}
+      - EXAMPLES_PASSWORD=${EXAMPLES_PASSWORD}
       - EXAMPLES_PORT=5432
     volumes:
       - postgresql:/var/lib/postgresql/data
@@ -34,7 +32,6 @@ services:
   superset:
     env_file: .env
     image: *superset-image
-    container_name: ${W9_ID}
     restart: unless-stopped
     command: ["/app/docker/docker-bootstrap.sh", "app-gunicorn"]
     ports:
@@ -48,7 +45,6 @@ services:
   superset-init:
     env_file: .env
     image: *superset-image
-    container_name: ${W9_ID}-init
     command: ["/app/docker/docker-init.sh"]
     depends_on:
       db:
@@ -63,7 +59,6 @@ services:
   superset-worker:
     env_file: .env
     image: *superset-image
-    container_name: ${W9_ID}-worker
     command: ["/app/docker/docker-bootstrap.sh", "worker"]
     restart: unless-stopped
     depends_on:
@@ -81,7 +76,6 @@ services:
   superset-worker-beat:
     env_file: .env
     image: *superset-image
-    container_name: ${W9_ID}-worker-beat
     command: ["/app/docker/docker-bootstrap.sh", "beat"]
     restart: unless-stopped
     depends_on:
@@ -99,8 +93,3 @@ volumes:
     external: false
   redis:
     external: false
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

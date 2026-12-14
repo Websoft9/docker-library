@@ -1,8 +1,7 @@
 services:
 
   rundeck:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: rundeck/rundeck:6.2.1
     restart: unless-stopped
     ports:
       - 9001:4440 # Web Console
@@ -12,8 +11,3 @@ services:
 
 volumes:
   rundeck:
-    
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

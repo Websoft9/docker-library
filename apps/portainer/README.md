@@ -14,14 +14,12 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the Portainer admin console.
-2. Try a core feature.
+1. If setup requests a one-time token, read it from the Portainer container logs and enter it in the setup wizard.
+2. Create the first administrator, then sign in and open the local Docker environment.
 
 ### Change Password
 
-1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update the password in `.env` and save.
-3. Rebuild the app.
+Use the signed-in account's settings in Portainer to change the password. Portainer stores the account in its data volume; it is not configured in `.env`.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference

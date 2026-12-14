@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-08
+
+- Fix the web health check to use the container hostname instead of a loopback address that the image does not listen on.
+
+## 2026-12-04
+
+- Migrated to the V3 service schema with instance-specific dependency addresses and a 32-byte encryption key.
+
 ## 2026-11-26
 
 - Split installation guidance into `help.init` (first-start prerequisites) and `help.login` (sign-in steps).

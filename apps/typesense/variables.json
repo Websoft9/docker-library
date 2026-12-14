@@ -21,12 +21,14 @@
   "services": {
     "typesense": {
       "scope": "public",
+      "purpose": "search",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 8108,
+          "usage": "api-access",
           "public": true,
           "endpoints": [
             {
@@ -53,15 +55,6 @@
           "name": "TYPESENSE_API_KEY",
           "generator": "hex",
           "bytes": 16
-        }
-      ]
-    },
-    "docsearch-scraper": {
-      "scope": "none",
-      "bindings": [
-        {
-          "name": "TYPESENSE_HOST",
-          "value": "{service.typesense}"
         }
       ]
     }

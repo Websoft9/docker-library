@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to the V3 service schema without changing the default deployment.
+
 ## 2026-11-26
 
 - Split installation guidance into `help.init` (forced password change on first sign-in) and `help.login` (built-in admin account).

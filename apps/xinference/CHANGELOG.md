@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to the V3 service schema without changing the default GPU image, port, or storage.
+
 ## 2026-11-26
 
 - Removed the empty `help.db` entry; the schema now rejects empty help values.

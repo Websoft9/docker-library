@@ -19,12 +19,14 @@
   "services": {
     "varnish": {
       "scope": "public",
+      "purpose": "http-caching",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 80,
+          "usage": "gateway-traffic",
           "public": true,
           "endpoints": [
             {

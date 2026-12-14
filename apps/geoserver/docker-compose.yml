@@ -1,7 +1,6 @@
 services:
   geoserver:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: docker.osgeo.org/geoserver:3.0.2.1
     restart: unless-stopped
     ports:
       - "9001:8080" # Web UI and OGC services
@@ -9,7 +8,7 @@ services:
     volumes:
       - geoserver_data:/opt/geoserver_data
     healthcheck:
-      test: ["CMD-SHELL", "curl --fail --url \"$$(cat $$CATALINA_HOME/conf/healthcheck_url.txt)\" || exit 1"]
+      test: ["CMD-SHELL", "curl --fail --url \"$$(cat $${CATALINA_HOME}/conf/healthcheck_url.txt)\" || exit 1"]
       interval: 30s
       timeout: 20s
       retries: 5
@@ -17,8 +16,3 @@ services:
 
 volumes:
   geoserver_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

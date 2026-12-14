@@ -1,64 +1,5 @@
 {
   "name": "activemq",
-  "access": [
-    {
-      "id": "admin",
-      "service": "activemq",
-      "port": 8161,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/admin/"
-        }
-      ]
-    },
-    {
-      "id": "amqp",
-      "service": "activemq",
-      "port": 5672,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "mq"
-          ],
-          "scheme": "amqp"
-        }
-      ]
-    },
-    {
-      "id": "openwire",
-      "service": "activemq",
-      "port": 61616,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "mq"
-          ],
-          "scheme": "openwire"
-        }
-      ]
-    },
-    {
-      "id": "stomp",
-      "service": "activemq",
-      "port": 61613,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "mq"
-          ],
-          "scheme": "stomp"
-        }
-      ]
-    }
-  ],
   "trademark": "ActiveMQ",
   "release": true,
   "upstream": {
@@ -79,8 +20,91 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 4
+  },
+  "services": {
+    "activemq": {
+      "scope": "public",
+      "purpose": "message-broker",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8161,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/admin/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "ACTIVEMQ_WEB_USER"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "ACTIVEMQ_WEB_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "port": 5672,
+          "usage": "messaging",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "mq"
+              ],
+              "scheme": "amqp"
+            }
+          ]
+        },
+        {
+          "port": 61616,
+          "usage": "messaging",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "mq"
+              ],
+              "scheme": "openwire"
+            }
+          ]
+        },
+        {
+          "port": 61613,
+          "usage": "messaging",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "mq"
+              ],
+              "scheme": "stomp"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "ACTIVEMQ_WEB_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }

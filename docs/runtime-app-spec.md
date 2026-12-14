@@ -39,7 +39,7 @@ Start:
 - `${APP_DIR}/.w9/start.sh` if present, otherwise the package `start.sh`.
 - The chosen start script must `exec` the server so it becomes PID 1 and receives signals.
 
-Environment available to hooks: `APP_DIR`, the app's native port variable (for example `PORT`), `W9_VERSION`, and any app-specific variables. `W9_HTTP_PORT` is a deprecated alias: runtime templates must expose the native variable and declare the listener through `access[].port`.
+Environment available to hooks: `APP_DIR`, the app's native listener variable (for example `PORT`), and the application variables declared in Compose. If a hook needs a version variable, expose a native variable explicitly and declare `services.<service>.versionEnv` where the V3 renderer owns its value. Declare listeners in `services.<service>.ports[]`; the default edition version comes from `edition[].version[]` and the direct Compose mode uses the image declared in Compose.
 
 ## DATABASE_URL
 

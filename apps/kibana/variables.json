@@ -1,22 +1,5 @@
 {
   "name": "kibana",
-  "access": [
-    {
-      "id": "web",
-      "service": "kibana",
-      "port": 5601,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Kibana",
   "release": true,
   "upstream": {
@@ -35,13 +18,33 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "5"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 5
   },
-  "database": [
-    {
-      "id": "elasticsearch",
+  "services": {
+    "kibana": {
+      "scope": "public",
+      "purpose": "data-visualization",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 5601,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ],
       "providers": [
         {
           "type": "external",
@@ -50,9 +53,12 @@
           ]
         }
       ],
-      "datasource": {
-        "ELASTICSEARCH_HOSTS": "[\"${url}\"]"
-      }
+      "bindings": [
+        {
+          "name": "ELASTICSEARCH_HOSTS",
+          "value": "[\"{url}\"]"
+        }
+      ]
     }
-  ]
+  }
 }

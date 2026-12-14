@@ -1,37 +1,5 @@
 {
   "name": "traefik",
-  "access": [
-    {
-      "id": "admin",
-      "service": "traefik",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/dashboard/"
-        }
-      ]
-    },
-    {
-      "id": "gateway",
-      "service": "traefik",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "gateway"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Traefik",
   "release": true,
   "upstream": {
@@ -52,8 +20,47 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
+  },
+  "services": {
+    "traefik": {
+      "scope": "public",
+      "purpose": "reverse-proxy",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/dashboard/"
+            }
+          ]
+        },
+        {
+          "port": 80,
+          "usage": "gateway-traffic",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "gateway"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

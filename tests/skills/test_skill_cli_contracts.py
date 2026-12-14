@@ -44,6 +44,42 @@ def test_update_assessment_skill_commands_contract(skill_repo_fixture, skill_app
     assert "mysql:$W9_DB_VERSION" in _json_output(drift_result)["dependency_images"]
 
 
+def test_v3_assessment_reports_package_default_images(skill_app_factory):
+    skill_app_factory(
+        "demo",
+        env="MYSQL_VERSION=8.4\n",
+        compose=(
+            "services:\n"
+            "  demo:\n    image: example/demo:1.0\n"
+            "  mysql:\n    image: mysql:${MYSQL_VERSION}\n"
+            "  redis:\n    image: redis:${REDIS_VERSION:-8.2}\n"
+            "  worker:\n    image: example/worker:${WORKER_VERSION}\n"
+        ),
+        variables={
+            "name": "demo",
+            "trademark": "Demo",
+            "edition": [{"dist": "community", "version": ["1.0"]}],
+            "services": {name: {} for name in ("demo", "mysql", "redis", "worker")},
+        },
+        declare_access=False,
+    )
+
+    info = runner.invoke(main.app, ["app-info", "--app", "demo", "--json"])
+    drift = runner.invoke(main.app, ["app-drift", "--app", "demo", "--json"])
+
+    assert info.exit_code == drift.exit_code == 0
+    info_payload = _json_output(info)
+    drift_payload = _json_output(drift)
+    assert info_payload["schema_generation"] == "v3"
+    assert "mysql:${MYSQL_VERSION}" in drift_payload["dependency_images"]
+    assert info_payload["package_images"] == drift_payload["package_images"] == [
+        {"service": "demo", "image": "example/demo:1.0", "resolved_image": "example/demo:1.0"},
+        {"service": "mysql", "image": "mysql:${MYSQL_VERSION}", "resolved_image": "mysql:8.4"},
+        {"service": "redis", "image": "redis:${REDIS_VERSION:-8.2}", "resolved_image": "redis:8.2"},
+        {"service": "worker", "image": "example/worker:${WORKER_VERSION}", "resolved_image": None},
+    ]
+
+
 def test_deploy_validation_and_restore_skill_commands_contract(skill_repo_fixture, skill_app_factory):
     skill_app_factory("demo")
     skill_app_factory("archived-demo", archived=True)

@@ -31,7 +31,7 @@ Websoft9 packages this app from the official [Next.js Docker image](https://gith
 <!-- W9_NOTE_START -->
 The package is a runtime environment for self-hosted Next.js projects, not a finished business application. It uses the official Node image as the runtime and the official `create-next-app` scaffold when the source directory is empty.
 
-`W9_VERSION` tracks the default Next.js framework version used by the scaffold, while `NODE_IMAGE_TAG` controls the underlying Node runtime image tag. The mounted `nextjs_app` volume is the place where users can upload their own project source and keep build output plus the local Next.js filesystem cache.
+`NEXTJS_VERSION` sets the Next.js framework version used by the scaffold, while `NODE_IMAGE_TAG` controls the underlying Node runtime image tag. The mounted `nextjs_app` volume is the place where users can upload their own project source and keep build output plus the local Next.js filesystem cache.
 
 The deploy steps are hook-based. The orchestrator runs `entrypoint.d/*.sh` from the package and then from `${APP_DIR}/.w9/entrypoint.d/`. A user hook with the same name replaces the package hook; a hook with a new name is inserted in filename order. Users can also override the start step with `${APP_DIR}/.w9/start.sh`. Hooks must be idempotent and run as root.
 

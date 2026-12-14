@@ -1,8 +1,7 @@
 services:
 
   xinference:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: xprobe/xinference:v4.0.0
     restart: unless-stopped
     env_file: .env
     command: xinference-local -H 0.0.0.0 --port 9997
@@ -34,5 +33,5 @@ volumes:
 
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true

@@ -17,7 +17,7 @@ trivy fs    --server http://<host>:<port> --token <token> /path/to/project
 trivy repo  --server http://<host>:<port> --token <token> https://github.com/org/repo
 ```
 
-The token is the `W9_LOGIN_PASSWORD` value in `.env` (also shown in the app's **Access** tab).
+The token is the `TRIVY_TOKEN` value in `.env` (also shown in the app's **Access** tab).
 
 #### Vulnerability database
 

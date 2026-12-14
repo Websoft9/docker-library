@@ -1,22 +1,5 @@
 {
   "name": "matomo",
-  "access": [
-    {
-      "id": "web",
-      "service": "matomo",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Matomo",
   "release": true,
   "edition": [
@@ -28,18 +11,44 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "2"
+  "upstream": {
+    "image": "https://hub.docker.com/_/matomo"
   },
-  "database": [
-    {
-      "id": "mysql",
+  "requirements": {
+    "cpu": 1,
+    "memory": 1,
+    "disk": 2
+  },
+  "services": {
+    "matomo": {
+      "scope": "public",
+      "purpose": "web-analytics",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "note": "Complete the web installer to create an administrator account."
+            }
+          ]
+        }
+      ]
+    },
+    "mysql": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mysql",
           "driver": "mysql"
         },
         {
@@ -50,15 +59,24 @@
           ]
         }
       ],
-      "datasource": {
-        "MATOMO_DATABASE_HOST": "${host}",
-        "MATOMO_DATABASE_DBNAME": "${name}",
-        "MATOMO_DATABASE_USERNAME": "${users[*].user}",
-        "MATOMO_DATABASE_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "MATOMO_DATABASE_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "MATOMO_DATABASE_DBNAME",
+          "value": "{database}"
+        },
+        {
+          "name": "MATOMO_DATABASE_USERNAME",
+          "value": "{user}"
+        },
+        {
+          "name": "MATOMO_DATABASE_PASSWORD",
+          "value": "{password}"
+        }
+      ]
     }
-  ],
-  "upstream": {
-    "image": "https://hub.docker.com/_/matomo"
   }
 }

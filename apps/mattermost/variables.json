@@ -1,40 +1,5 @@
 {
   "name": "mattermost",
-  "access": [
-    {
-      "id": "web",
-      "service": "mattermost",
-      "port": 8065,
-      "public": true,
-      "rootUrl": [
-        "MM_SERVICESETTINGS_SITEURL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    },
-    {
-      "id": "calls-tcp",
-      "service": "mattermost",
-      "port": 8443,
-      "public": false,
-      "endpoints": []
-    },
-    {
-      "id": "calls-udp",
-      "service": "mattermost",
-      "port": 8443,
-      "protocol": "udp",
-      "public": false,
-      "endpoints": []
-    }
-  ],
   "trademark": "Mattermost",
   "release": true,
   "upstream": {
@@ -54,17 +19,57 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "8"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 8
   },
-  "database": [
-    {
-      "id": "postgres",
+  "services": {
+    "mattermost": {
+      "scope": "public",
+      "purpose": "team-messaging",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8065,
+          "usage": "web-access",
+          "public": true,
+          "bindings": [
+            {
+              "name": "MM_SERVICESETTINGS_SITEURL",
+              "value": "{url}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "note": "Create the first administrator account in the web interface."
+            }
+          ]
+        },
+        {
+          "port": 8443,
+          "usage": "calls-media",
+          "public": false
+        },
+        {
+          "port": 8443,
+          "usage": "calls-media",
+          "protocol": "udp",
+          "public": false
+        }
+      ]
+    },
+    "postgres": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "postgres",
           "driver": "postgresql"
         },
         {
@@ -74,19 +79,12 @@
           ]
         }
       ],
-      "users": [
+      "bindings": [
         {
-          "user": "${POSTGRES_USER}",
-          "password": "${W9_RCODE}",
-          "usage": [
-            "application",
-            "administration"
-          ]
+          "name": "MM_SQLSETTINGS_DATASOURCE",
+          "value": "{url}?sslmode=disable&connect_timeout=10"
         }
-      ],
-      "datasource": {
-        "MM_SQLSETTINGS_DATASOURCE": "${url}?sslmode=disable&connect_timeout=10"
-      }
+      ]
     }
-  ]
+  }
 }

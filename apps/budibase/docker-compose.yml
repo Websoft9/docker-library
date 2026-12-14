@@ -1,12 +1,11 @@
 services:
   app-service:
     restart: unless-stopped
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-bbapps
+    image: budibase/apps:latest
     env_file: .env
     environment:
       SELF_HOSTED: 1
-      COUCH_DB_URL: http://${COUCH_DB_USER}:${COUCH_DB_PASSWORD}@${W9_ID}-couchdb:5984
+      COUCH_DB_URL: http://${COUCH_DB_USER}:${COUCH_DB_PASSWORD}@couchdb-service:5984
       WORKER_URL: http://worker-service:4003
       MINIO_URL: http://minio-service:9000
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
@@ -38,8 +37,7 @@ services:
 
   worker-service:
     restart: unless-stopped
-    image: budibase/worker:${W9_VERSION}
-    container_name: ${W9_ID}-bbworker
+    image: budibase/worker:latest
     env_file: .env
     environment:
       SELF_HOSTED: 1
@@ -70,7 +68,6 @@ services:
 
   minio-service:
     restart: unless-stopped
-    container_name: ${W9_ID}-minio
     image: budibase/minio:final
     volumes:
       - minio_data:/data
@@ -89,8 +86,7 @@ services:
     restart: unless-stopped
     ports:
       - "9009:10000" # Web Console
-    container_name: ${W9_ID}
-    image: budibase/proxy:${W9_VERSION}
+    image: budibase/proxy:latest
     env_file: .env
     environment:
       - PROXY_RATE_LIMIT_WEBHOOKS_PER_SECOND=10
@@ -108,7 +104,6 @@ services:
 
   couchdb-service:
     restart: unless-stopped
-    container_name: ${W9_ID}-couchdb
     image: budibase/database:2.1.0
     env_file: .env
     environment:
@@ -122,7 +117,6 @@ services:
   redis-service:
     restart: unless-stopped
     image: redis
-    container_name: ${W9_ID}-redis
     command: redis-server --requirepass ${REDIS_PASSWORD}
     volumes:
       - redis_data:/data
@@ -130,7 +124,6 @@ services:
   litellm-service:
     restart: unless-stopped
     image: docker.io/litellm/litellm:main-v1.83.10-stable.patch.3
-    container_name: ${W9_ID}-litellm
     env_file: .env
     volumes:
       - ./src/litellm_config.yaml:/app/config.yaml
@@ -152,8 +145,7 @@ services:
 
   litellm-db:
     restart: unless-stopped
-    image: postgres:${W9_DB_VERSION}
-    container_name: ${W9_ID}-litellm-db
+    image: postgres:16
     env_file: .env
     environment:
       POSTGRES_DB: ${LITELLM_DB_NAME}
@@ -178,8 +170,3 @@ volumes:
     driver: local
   litellm_data:
     driver: local
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

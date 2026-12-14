@@ -19,12 +19,14 @@
   "services": {
     "phpmyadmin": {
       "scope": "public",
+      "purpose": "database-administration",
       "image": {
         "tagFrom": "edition"
       },
       "ports": [
         {
           "port": 80,
+          "usage": "web-access",
           "public": true,
           "endpoints": [
             {

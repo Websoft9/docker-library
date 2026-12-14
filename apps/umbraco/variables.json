@@ -1,25 +1,5 @@
 {
   "name": "umbraco",
-  "access": [
-    {
-      "id": "admin",
-      "service": "umbraco",
-      "port": 8443,
-      "public": true,
-      "rootUrl": [
-        "UMBRACO_APPLICATION_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "https",
-          "path": "/umbraco/"
-        }
-      ]
-    }
-  ],
   "trademark": "Umbraco",
   "release": true,
   "upstream": {
@@ -39,18 +19,60 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "4"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 4
   },
-  "credentials": {},
-  "env": {
-    "first_startup_only": [
-      "W9_LOGIN_USER",
-      "W9_LOGIN_PASSWORD"
-    ]
-  },
-  "help": {
-    "db": "Bundled SQLite database; the administrator account is created on first start."
+  "services": {
+    "umbraco": {
+      "scope": "public",
+      "purpose": "content-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8443,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "https",
+              "path": "/umbraco/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "Umbraco__CMS__Unattended__UnattendedUserEmail"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "Umbraco__CMS__Unattended__UnattendedUserPassword"
+                  },
+                  "note": "The account is created on first startup only."
+                }
+              ]
+            }
+          ],
+          "bindings": [
+            {
+              "name": "UMBRACO_APPLICATION_URL",
+              "value": "{url}"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "Umbraco__CMS__Unattended__UnattendedUserPassword",
+          "generator": "password"
+        }
+      ],
+      "note": "Uses the bundled SQLite database."
+    }
   }
 }

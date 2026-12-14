@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-09
+
+- Pin the official OSGeo image to `3.0.2.1` (GeoServer 3.0.2), replacing the `3.0.x` nightly build.
+
+## 2026-12-04
+
+- Use service-centric metadata for the admin and REST endpoints, native credentials, and proxy base URL binding.
+
 ## 2026-11-17
 
 - Migrated `access` to the V2 port-group array and removed deprecated `W9_*` port/URL aliases in `.env` and `docker-compose.yml`.

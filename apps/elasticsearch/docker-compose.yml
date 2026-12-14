@@ -6,8 +6,7 @@ version: '3.8'
 
 services:
   elasticsearch:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.5
     restart: unless-stopped
     cpu_percent: 80
     mem_limit: 4g
@@ -20,6 +19,7 @@ services:
         hard: 4096
     volumes:
       - elasticsearch:/usr/share/elasticsearch/data
+      - elasticsearch-config:/usr/share/elasticsearch/config
     ports:
       - 9200:9200 # api
       #- 9300:9300  # cluster
@@ -32,8 +32,4 @@ services:
 
 volumes:
   elasticsearch:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
+  elasticsearch-config:

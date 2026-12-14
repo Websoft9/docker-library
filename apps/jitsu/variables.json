@@ -1,40 +1,5 @@
 {
   "name": "jitsu",
-  "access": [
-    {
-      "id": "web",
-      "service": "console",
-      "port": 3000,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    },
-    {
-      "id": "api",
-      "service": "ingest",
-      "port": 3049,
-      "public": true,
-      "rootUrl": [
-        "JITSU_INGEST_PUBLIC_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Jitsu",
   "release": true,
   "upstream": {
@@ -54,69 +19,188 @@
     {
       "dist": "community",
       "version": [
-        "2.15"
+        "2.11.0"
       ]
     }
   ],
   "requirements": {
-    "cpu": "4",
-    "memory": "8",
-    "disk": "20"
+    "cpu": 4,
+    "memory": 8,
+    "disk": 20
   },
-  "database": [
-    {
-      "id": "postgres",
+  "services": {
+    "postgres": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "postgres",
           "driver": "postgresql"
         }
       ],
-      "name": [
-        "postgres"
+      "users": [
+        {
+          "user": {
+            "source": "literal",
+            "value": "postgres"
+          },
+          "password": {
+            "source": "env",
+            "value": "JITSU_POSTGRES_PASSWORD"
+          }
+        }
       ]
     },
-    {
-      "id": "mongodb",
+    "mongodb": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mongodb",
           "driver": "mongodb"
         }
       ],
-      "name": [
-        "admin"
+      "users": [
+        {
+          "user": {
+            "source": "literal",
+            "value": "admin"
+          },
+          "password": {
+            "source": "env",
+            "value": "JITSU_POSTGRES_PASSWORD"
+          }
+        }
       ]
     },
-    {
-      "id": "clickhouse",
+    "clickhouse": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "clickhouse",
           "driver": "clickhouse"
+        }
+      ],
+      "users": [
+        {
+          "user": {
+            "source": "literal",
+            "value": "default"
+          },
+          "password": {
+            "source": "env",
+            "value": "JITSU_POSTGRES_PASSWORD"
+          }
+        }
+      ]
+    },
+    "redpanda": {
+      "scope": "internal",
+      "purpose": "message-broker"
+    },
+    "console": {
+      "scope": "public",
+      "purpose": "administration-console",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 3000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "SEED_USER_EMAIL"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "SEED_USER_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "JITSU_CONSOLE_TOKEN",
+          "generator": "secretKey"
+        },
+        {
+          "name": "JITSU_BULKER_TOKEN",
+          "generator": "secretKey"
+        },
+        {
+          "name": "JITSU_ROTOR_TOKEN",
+          "generator": "secretKey"
+        },
+        {
+          "name": "JITSU_JWT_SECRET",
+          "generator": "secretKey"
+        },
+        {
+          "name": "JITSU_EE_API_TOKEN",
+          "generator": "secretKey"
+        },
+        {
+          "name": "SEED_USER_PASSWORD",
+          "generator": "password"
+        }
+      ],
+      "note": "Jitsu core mode bundles PostgreSQL 14, MongoDB 7.0, ClickHouse 26.8, and Redpanda v26.2.2. Database metadata describes known internal stores only; this package does not offer external databases. Full functions, profile builders, and connector syncs still require Kubernetes upstream."
+    },
+    "bulker": {
+      "scope": "internal",
+      "purpose": "batch-data-loading",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "rotor": {
+      "scope": "internal",
+      "purpose": "event-processing",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "ingest": {
+      "scope": "public",
+      "purpose": "event-ingestion",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 3049,
+          "usage": "api-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ],
+          "bindings": [
+            {
+              "name": "JITSU_INGEST_PUBLIC_URL",
+              "value": "{url}"
+            }
+          ]
         }
       ]
     }
-  ],
-  "credentials": {},
-  "env": {
-    "first_startup_only": [
-      "W9_LOGIN_USER",
-      "W9_LOGIN_PASSWORD",
-      "W9_POWER_PASSWORD"
-    ],
-    "secrets": [
-      "JITSU_CONSOLE_TOKEN",
-      "JITSU_BULKER_TOKEN",
-      "JITSU_ROTOR_TOKEN",
-      "JITSU_JWT_SECRET",
-      "JITSU_EE_API_TOKEN"
-    ]
-  },
-  "help": {
-    "db": "Jitsu core mode bundles PostgreSQL 14, MongoDB 7.0, ClickHouse 26.8, and Redpanda v26.2.2. Database metadata describes known internal stores only; this package does not offer external databases. Full functions, profile builders, and connector syncs still require Kubernetes upstream."
   }
 }

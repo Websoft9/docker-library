@@ -5,6 +5,83 @@ import pytest
 from libs import sources
 
 
+@pytest.mark.parametrize("release_tag, draft, prerelease, found", [
+    ("v4.2.2", False, False, True),
+    ("v4.3.0", False, False, False),
+    ("v4.2.2", True, False, False),
+    ("v4.2.2", False, True, False),
+])
+def test_github_patch_notes_require_matching_stable_release(monkeypatch, release_tag, draft, prerelease, found):
+    calls = []
+
+    def get_json(url, *, timeout):
+        calls.append(url)
+        assert timeout == (2, 2)
+        if url.endswith("/4.2.2"):
+            return None, None, "not found"
+        return {"tag_name": release_tag, "draft": draft, "prerelease": prerelease, "body": "- Fix CVE-2026-1234"}, None, None
+
+    monkeypatch.setattr(sources, "get_json_with_fallback", get_json)
+    releases = "https://github.com/owner/repo/releases"
+    assert sources.github_patch_notes(releases, "4.2") is None
+    assert calls == []
+    result = sources.github_patch_notes(releases, "4.2.2")
+    assert calls == [f"https://api.github.com/repos/owner/repo/releases/tags/{tag}" for tag in ("4.2.2", "v4.2.2")]
+    assert result == (("- Fix CVE-2026-1234", f"{releases}/tag/v4.2.2") if found else None)
+
+
+def test_detect_source_type_recognizes_github_tree_as_dirs():
+    url = "https://github.com/oracle/docker-images/tree/main/OracleDatabase/SingleInstance/dockerfiles"
+    assert sources.detect_source_type(url) == "github-dirs"
+    assert sources.detect_source_type("https://github.com/owner/repo/releases") == "github-releases"
+    assert sources.detect_source_type("https://github.com/owner/repo") == "github-tags"
+
+
+def test_github_dirs_lists_directory_names_as_versions(monkeypatch):
+    calls = []
+
+    def fake_get_json(url, params=None):
+        calls.append((url, params))
+        return ([
+            {"name": "19.3.0", "type": "dir"},
+            {"name": "21.3.0", "type": "dir"},
+            {"name": "23.26.0", "type": "dir"},
+            {"name": "buildContainerImage.sh", "type": "file"},
+        ], None)
+
+    monkeypatch.setattr(sources, "_get_json", fake_get_json)
+    url = "https://github.com/oracle/docker-images/tree/main/OracleDatabase/SingleInstance/dockerfiles"
+
+    latest, error = sources.fetch_candidates("github-dirs", url, "19.3.0", page_size=100, candidate_limit=3)
+
+    assert error is None
+    assert calls == [("https://api.github.com/repos/oracle/docker-images/contents/OracleDatabase/SingleInstance/dockerfiles",
+                      {"ref": "main"})]
+    assert [item["version"] for item in latest["candidates"]] == ["23.26.0", "21.3.0"]
+    assert all(item["image_status"] == "unverified" for item in latest["candidates"])
+
+
+def test_github_dirs_skips_registry_verification(monkeypatch):
+    def fake_get_json(url, params=None):
+        assert "api.github.com" in url
+        return ([{"name": "23.26.0", "type": "dir"}], None)
+
+    monkeypatch.setattr(sources, "_get_json", fake_get_json)
+    monkeypatch.setattr(sources, "_fetch_registry_v2",
+                        lambda *args, **kwargs: pytest.fail("registry must not be queried"))
+
+    latest, error = sources.fetch_verified_candidates(
+        "registry", "https://container-registry.oracle.com/database/enterprise",
+        "github-dirs",
+        "https://github.com/oracle/docker-images/tree/main/OracleDatabase/SingleInstance/dockerfiles",
+        "21.3.0",
+        candidate_limit=1,
+    )
+
+    assert error is None
+    assert latest == {"version": "23.26.0", "last_updated": "", "image_status": "unverified"}
+
+
 def test_fetch_dockerhub_queries_current_and_future_major(monkeypatch):
     calls: list[str | None] = []
 
@@ -206,6 +283,24 @@ def test_verified_alternatives_exclude_unavailable_releases(monkeypatch):
     assert [item["version"] for item in result["candidates"]] == ["1.3", "1.2", "1.1"]
 
 
+def test_fetch_verified_candidates_keeps_newest_exact_tag_and_default_line(monkeypatch):
+    monkeypatch.setattr(sources, "_github_tags_raw", lambda *args: ([
+        {"name": tag, "last_updated": ""} for tag in ["1.5.4", "1.4.4", "1.3.4", "1.2.9"]
+    ], None))
+    monkeypatch.setattr(sources, "_dockerhub_verify", lambda url, tag, page_size: {
+        "version": tag, "last_updated": "",
+    })
+
+    result, error = sources.fetch_verified_candidates(
+        "dockerhub-tags", "https://hub.docker.com/r/org/demo", "github-tags",
+        "https://github.com/org/demo", "1.2", candidate_limit=3,
+    )
+
+    assert error is None
+    assert result["version"] == "1.5.4"
+    assert [item["version"] for item in result["candidates"]] == ["1.5.4", "1.5", "1.2.9"]
+
+
 def test_fetch_verified_candidates_skips_minor_tag_equal_to_current(monkeypatch):
     monkeypatch.setattr(
         sources,
@@ -263,7 +358,7 @@ def test_fetch_ecr_public_uses_paginated_tags(monkeypatch):
     )
 
     assert error is None
-    assert latest == {"version": "18.11", "last_updated": ""}
+    assert latest == {"version": "18.11.7", "last_updated": ""}
     assert calls == [None, "https://public.ecr.aws/next"]
 
 

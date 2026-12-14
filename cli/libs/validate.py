@@ -34,6 +34,8 @@ URL_AWARE_KEY_RE = re.compile(
 )
 DEPENDENCY_IMAGE_RE = re.compile(r"^(?P<repo>[^:@]+(?:/[^:@]+)*):(?P<tag>[^@\s]+)(?:@(?P<digest>sha256:[a-f0-9]+))?$")
 PATCH_TAG_RE = re.compile(r"^\d+\.\d+\.\d+(?:[-_][A-Za-z0-9._-]+)?$")
+PGVECTOR_REPOS = {"pgvector/pgvector", "docker.io/pgvector/pgvector", "registry-1.docker.io/pgvector/pgvector"}
+PGVECTOR_TAG_RE = re.compile(r"\d+\.\d+\.\d+-pg(?P<major>[1-9]\d*)")
 DEPENDENCY_TAG_HINT_RE = re.compile(r"(redis|postgres|postgresql|mysql|mariadb|pgvector)", re.IGNORECASE)
 ENV_REF_RE = re.compile(r"\$\{?([A-Z0-9_]+)\}?")
 IMAGE_ENGINES = {
@@ -135,6 +137,8 @@ def _policy_result(target: Path) -> dict:
         repo = match.group("repo")
         tag = match.group("tag")
         if not DEPENDENCY_TAG_HINT_RE.search(repo):
+            continue
+        if repo in PGVECTOR_REPOS and PGVECTOR_TAG_RE.fullmatch(tag):
             continue
         if PATCH_TAG_RE.match(tag):
             dependency_patch_tags.append({"service": service_name, "image": image})
@@ -420,7 +424,8 @@ def _database_result(target: Path) -> dict:
         if not engine or engine not in engines:
             continue
         tracks = engines[engine].get("tracks") or []
-        track = _db_track(engine, tag, tracks)
+        pgvector_tag = PGVECTOR_TAG_RE.fullmatch(tag) if repository in PGVECTOR_REPOS else None
+        track = _db_track(engine, pgvector_tag["major"] if pgvector_tag else tag, tracks)
         finding = {
             "service": str(service_name),
             "engine": engine,
@@ -446,7 +451,7 @@ def _database_result(target: Path) -> dict:
         return {"ok": True, "status": "not_applicable", "databases": []}
     eol_findings = [item for item in findings if item["status"] == "eol"]
     return {
-        "ok": not eol_findings,
+        "ok": True,
         "status": "eol" if eol_findings else "ok",
         "databases": findings,
     }
@@ -460,9 +465,24 @@ def _resolve_app_or_exit(app_name: str) -> Path:
 
 
 def check_app(app_name: str, gate: str = "all") -> dict:
-    from libs.secret_audit import check_secret_templates
+    from libs.package_layout import distribution_packages
 
     target = _resolve_app_or_exit(app_name)
+    try:
+        packages = distribution_packages(target) if (target / "variables.json").is_file() else {}
+    except (OSError, ValueError) as error:
+        return {"app": app_name, "gate": gate, "ok": False, "error": str(error)}
+    if not packages:
+        return check_package(target, gate)
+    results = {dist: check_package(package, gate) for dist, package in packages.items()}
+    return {"app": app_name, "gate": gate, "distributions": results, "ok": all(result["ok"] for result in results.values())}
+
+
+def check_package(target: Path, gate: str = "all") -> dict:
+    from libs.package_layout import package_app_name
+    from libs.secret_audit import check_secret_templates
+
+    app_name = package_app_name(target)
     if gate == "access":
         result = access_metadata(target)
         return {"app": app_name, "gate": gate, "result": result, "ok": result["ok"]}

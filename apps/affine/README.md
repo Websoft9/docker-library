@@ -57,7 +57,7 @@ Supported versions: 0.27.4.
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
 
 
-Note: `W9_POWER_PASSWORD` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
+`POSTGRES_PASSWORD` initializes the bundled database on an empty data volume. For an existing database, rotate the database password and update the application connection together.
 
 
 ### Configuration Files

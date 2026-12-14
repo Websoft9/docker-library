@@ -1,26 +1,5 @@
 {
   "name": "teleport",
-  "access": [
-    {
-      "id": "web",
-      "service": "teleport",
-      "port": 3080,
-      "public": true,
-      "requireDomain": false,
-      "host": [
-        "TELEPORT_PUBLIC_HOST"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "https",
-          "path": "/web/"
-        }
-      ]
-    }
-  ],
   "trademark": "Teleport",
   "release": true,
   "upstream": {
@@ -39,8 +18,63 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 1
+  },
+  "services": {
+    "teleport": {
+      "scope": "public",
+      "purpose": "infrastructure-access",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 3080,
+          "usage": "web-access",
+          "public": true,
+          "requireDomain": false,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "https",
+              "path": "/web/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "TELEPORT_ADMIN_USER"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "TELEPORT_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ],
+          "bindings": [
+            {
+              "name": "TELEPORT_PUBLIC_HOST",
+              "value": "{host}"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "TELEPORT_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    },
+    "teleport-init": {
+      "scope": "none",
+      "purpose": "platform-initialization"
+    }
   }
 }

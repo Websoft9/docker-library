@@ -1,5 +1,5 @@
 optional:
   - id: console-login
-    type: http-basic
-    path: /
-    expect_status: 200
+    type: script
+    script: check.sh
+    level: core

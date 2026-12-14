@@ -1,8 +1,7 @@
 services:
 
   jihu:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: "${W9_ID}"
+    image: registry.gitlab.cn/omnibus/gitlab-jh:19.4.1
     logging:
       driver: "json-file"
       options:
@@ -16,7 +15,7 @@ services:
         nginx['listen_port'] = 80
         nginx['listen_https'] = false
         gitlab_rails['gitlab_shell_ssh_port'] = ${GITLAB_SSH_PORT}
-        gitlab_rails['initial_root_password'] = '${W9_LOGIN_PASSWORD}'
+        gitlab_rails['initial_root_password'] = '${GITLAB_ROOT_PASSWORD}'
         # Add any other gitlab.rb configuration here, each on its own line
     shm_size: '256m'
     restart: unless-stopped
@@ -30,7 +29,6 @@ services:
 
   runner:
     image: gitlab/gitlab-runner:latest
-    container_name: ${W9_ID}-runner
     restart: unless-stopped
     profiles:
       - runner
@@ -41,7 +39,7 @@ services:
 
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true
 
 volumes:

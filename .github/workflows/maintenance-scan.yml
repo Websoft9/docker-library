@@ -159,15 +159,20 @@ jobs:
               for item in items:
                   latest = item.get("latest_version")
                   latest_version = latest.get("version") if isinstance(latest, dict) else "n/a"
-                  current = ", ".join(
-                      value for value in (item.get("current_version") or [])
-                      if str(value).lower() != "latest"
-                  )
-                  status = item.get("version_status") or item.get("error") or "planned"
+                    current = ", ".join(map(str, item.get("current_version") or []))
+                    status = item.get("error") or item.get("version_status") or "planned"
                   print(f"| {item['name']} | {current} | {latest_version} | {status} |")
           else:
               print("No apps are due in this run.")
           PY
+
+      - name: Upload full scan report
+        if: steps.scan.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: maintenance-scan-${{ github.run_attempt }}
+          path: scan.json
+          if-no-files-found: error
 
       - name: Create scan review issue
         if: steps.scan.outcome == 'success' && inputs.plan_only != true
@@ -186,33 +191,41 @@ jobs:
             --run-url "$RUN_URL" \
             --scan-date "$scan_date" > review-issue.json
 
-          python - <<'PY' > review-title.txt
-          import json
-          print(json.load(open("review-issue.json"))["title"])
-          PY
-          title=$(cat review-title.txt)
-
-          gh api --paginate --slurp "repos/$REPO/issues?state=open&per_page=100&sort=created&direction=desc" > recent-issues.json
-          existing=$(python - <<'PY'
-          import json
-          title = open("review-title.txt").read().strip()
-          pages = json.load(open("recent-issues.json"))
-          issues = [item for page in pages for item in (page if isinstance(page, list) else [page])]
-          match = next((item for item in issues if "pull_request" not in item and item.get("title") == title), None)
-          print(match["number"] if match else "")
-          PY
-          )
+          existing=""
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ]; then
+            existing=$(gh api --paginate --slurp "repos/$REPO/issues?state=all&per_page=100&sort=created&direction=desc" \
+              | jq -r --arg suffix "(run $RUN_ID)" --arg marker "<!-- libs:scan-run-id:$RUN_ID -->" \
+                '[.[][] | select(has("pull_request") | not) | select(.user.login == "github-actions[bot]") | select((.title | endswith($suffix)) or ((.body // "") | contains($marker)))][0].number // empty')
+          fi
           if [ -n "$existing" ]; then
             issue_number="$existing"
-            gh api --method PATCH "repos/$REPO/issues/$issue_number" --input review-issue.json >/dev/null
-            echo "Reusing scan review issue #$issue_number"
-          else
-            gh api --method POST "repos/$REPO/issues" --input review-issue.json > created-issue.json
-            issue_number=$(python -c 'import json; print(json.load(open("created-issue.json"))["number"])')
+            echo "Leaving existing scan review issue #$issue_number unchanged"
+          elif jq -e '.selectable_actions > 0' review-issue.json >/dev/null; then
+            issue_number=$(jq '{title,body}' review-issue.json \
+              | gh api --method POST "repos/$REPO/issues" --input - --jq .number)
             echo "Created scan review issue #$issue_number"
+          else
+            echo "No selectable actions; see the full scan report."
+            exit 0
           fi
           echo "- Owner review: https://github.com/$REPO/issues/$issue_number" >> "$GITHUB_STEP_SUMMARY"
           echo "number=$issue_number" >> "$GITHUB_OUTPUT"
+
+          trusted=$(gh api --paginate --slurp "repos/$REPO/issues/$issue_number/comments?per_page=100" \
+            | jq -r 'any(.[][]; .user.login == "github-actions[bot]" and (.body | startswith("<!-- libs:trusted-version-scan -->")))')
+          if [ "$trusted" != true ]; then
+            snapshot=$(jq -er '.body | split("\n")[] | select(startswith("<!-- libs:scan-review-data:"))' review-issue.json)
+            if [ -n "$existing" ]; then
+              existing_snapshot=$(gh api "repos/$REPO/issues/$issue_number" \
+                --jq '.body | split("\n")[] | select(startswith("<!-- libs:scan-review-data:"))')
+              if [ "$existing_snapshot" != "$snapshot" ]; then
+                echo "::warning::Existing review has no matching trusted snapshot; leave it unchanged and run a new scan if approval is needed."
+                exit 0
+              fi
+            fi
+            jq -n --arg snapshot "$snapshot" '{body: ("<!-- libs:trusted-version-scan -->\n" + $snapshot)}' \
+              | gh api --method POST "repos/$REPO/issues/$issue_number/comments" --input - >/dev/null
+          fi
 
       - name: Write updated scan state
         if: always() && steps.scan.outcome == 'success' && inputs.plan_only != true && hashFiles('next.json') != ''
@@ -265,17 +278,22 @@ jobs:
           python - <<'PY' > wecom-scan.md
           import json
           import os
+          import sys
+
+          sys.path.insert(0, "ci/scripts")
+          from maintenance_scan_review import selectable_apps
 
           items = json.load(open("scan.json", encoding="utf-8"))
 
           def names(predicate):
               return [item["name"] for item in items if predicate(item)]
 
-          updates = names(lambda item: item.get("version_status") == "update-available")
+          actions = selectable_apps(items)
+          candidates = names(lambda item: item.get("latest_candidates") and item["name"] not in actions)
           covered = names(lambda item: item.get("version_status") == "covered-by-current-minor-tag")
           undetermined = sorted(set(
               names(lambda item: item.get("version_status") == "unavailable")
-              + names(lambda item: not item.get("version_status") and bool(item.get("error")))
+              + names(lambda item: bool(item.get("error")))
           ))
           up_to_date = names(lambda item: item.get("version_status") == "up-to-date")
 
@@ -286,7 +304,8 @@ jobs:
               f"# Maintenance scan {os.environ['SCAN_DATE']}",
               f"> Run: [{os.environ['RUN_ID']}]({os.environ['RUN_URL']})",
               f"> Scanned: {len(items)}",
-              line("Updates", updates),
+              line("Available for approval", actions),
+              line("Candidates without a recommendation", candidates),
               line("Covered", covered),
               line("Undetermined", undetermined),
               f"> Up to date: {len(up_to_date)}",

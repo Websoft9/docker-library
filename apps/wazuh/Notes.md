@@ -10,7 +10,7 @@
 
 ## Version coupling
 
-The manager, indexer and dashboard images must always share the same version. `W9_VERSION` drives
+The manager, indexer and dashboard images must always share the same version. the selected edition drives
 all three images and the `CERT_TOOL_VERSION` used by the certificate generator (`4.14` for the
 `4.14.x` line). Update them together.
 
@@ -61,8 +61,8 @@ If a deployment is interrupted and the dashboard reports
 and restart the dashboard:
 
 ```bash
-docker exec ${W9_ID}-indexer curl -k -s -u admin:${W9_LOGIN_PASSWORD} -X DELETE https://localhost:9200/.kibana_1
-docker restart ${W9_ID}
+docker compose exec wazuh.indexer curl -k -s -u admin:${WAZUH_ADMIN_PASSWORD} -X DELETE https://localhost:9200/.kibana_1
+docker compose restart wazuh.dashboard
 ```
 
 ## Multi-instance isolation
@@ -73,20 +73,25 @@ network these names collide with any other Wazuh instance, causing clients to re
 indexer/manager and fail with `SSLHandshakeException (unknown_ca)`.
 
 To keep instances isolated, the manager, indexer and dashboard join a per-instance private bridge
-network `${W9_ID}-internal`; only the dashboard is also attached to `websoft9` for platform access.
+network `<project>-internal`; only the dashboard is also attached to `websoft9` for platform access.
 Keep it this way: dropping the private network reintroduces the collision. `hostname` alone cannot
 fix it because Compose always registers the service name as a network alias.
 
 ## Credentials
 
-- Dashboard login: `admin` / `SecretPassword` (`W9_LOGIN_USER` / `W9_LOGIN_PASSWORD`).
+- Dashboard login: `admin` / `SecretPassword` (`WAZUH_ADMIN_USERNAME` / `WAZUH_ADMIN_PASSWORD`).
 - The password is defined by the bcrypt hash in `src/internal_users.yml`, which the indexer loads
-  only when it initializes a fresh security index. Changing `W9_LOGIN_PASSWORD` in `.env` does not
+  only when it initializes a fresh security index. Changing `WAZUH_ADMIN_PASSWORD` in `.env` does not
   rewrite an existing deployment.
+- For a new deployment with an empty Indexer volume, set `WAZUH_INIT_INDEXER_CREDENTIALS=true` in
+  the protected instance `.env`, set `INDEXER_PASSWORD` and `WAZUH_ADMIN_PASSWORD` to the same
+  chosen password, and set `DASHBOARD_PASSWORD` to a separate password. The wrapper initializes
+  the `admin` and `kibanaserver` hashes from those values. It does not configure `API_PASSWORD`.
+  Back up the instance `.env`; recreating the container with a nonempty volume does not rotate passwords.
 - Internal service accounts keep the upstream defaults: `kibanaserver`/`kibanaserver` and
-  `wazuh-wui`/`MyS3cr37P450r.*-`.
-- Rotate credentials with the Wazuh `wazuh-passwords-tool.sh` inside the manager, or by recreating
-  the stack with an updated `src/internal_users.yml` hash.
+  `wazuh-wui`/`MyS3cr37P450r.*-` unless configured separately.
+- For an initialized volume, use the [upstream Docker password change procedure](https://documentation.wazuh.com/current/deployment-options/docker/changing-default-password.html)
+  and update all consumers together. Recreating the stack with a changed users file does not rotate passwords.
 
 ## Ports
 
