@@ -1,8 +1,12 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to the V3 service schema with instance-specific etcd and MinIO addresses, preserving volume initialization and port defaults.
+
 ## 2026-11-20
 
-- Set the `metrics` port group (container `9091`, metrics/WebUI) to `public: false` per `docs/app-access-spec.md` section 4.2, so only the `19530` gRPC endpoint is published by default. The upstream compose port mappings are left unchanged.
+- Set the `metrics` port group (container `9091`, metrics/WebUI) to `public: false` per the V3 minimum-exposure policy in `docs/app-package-redesign-spec.md`, so only the `19530` gRPC endpoint is published by default. The upstream compose port mappings are left unchanged.
 
 ## 2026-11-17
 

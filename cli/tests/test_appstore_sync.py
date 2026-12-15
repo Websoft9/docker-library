@@ -139,6 +139,10 @@ def test_appstore_sync_cli_contract_progress_to_stderr(monkeypatch):
 
 def test_sync_app_dir_scp_to_staging_then_docker_cp(repo_fixture, app_factory, monkeypatch):
     app_factory("demo")
+    source = repo_fixture / "apps" / "demo"
+    test_file = source / "tests" / "cases.yml"
+    test_file.parent.mkdir()
+    test_file.write_text("optional: []\n", encoding="utf-8")
     calls = []
     secret_path = repo_fixture / ".secrets" / "ssh" / "default.pem"
     secret_path.parent.mkdir(parents=True, exist_ok=True)
@@ -146,6 +150,11 @@ def test_sync_app_dir_scp_to_staging_then_docker_cp(repo_fixture, app_factory, m
 
     def fake_run(command, *, progress=None, verbose=False):
         calls.append(command)
+        if command[0] == "scp":
+            staged = next(Path(arg) for arg in command if arg.endswith("/demo"))
+            assert staged != source
+            assert (staged / "docker-compose.yml").is_file()
+            assert not (staged / "tests").exists()
         return ""
 
     monkeypatch.setattr(appstore_sync, "_run", fake_run)
@@ -168,7 +177,7 @@ def test_sync_app_dir_scp_to_staging_then_docker_cp(repo_fixture, app_factory, m
 
     scp_call = calls[1]
     assert scp_call[0] == "scp"
-    assert any(arg.endswith("/apps/demo") for arg in scp_call)
+    assert test_file.is_file()
     assert scp_call[-1] == "root@1.2.3.4:/tmp/websoft9-appstore-staging-demo/"
 
     apply_ssh = " ".join(calls[2])
@@ -531,6 +540,26 @@ def test_sync_app_dir_version_override_applies_only_to_staged_copy(repo_fixture,
 
     assert captured["env"] == "W9_REPO=demo\nW9_VERSION=dev-abc1234\n"
     assert (app_path / ".env").read_text(encoding="utf-8") == "W9_REPO=demo\nW9_VERSION=1.0\n"
+
+
+def test_stage_v3_candidate_uses_edition_without_legacy_env(repo_fixture, app_factory, monkeypatch, tmp_path):
+    import yaml
+
+    source = app_factory("demo", env="NATIVE_SETTING=example\n", variables={
+        "edition": [{"dist": "community", "version": ["1.0"]}],
+        "services": {"api": {"scope": "public", "image": {"tagFrom": "edition"}}, "db": {"scope": "private"}},
+    }, compose="services:\n  api:\n    image: registry.example:5000/demo:1.0\n  db:\n    image: postgres:16\n")
+    monkeypatch.setattr(appstore_sync.tempfile, "mkdtemp", lambda **kwargs: str(tmp_path))
+
+    staged, _ = appstore_sync._stage_app_dir("demo", "dev-abc1234")
+
+    services = yaml.safe_load((staged / "docker-compose.yml").read_text())["services"]
+    assert services["api"]["image"] == "registry.example:5000/demo:dev-abc1234"
+    assert services["db"]["image"] == "postgres:16"
+    assert json.loads((staged / "variables.json").read_text())["edition"][0]["version"] == ["dev-abc1234", "1.0"]
+    assert (staged / ".env").read_bytes() == (source / ".env").read_bytes()
+    assert "dev-abc1234" not in (source / "docker-compose.yml").read_text()
+    assert "dev-abc1234" not in (source / "variables.json").read_text()
 
 
 def test_sync_app_dir_verifies_bytes_and_rejects_overwritten_package(repo_fixture, app_factory, monkeypatch):

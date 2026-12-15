@@ -23,92 +23,141 @@
       ]
     }
   ],
-  "access": [
-    {
-      "id": "web",
-      "service": "api",
-      "port": 3080,
-      "public": true,
-      "rootUrl": [
-        "DOMAIN_CLIENT",
-        "DOMAIN_SERVER"
-      ],
-      "endpoints": [
+  "requirements": {
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
+  },
+  "services": {
+    "api": {
+      "scope": "public",
+      "purpose": "ai-chat",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "bindings": [
         {
-          "roles": [
-            "web"
+          "name": "MONGO_URI",
+          "value": "mongodb://{service.mongodb}:27017/LibreChat"
+        },
+        {
+          "name": "MEILI_HOST",
+          "value": "http://{service.meilisearch}:7700"
+        },
+        {
+          "name": "RAG_API_URL",
+          "value": "http://{service.rag_api}:8000"
+        }
+      ],
+      "ports": [
+        {
+          "port": 3080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
           ],
-          "scheme": "http",
-          "path": "/"
+          "bindings": [
+            {
+              "name": "DOMAIN_CLIENT",
+              "value": "{url}"
+            },
+            {
+              "name": "DOMAIN_SERVER",
+              "value": "{url}"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "ADMIN_PANEL_SESSION_SECRET",
+          "generator": "secretKey"
+        },
+        {
+          "name": "MEILI_MASTER_KEY",
+          "generator": "secretKey"
+        },
+        {
+          "name": "JWT_SECRET",
+          "generator": "secretKey"
+        },
+        {
+          "name": "JWT_REFRESH_SECRET",
+          "generator": "secretKey"
+        },
+        {
+          "name": "CREDS_KEY",
+          "generator": "secretKey"
+        },
+        {
+          "name": "CREDS_IV",
+          "generator": "secretKey"
         }
       ]
     },
-    {
-      "id": "admin",
-      "service": "admin-panel",
-      "port": 3000,
-      "public": true,
-      "endpoints": [
+    "admin-panel": {
+      "scope": "public",
+      "purpose": "administration-console",
+      "ports": [
         {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/"
+          "port": 3000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
         }
       ]
-    }
-  ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
-  },
-  "database": [
-    {
-      "id": "mongodb",
+    },
+    "mongodb": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mongodb",
           "driver": "mongodb"
         }
-      ],
-      "name": [
-        "LibreChat"
-      ],
-      "users": []
+      ]
     },
-    {
-      "id": "meilisearch",
+    "meilisearch": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "meilisearch",
           "driver": "meilisearch"
         }
-      ],
-      "users": []
+      ]
     },
-    {
-      "id": "postgres",
+    "vectordb": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "vectordb",
           "driver": "postgresql"
         }
       ]
+    },
+    "rag_api": {
+      "scope": "internal",
+      "purpose": "retrieval-augmented-generation",
+      "bindings": [
+        {
+          "name": "DB_HOST",
+          "value": "{service.vectordb}"
+        }
+      ]
     }
-  ],
-  "env": {
-    "secrets": [
-      "ADMIN_PANEL_SESSION_SECRET",
-      "MEILI_MASTER_KEY",
-      "JWT_SECRET",
-      "JWT_REFRESH_SECRET",
-      "CREDS_KEY",
-      "CREDS_IV"
-    ]
   }
 }

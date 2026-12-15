@@ -1,7 +1,6 @@
 services:
   opendesign:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: ghcr.io/nexu-io/od:0.24.1
     restart: unless-stopped
     ports:
       - "9001:7456" # Web Console and API
@@ -14,7 +13,7 @@ services:
       OD_ALLOWED_ORIGINS: ${OD_ALLOWED_ORIGINS}
       OD_PORT: 7456
       OD_WEB_PORT: 7456
-      OD_API_TOKEN: ${W9_LOGIN_PASSWORD}
+      OD_API_TOKEN: ${OD_API_TOKEN}
       OD_DISABLE_API_AUTH: ${OD_DISABLE_API_AUTH}
       OD_CODEX_SANDBOX: ${OD_CODEX_SANDBOX}
     volumes:
@@ -38,8 +37,3 @@ services:
 
 volumes:
   opendesign_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

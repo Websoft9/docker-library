@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to service-centric metadata and declared the dev-mode root token from container logs without changing startup behavior.
+
 ## 2026-11-26
 
 - Added `help.init` and `help.login` describing the dev-mode root token printed in the container logs and how to use it with the UI, CLI and API.

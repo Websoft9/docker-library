@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2026-12-14
+
+- Listed `3-core` in the single community `edition` entry and moved its service declarations into `versionServices`, so the root `services` stay the default `2.9` package and `requirements` remain shared.
+
+## 2026-12-11
+
+- Moved the standalone InfluxDB 3 Core Compose configuration into `versions/3-core/` and added its own `.env` without changing the existing Compose volume or App Store editions.
+- Removed the legacy platform variables and 2.x environment-file dependency from the standalone InfluxDB 3 Core Compose variant. It is not an App Store edition.
+- Verified the 3 Core variant end to end on a clean test host: healthy start, `/health` `200`, authenticated write and query, and data retained after container recreation on the same volume.
+
 ## 2026-11-18
 
 - Kept InfluxDB 3 Core as a standalone Compose deployment on `8181` instead of advertising it with the incompatible InfluxDB 2.x App Store access declaration.

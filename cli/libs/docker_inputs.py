@@ -252,12 +252,22 @@ def resolve_inputs(app: str, ref: str | None = None) -> dict:
 
     env = _env_values(_read(app, ".env", ref).decode("utf-8", "replace")) if ".env" in files else {}
     version = env.get("W9_VERSION", "")
+    repo_name = env.get("W9_REPO", "")
+    if (not version or not repo_name) and "docker-compose.yml" in files:
+        compose_text = _read(app, "docker-compose.yml", ref).decode("utf-8", "replace")
+        for m in re.finditer(r"^\s*image:\s*['\"]?([^\s'\"#]+)", compose_text, re.M):
+            img_ref = m.group(1)
+            if "$" not in img_ref and ":" in img_ref:
+                cand_repo, cand_tag = img_ref.rsplit(":", 1)
+                repo_name = repo_name or cand_repo
+                version = version or cand_tag
+                break
     version_arg = f"{app.upper()}_VERSION"
 
     lines = [f"file\t{path}\t{files[path]}" for path in sorted(inputs)]
     lines.append(f"arg\t{version_arg}={version}")
-    if env.get("W9_REPO"):
-        lines.append(f"repo\t{env['W9_REPO']}")
+    if repo_name:
+        lines.append(f"repo\t{repo_name}")
     for image in sorted(set(from_images)):
         lines.append(f"from\t{image}")
     digest = hashlib.sha256(("\n".join(lines) + "\n").encode("utf-8")).hexdigest()

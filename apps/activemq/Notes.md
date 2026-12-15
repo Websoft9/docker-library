@@ -1,51 +1,46 @@
 # ActiveMQ Notes
 
-> 内部排障与维护要点。客户文档以 `README.md` 为准（由 `W9_*` 标记区注入手写内容）。
+> Maintainer troubleshooting and verification notes. See `README.md` for the user guide.
 
-## 来源
+## Sources
 
-- 官方镜像：https://hub.docker.com/r/apache/activemq
-- 官方 Docker 说明：https://github.com/apache/activemq/tree/main/assembly/src/docker
-- 仅 Classic 版；`W9_VERSION=6.3.0`，兼容 5.19.x / 6.2.x 镜像
+- Official image: https://hub.docker.com/r/apache/activemq
+- Upstream Docker documentation: https://github.com/apache/activemq/tree/main/assembly/src/docker
+- This package uses ActiveMQ Classic. The wrapper also handles the 5.19.x and 6.2.x image layouts.
 
-## 镜像修补（`src/entrypoint.sh`）
+## Image Wrapper (`src/entrypoint.sh`)
 
-按版本布局自动适配，启动时幂等修补 Web Console：
+The wrapper applies Web Console changes at startup according to the Jetty layout:
 
-| 版本 | 布局 | 修补 |
+| Version | Layout | Changes |
 | --- | --- | --- |
-| 5.19.x / 6.2.x | 单体 `conf/jetty.xml`（Spring bean） | 白名单追加 `0.0.0.0/0`/`::/0`；5.19 额外同步 jetty-realm 密码、移除 CSP `upgrade-insecure-requests` |
-| 6.3.x | modular `conf/jetty/jetty-security.xml` | 白名单 `<Item>` 追加 |
+| 5.19.x / 6.2.x | Monolithic `conf/jetty.xml` (Spring bean) | Add `0.0.0.0/0` and `::/0` to the allowlist. On 5.19.x, also synchronize the Jetty realm password and remove CSP `upgrade-insecure-requests`. |
+| 6.3.x | Modular `conf/jetty/jetty-security.xml` | Add allowlist `<Item>` entries. |
 
-- 403 根因：InetAccessHandler 白名单默认仅 loopback；需 CIDR `0.0.0.0/0`（`0.0.0.0` 字面不生效）
-- 5.19 认证：Web Console 读 `jetty-realm.properties`（entrypoint 只写 users.properties，需额外同步）
-- 重启循环：镜像 CMD 被 override 为 null 时 `$@` 为空，脚本兜底补 `activemq console`
+- HTTP 403: `InetAccessHandler` permits only loopback by default. The allowlist expects `0.0.0.0/0` rather than the bare `0.0.0.0` address.
+- 5.19.x authentication: The Web Console reads `jetty-realm.properties`; the upstream entrypoint writes only `users.properties`, so the wrapper synchronizes both.
+- Restart loop: If the image CMD is cleared, `$@` is empty. The wrapper falls back to `activemq console`.
 
-## 排障
+## Troubleshooting
 
-- `docker ps`：activemq 必须 `Up`，`Restarting` 看 `docker logs`
-- `curl -w "%{http_code}" http://<host>:8161/admin`：401=白名单已放行待认证；403=白名单未生效
-- 升级版本后必验：无重启、8161 无 403、登录成功、CSP 头无 `upgrade-insecure-requests`
+- Check `docker ps`; the container should be `Up`. If it is `Restarting`, inspect `docker logs`.
+- On the console listener, HTTP 401 without credentials means the allowlist passed and authentication is required. HTTP 403 indicates that the allowlist may not have taken effect.
+- After upgrades, check for restart loops, console HTTP 403 responses, successful login, and the absence of `upgrade-insecure-requests` in the CSP header.
 
 ## Functional Checks
 
-部署验证时的三项功能检查（AI / 自动测试执行）：
+Use the console's published URL to run these deployment checks:
 
-1. **Console 可登录**
+1. **Console login returns HTTP 200**
    ```bash
-   curl -s -o /dev/null -w "%{http_code}" -u admin:<PASSWORD> http://<host>:8161/admin/   # 期望 200
+   curl -s -o /dev/null -w "%{http_code}" -u 'admin:<PASSWORD>' '<CONSOLE_URL>/admin/'
    ```
 
-2. **凭据可更改**
-   修改 `.env` 的 `W9_LOGIN_PASSWORD` 后 `docker rm` + 重建容器；期望旧密码 401、新密码 200。
-   （注意：仅 restart 不生效，须重建。）
+2. **Credentials can be changed**
+   Change `ACTIVEMQ_WEB_PASSWORD` in `.env` and recreate the container. A restart alone does not apply the new value. The old password should return 401 and the new one 200.
 
-3. **Send 功能成功**
-   在 Console 的 Send 页向一个临时队列发送一条消息，再经 Jolokia 读取入队计数增量：
+3. **Sending a message increments the enqueue count**
+   Use the console's Send page to send a message to a temporary queue, then inspect the broker's enqueue count through Jolokia:
    ```bash
-   curl -u admin:<PASSWORD> "http://<host>:8161/api/jolokia/read/org.apache.activemq:brokerName=localhost,type=Broker/TotalEnqueueCount"
+   curl -u 'admin:<PASSWORD>' '<CONSOLE_URL>/api/jolokia/read/org.apache.activemq:brokerName=localhost,type=Broker/TotalEnqueueCount'
    ```
-
-## 变更
-
-- 2026-08：移除 Artemis，官方镜像；README 采用 `W9_GUIDE/NOTE/TROUBLESHOOT/CHANGELOG` 标记区，成为客户文档唯一来源

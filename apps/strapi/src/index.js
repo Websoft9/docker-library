@@ -4,8 +4,8 @@ module.exports = {
   register() {},
 
   async bootstrap({ strapi }) {
-    const email = process.env.W9_LOGIN_USER;
-    const password = process.env.W9_LOGIN_PASSWORD;
+    const email = process.env.STRAPI_ADMIN_EMAIL;
+    const password = process.env.STRAPI_ADMIN_PASSWORD;
 
     if (!email || !password) {
       return;

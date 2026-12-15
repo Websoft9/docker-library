@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to service-centric metadata and retained the setup wizard and bundled or external PostgreSQL options.
+
 ## 2026-11-26
 
 - Split installation guidance into `help.init` (first-start prerequisites) and `help.login` (sign-in steps).

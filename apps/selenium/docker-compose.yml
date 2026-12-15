@@ -1,15 +1,9 @@
 services:
   app:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: selenium/standalone-chrome:153.0
     restart: unless-stopped
     shm_size: "2g"
     ports:
       - "9001:4444" # Selenium WebDriver API
       - "7900:7900" # noVNC admin console
     env_file: .env
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

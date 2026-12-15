@@ -1,7 +1,7 @@
 services:
   prestashop:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: prestashop/prestashop:9.2
+    command: ["/bin/sh", "/tmp/websoft9-install.sh"]
     restart: unless-stopped
     ports:
       - "9001:80" # Web Console
@@ -10,11 +10,11 @@ services:
       - mysql
     volumes:
       - prestashop:/var/www/html
+      - ./src/install.sh:/tmp/websoft9-install.sh:ro
       - ./src/remove-install.sh:/tmp/init-scripts/remove-install.sh:ro
 
   mysql:
-    image: mysql:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mysql
+    image: mysql:8.4
     restart: unless-stopped
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     volumes:
@@ -22,14 +22,9 @@ services:
     environment:
       MYSQL_DATABASE: prestashop
       MYSQL_USER: prestashop
-      MYSQL_PASSWORD: ${W9_POWER_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${W9_POWER_PASSWORD}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
 
 volumes:
   prestashop:
   mysql_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

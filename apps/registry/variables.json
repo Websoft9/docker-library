@@ -1,22 +1,5 @@
 {
   "name": "registry",
-  "access": [
-    {
-      "id": "api",
-      "service": "registry",
-      "port": 5000,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/v2/"
-        }
-      ]
-    }
-  ],
   "trademark": "Docker Registry",
   "release": true,
   "upstream": {
@@ -37,8 +20,33 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "1"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 1
+  },
+  "services": {
+    "registry": {
+      "scope": "public",
+      "purpose": "container-image-registry",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 5000,
+          "usage": "api-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/v2/"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

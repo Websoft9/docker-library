@@ -1,38 +1,5 @@
 {
   "name": "inngest",
-  "access": [
-    {
-      "id": "web",
-      "service": "inngest",
-      "port": 8288,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard",
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    },
-    {
-      "id": "connect",
-      "service": "inngest",
-      "port": 8289,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "gateway"
-          ],
-          "scheme": "ws",
-          "path": "/v0/connect"
-        }
-      ]
-    }
-  ],
   "trademark": "Inngest",
   "release": true,
   "upstream": {
@@ -56,17 +23,65 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
   },
-  "database": [
-    {
-      "id": "postgres",
+  "services": {
+    "inngest": {
+      "scope": "public",
+      "purpose": "durable-workflow-execution",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8288,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard",
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "note": "Use INNGEST_EVENT_KEY to send events. INNGEST_SIGNING_KEY authenticates SDK requests."
+            }
+          ]
+        },
+        {
+          "port": 8289,
+          "usage": "gateway-traffic",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "gateway"
+              ],
+              "scheme": "ws",
+              "path": "/v0/connect"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "INNGEST_EVENT_KEY",
+          "generator": "password"
+        },
+        {
+          "name": "INNGEST_SIGNING_KEY",
+          "generator": "hex"
+        }
+      ]
+    },
+    "postgresql": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "postgresql",
           "driver": "postgresql"
         },
         {
@@ -76,31 +91,28 @@
           ]
         }
       ],
-      "datasource": {
-        "INNGEST_POSTGRES_URI": "${url}"
-      }
+      "bindings": [
+        {
+          "name": "INNGEST_POSTGRES_URI",
+          "value": "{url}"
+        }
+      ]
     },
-    {
-      "id": "redis",
+    "redis": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "redis",
           "driver": "redis"
         }
       ],
       "users": [],
-      "datasource": {
-        "INNGEST_REDIS_URI": "redis://${host}:${port}"
-      }
+      "bindings": [
+        {
+          "name": "INNGEST_REDIS_URI",
+          "value": "redis://{host}:{port}"
+        }
+      ]
     }
-  ],
-  "credentials": {},
-  "env": {
-    "first_startup_only": [],
-    "secrets": [
-      "INNGEST_EVENT_KEY",
-      "INNGEST_SIGNING_KEY"
-    ]
   }
 }

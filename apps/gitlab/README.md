@@ -70,7 +70,7 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
 
 
-Note: `W9_LOGIN_PASSWORD` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
+Note: `GITLAB_ROOT_PASSWORD` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
 
 
 ### Configuration Files
@@ -106,7 +106,7 @@ Configuration files live inside the image; mount a single file read-only to over
 - Make sure `GITLAB_EXTERNAL_URL` matches the actual browser URL and `GITLAB_SSH_PORT` matches the published host SSH port.
 
 **Forgot the root password?**
-- Reset it from inside the container with `gitlab-rake "gitlab:password:reset[root]"`; changing `W9_LOGIN_PASSWORD` in `.env` does not reset an existing installation.
+- Reset it from inside the container with `gitlab-rake "gitlab:password:reset[root]"`; changing `GITLAB_ROOT_PASSWORD` in `.env` does not reset an existing installation.
 
 **GitLab Runner keeps logging `Failed to load config ... /etc/gitlab-runner/config.toml`?**
 - This is expected until the runner is registered. The `config.toml` file is created by `gitlab-runner register`, not by the runner's first start, so an unregistered runner logs this error in a loop without exiting.

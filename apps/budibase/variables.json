@@ -1,25 +1,5 @@
 {
   "name": "budibase",
-  "access": [
-    {
-      "id": "web",
-      "service": "proxy-service",
-      "port": 10000,
-      "public": true,
-      "mappedPort": [
-        "MAIN_PORT"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Budibase",
   "release": true,
   "upstream": {
@@ -42,53 +22,200 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "8",
-    "disk": "1"
+    "cpu": 2,
+    "memory": 8,
+    "disk": 1
   },
-  "database": [
-    {
-      "id": "couchdb",
+  "services": {
+    "proxy-service": {
+      "scope": "public",
+      "purpose": "reverse-proxy",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 10000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    },
+    "app-service": {
+      "scope": "internal",
+      "purpose": "application-backend",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "secrets": [
+        {
+          "name": "API_ENCRYPTION_KEY",
+          "generator": "secretKey"
+        },
+        {
+          "name": "JWT_SECRET",
+          "generator": "secretKey"
+        },
+        {
+          "name": "INTERNAL_API_KEY",
+          "generator": "secretKey"
+        }
+      ],
+      "bindings": [
+        {
+          "name": "APPS_URL",
+          "value": "http://{service.app-service}:4002"
+        },
+        {
+          "name": "APPS_UPSTREAM_URL",
+          "value": "http://{service.app-service}:4002"
+        }
+      ]
+    },
+    "worker-service": {
+      "scope": "internal",
+      "purpose": "background-job-processing",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "bindings": [
+        {
+          "name": "WORKER_URL",
+          "value": "http://{service.worker-service}:4003"
+        },
+        {
+          "name": "WORKER_UPSTREAM_URL",
+          "value": "http://{service.worker-service}:4003"
+        }
+      ]
+    },
+    "minio-service": {
+      "scope": "internal",
+      "purpose": "object-storage",
+      "bindings": [
+        {
+          "name": "MINIO_URL",
+          "value": "http://{service.minio-service}:9000"
+        },
+        {
+          "name": "MINIO_UPSTREAM_URL",
+          "value": "http://{service.minio-service}:9000"
+        }
+      ]
+    },
+    "couchdb-service": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "couchdb-service",
           "driver": "couchdb"
         }
-      ]
-    },
-    {
-      "id": "redis",
-      "providers": [
+      ],
+      "bindings": [
         {
-          "type": "internal",
-          "service": "redis-service",
-          "driver": "redis"
+          "name": "COUCH_DB_URL",
+          "value": "http://${COUCH_DB_USER}:${COUCH_DB_PASSWORD}@{host}:{port}"
+        }
+      ],
+      "users": [
+        {
+          "user": {
+            "source": "env",
+            "value": "COUCH_DB_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "COUCH_DB_PASSWORD"
+          },
+          "usage": [
+            "application",
+            "administration"
+          ]
         }
       ]
     },
-    {
-      "id": "litellm-postgres",
+    "redis-service": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "litellm-db",
+          "driver": "redis"
+        }
+      ],
+      "bindings": [
+        {
+          "name": "REDIS_URL",
+          "value": "{host}:{port}"
+        }
+      ]
+    },
+    "litellm-service": {
+      "scope": "internal",
+      "purpose": "model-gateway",
+      "secrets": [
+        {
+          "name": "LITELLM_MASTER_KEY",
+          "generator": "secretKey",
+          "prefix": "sk-"
+        },
+        {
+          "name": "LITELLM_SALT_KEY",
+          "generator": "secretKey",
+          "prefix": "sk-"
+        }
+      ],
+      "bindings": [
+        {
+          "name": "LITELLM_URL",
+          "value": "http://{service.litellm-service}:4000"
+        }
+      ]
+    },
+    "litellm-db": {
+      "scope": "internal",
+      "databases": [
+        {
+          "source": "env",
+          "value": "LITELLM_DB_NAME"
+        }
+      ],
+      "users": [
+        {
+          "user": {
+            "source": "env",
+            "value": "LITELLM_DB_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "LITELLM_DB_PASSWORD"
+          },
+          "usage": [
+            "initialization",
+            "application"
+          ]
+        }
+      ],
+      "providers": [
+        {
+          "type": "internal",
           "driver": "postgresql"
+        }
+      ],
+      "bindings": [
+        {
+          "name": "DATABASE_URL",
+          "value": "{url}"
         }
       ]
     }
-  ],
-  "env": {
-    "first_startup_only": [
-      "BB_ADMIN_USER_EMAIL",
-      "BB_ADMIN_USER_PASSWORD"
-    ],
-    "secrets": [
-      "API_ENCRYPTION_KEY",
-      "JWT_SECRET",
-      "INTERNAL_API_KEY",
-      "LITELLM_MASTER_KEY",
-      "LITELLM_SALT_KEY"
-    ]
   }
 }

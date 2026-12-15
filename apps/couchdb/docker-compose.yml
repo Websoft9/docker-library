@@ -1,8 +1,7 @@
 services:
 
   couchdb:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: couchdb:3.5
     restart: unless-stopped
     ports:
       - "5984:5984" # Web Console and API
@@ -13,13 +12,8 @@ services:
       - couchdb_log:/opt/couchdb/var/log
     env_file: .env
     environment:
-      COUCHDB_USER: ${W9_LOGIN_USER}
-      COUCHDB_PASSWORD: ${W9_LOGIN_PASSWORD}
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
+      COUCHDB_USER: ${COUCHDB_USER}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD}
 
 volumes:
   couchdb_data:

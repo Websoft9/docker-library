@@ -1,18 +1,12 @@
 services:
   pgadmin:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: dpage/pgadmin4:9.19
     restart: unless-stopped
     volumes:
       - pgadmin:/var/lib/pgadmin
     ports:
       - "9090:80" # Web Console
     env_file: .env
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   pgadmin:

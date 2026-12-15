@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to the V3 service schema while preserving catalog and datastore roles, Solr, Redis, and DataPusher.
+
 ## 2026-11-17
 
 - Migrated `access` to the V2 port-group array and removed deprecated `W9_*` port/URL aliases in `.env` and `docker-compose.yml`.

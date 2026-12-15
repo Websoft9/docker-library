@@ -1,6 +1,6 @@
 FROM node:22-slim AS build
 
-ARG STRAPI_VERSION=5.54.0
+ARG STRAPI_VERSION=5.66.0
 
 ENV NODE_ENV=production \
     BROWSER=false \

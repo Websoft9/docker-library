@@ -4,7 +4,7 @@
 
 Missing access blocks validation and publishing. Every package requires verified entries or confirmed no network entry; never use an empty array to disguise missing research.
 
-Use `docs/app-access-spec.md` and run `libs app-check --app <app> --gate access`. Replace the scaffold port group with verified services, container ports, transport protocols, default publishing and endpoints. Empty entries mean confirmed no network entry; omission is unknown. Validate safe public paths/query, keep the primary group first, and never infer groups from URL helper variables or claim proxy support. Set `public` by section 4.2 of the same document: `true` only for the main browser UI, the product's own service port, or a core port needed the moment install finishes; `false` for receiver/collection ports, ports that need in-app setup, internal or cluster ports, `metrics`, and secondary entries. Keep upstream compose `ports` mappings unchanged: `public` is the platform deployment policy and the consumer removes or keeps the mapping with an override, so never rewrite compose just to express `public`. Host ports and public URLs belong to native variables referenced by `rootUrl`, `host` and `mappedPort`, not to `W9_*_PORT_SET`, `W9_HTTP_PORT`, `W9_HTTPS_PORT`, `W9_URL`, `W9_URL_REPLACE` or `W9_ADMIN_PATH`.
+Use the V3 access section of `docs/app-package-redesign-spec.md` and run `libs app-check --app <app> --gate access`. Replace the scaffold's legacy sample with verified service port groups, transports, default publishing and endpoints. Confirm no network entry before omitting groups. Validate safe paths and query values; use native port bindings and least-exposure defaults. Do not infer groups from URL helpers or claim proxy support based on metadata alone.
 
 ## Exists Check Rule
 
@@ -26,8 +26,8 @@ Omitted version/repo become explicit `TODO` placeholders in the generated files.
 
 Prove the app can be deployed, not just generated.
 
-Database metadata follows `docs/app-database-connection-spec.md`: declare verified components as `database[]`, use `metadata/database-types.json`, and validate with `libs app-check --app <app> --gate database-metadata`. Omit declarations for apps without database components. Metadata is not database provisioning or connection-selection logic.
+Declare verified database providers and native bindings on the owning V3 service, using `metadata/database-types.json`. Run `libs app-check --app <app> --gate database-metadata`; static validation does not prove connectivity.
 
 ## Credential Source Rule
 
-When an app does not control a fixed first admin username, password, or token in `.env` but the consumer can resolve it after deployment, declare declarative `variables.json.credentials.<slot>` metadata (or stage-grouped `credentials.initial.<slot>` / `credentials.login.<slot>` when initial bootstrap credentials differ from steady-state login credentials) where `<slot>` is `username`, `password`, or `token`. Supported sources are `inline`, `container-env`, `container-file`, `container-log`, and `container-cli`. Prefer this over embedding full commands in `W9_LOGIN_GET_PASSWORD` or `W9_LOGIN_GET_TOKEN`.
+Declare verified credentials under `services.<service>.ports[].endpoints[].credentials[]`. Record first-run account creation in the endpoint note when no credential is available to resolve. Use service-level `secrets[]` only for values the package actually initializes.

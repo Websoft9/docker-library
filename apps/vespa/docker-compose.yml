@@ -2,8 +2,7 @@ version: '3.8'
 
 services:
   vespa:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: vespaengine/vespa:8.751.13
     hostname: vespa-container
     command: ["configserver,services"]
     restart: unless-stopped
@@ -23,11 +22,6 @@ services:
       start_period: 120s
     env_file:
       - .env
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   vespa-var:

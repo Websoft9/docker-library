@@ -1,7 +1,6 @@
 services:
   portainer:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: portainer/portainer-ce:2.45.1
     restart: unless-stopped
     ports:
       - "9001:9000" # Portainer web UI and REST API
@@ -9,11 +8,6 @@ services:
     volumes:
       - portainer:/data
       - /var/run/docker.sock:/var/run/docker.sock
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   portainer:

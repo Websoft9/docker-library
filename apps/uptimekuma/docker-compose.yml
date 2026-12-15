@@ -1,18 +1,12 @@
 services:
   uptime-kuma:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: louislam/uptime-kuma:2.5.9
     restart: unless-stopped
     ports:
       - "9001:3001" # Web Console
     env_file: .env
     volumes:
       - uptime-kuma:/app/data
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   uptime-kuma:

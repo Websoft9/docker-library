@@ -1,5 +1,7 @@
 # Oracle Database on Docker
 
+The Oracle package has two independent distributions: [Community (XE)](community/README.md) and [Enterprise](enterprise/README.md). Run Compose in the selected directory, or select `--dist` when deploying a new named instance with `libs`. The guide below describes the existing XE distribution. Enterprise is available for acceptance testing but is not published.
+
 ## Quick Start
 
 ### Deploy Verification

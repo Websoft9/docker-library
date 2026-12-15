@@ -2,8 +2,7 @@ version: '3.8'
 
 services:
   rancher:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: rancher/rancher:v2.15.2
     privileged: true
     env_file:
       - .env
@@ -13,10 +12,6 @@ services:
     volumes:
       - rancher:/var/lib/rancher
 
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   rancher:

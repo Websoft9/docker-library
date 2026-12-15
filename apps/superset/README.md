@@ -60,7 +60,9 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
 
 
-Note: `W9_LOGIN_PASSWORD`, `ADMIN_PASSWORD`, `SUPERSET_SECRET_KEY` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
+`ADMIN_PASSWORD` seeds the administrator account during initialization. Keep `SUPERSET_SECRET_KEY` stable across deployments unless you follow Superset's key rotation procedure.
+
+When using external PostgreSQL, supply the existing metadata database and credentials. If you use the examples database, provision it separately and set `EXAMPLES_DB`, `EXAMPLES_USER`, and `EXAMPLES_PASSWORD` to match.
 
 
 ### Configuration Files

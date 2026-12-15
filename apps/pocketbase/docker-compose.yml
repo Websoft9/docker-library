@@ -1,13 +1,13 @@
 services:
   pocketbase:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: websoft9dev/pocketbase:v0.40.5
     restart: unless-stopped
     ports:
       - "9001:8090" # Web Console and API
     env_file:
       - .env
     volumes:
+      - ./src/entrypoint.sh:/usr/local/bin/entrypoint.sh:ro
       - pb_data:${POCKETBASE_DIR}
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 -O - http://127.0.0.1:8090/api/health >/dev/null || exit 1"]
@@ -21,5 +21,5 @@ volumes:
 
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true

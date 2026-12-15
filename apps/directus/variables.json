@@ -1,32 +1,5 @@
 {
   "name": "directus",
-  "access": [
-    {
-      "id": "admin",
-      "service": "directus",
-      "port": 8055,
-      "public": true,
-      "rootUrl": [
-        "PUBLIC_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/admin/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Directus",
   "release": true,
   "upstream": {
@@ -48,17 +21,79 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 4
   },
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "directus": {
+      "scope": "public",
+      "purpose": "content-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8055,
+          "usage": "web-access",
+          "public": true,
+          "bindings": [
+            {
+              "name": "PUBLIC_URL",
+              "value": "{url}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/admin/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "ADMIN_EMAIL"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "ADMIN_PASSWORD",
+          "generator": "password"
+        },
+        {
+          "name": "KEY",
+          "generator": "password"
+        },
+        {
+          "name": "SECRET",
+          "generator": "password"
+        }
+      ]
+    },
+    "postgresql": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "postgresql",
           "driver": "postgresql"
         },
         {
@@ -68,33 +103,44 @@
           ]
         }
       ],
-      "datasource": {
-        "DB_HOST": "${host}",
-        "DB_PORT": "${port}",
-        "DB_DATABASE": "${name}",
-        "DB_USER": "${users[*].user}",
-        "DB_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "DB_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "DB_PORT",
+          "value": "{port}"
+        },
+        {
+          "name": "DB_DATABASE",
+          "value": "{database}"
+        },
+        {
+          "name": "DB_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "DB_PASSWORD",
+          "value": "{password}"
+        }
+      ]
     },
-    {
-      "id": "redis",
+    "cache": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "cache",
           "driver": "redis"
         }
       ],
       "users": [],
-      "datasource": {
-        "REDIS": "redis://${host}:${port}"
-      }
+      "bindings": [
+        {
+          "name": "REDIS",
+          "value": "redis://{host}:{port}"
+        }
+      ]
     }
-  ],
-  "env": {
-    "first_startup_only": [
-      "ADMIN_EMAIL",
-      "ADMIN_PASSWORD"
-    ]
   }
 }

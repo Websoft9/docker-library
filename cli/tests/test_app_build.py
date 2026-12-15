@@ -73,7 +73,9 @@ def test_build_plan_reads_v3_source_without_legacy_markers(repo_fixture, app_fac
         variables={"services": {"db": {}, "web": {"image": {"tagFrom": "edition"}}}},
     )
     (app_path / "Dockerfile").write_text("ARG DEMO_VERSION=v2.0\nFROM alpine\n", encoding="utf-8")
-    shutil.rmtree(repo_fixture / "i18n")
+    legacy_marker = repo_fixture / "i18n"
+    if legacy_marker.exists():
+        shutil.rmtree(legacy_marker)
 
     if image == "org/demo:v2.0":
         plan = app_build.build_plan("demo", channel="pr", git_sha="abcdef123456")

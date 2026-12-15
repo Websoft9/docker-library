@@ -1,15 +1,7 @@
 services:
   traefik:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: traefik:v3.7
     env_file: .env
-    command:
-      - "--api.insecure=true"
-      - "--api.dashboard=true"
-      - "--providers.docker=true"
-      - "--providers.docker.exposedByDefault=false"
-      - "--entrypoints.web.address=:80"
-      - "--entrypoints.websecure.address=:443"
     ports:
       - "9002:8080" # Web Console
       - "9003:80" # HTTP Entrypoint
@@ -18,8 +10,3 @@ services:
       - ./src/traefik.yml:/etc/traefik/traefik.yml
     labels:
       - "traefik.enable=true"
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

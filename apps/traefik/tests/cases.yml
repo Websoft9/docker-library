@@ -1,5 +1,6 @@
 skip:
   - id: web-access
+    reason: The gateway root need not define a route; the dashboard has a dedicated probe.
 
 optional:
   - id: dashboard

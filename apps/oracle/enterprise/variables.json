@@ -1,0 +1,68 @@
+{
+    "name": "oracle",
+    "trademark": "Oracle Database",
+    "release": true,
+    "upstream": {
+        "image": "https://container-registry.oracle.com/database/enterprise",
+        "releases": "https://github.com/oracle/docker-images/tree/main/OracleDatabase/SingleInstance/dockerfiles"
+    },
+    "edition": [
+        {
+            "dist": "enterprise",
+            "version": [
+                "23.26.1.0"
+            ]
+        }
+    ],
+    "requirements": {
+        "cpu": 1,
+        "memory": 4,
+        "disk": 25
+    },
+    "services": {
+        "oracle": {
+            "scope": "public",
+            "purpose": "relational-database",
+            "image": {
+                "tagFrom": "edition",
+                "pullAuth": true
+            },
+            "ports": [
+                {
+                    "port": 1521,
+                    "usage": "database-access",
+                    "public": true,
+                    "endpoints": [
+                        {
+                            "roles": [
+                                "db"
+                            ],
+                            "scheme": "oracle",
+                            "credentials": [
+                                {
+                                    "type": "initial",
+                                    "username": {
+                                        "source": "literal",
+                                        "value": "sys"
+                                    },
+                                    "password": {
+                                        "source": "env",
+                                        "value": "ORACLE_PWD"
+                                    }
+                                }
+                            ],
+                            "note": "Default SID ORCLCDB and pluggable database ORCLPDB1. Connect as SYSDBA when signing in as sys."
+                        }
+                    ]
+                }
+            ],
+            "secrets": [
+                {
+                    "name": "ORACLE_PWD",
+                    "generator": "password",
+                    "prefix": "Aa1!"
+                }
+            ]
+        }
+    }
+}

@@ -59,7 +59,7 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
 
 
-Note: `W9_LOGIN_PASSWORD` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
+`USERNAME` and `PASSWORD` are used to create a local OS account if it does not already exist. Changing `PASSWORD` does not reset an existing account's password.
 
 
 ### Configuration Files

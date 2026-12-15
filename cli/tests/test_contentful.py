@@ -587,6 +587,31 @@ def test_sync_app_apply_refreshes_machine_fields_only(repo_fixture, app_factory,
     assert existing.fields_data["title"] == "Demo"
 
 
+@pytest.mark.parametrize("enterprise_released", [False, True])
+def test_sync_distribution_index_refreshes_only_published_editions(repo_fixture, monkeypatch, enterprise_released):
+    root = repo_fixture / "apps" / "oracle"
+    root.mkdir()
+    editions = [{"dist": "community", "version": ["21.3.0-xe"]}, {"dist": "enterprise", "version": ["latest"]}]
+    (root / "variables.json").write_text(json.dumps({"name": "oracle", "edition": editions}))
+    for edition, released in zip(editions, (True, enterprise_released)):
+        child = root / edition["dist"]
+        child.mkdir()
+        (child / "variables.json").write_text(json.dumps({"name": "oracle", "edition": [edition], "release": released}))
+        (child / "docker-compose.yml").touch()
+        (child / ".env").touch()
+    existing = FakeEntry()
+    existing.fields_data.update({"key": "oracle", "production": True, "app_store": False, "vcpu": 8})
+    monkeypatch.setattr(contentful, "_load_client", lambda *_: FakeClient(existing=existing))
+
+    payload = contentful.sync_app("oracle", "master", "metadata/.catalog", apply=True, update_machine=False)
+
+    expected = [{"key": "community", "value": ["21.3.0-xe"]}]
+    if enterprise_released:
+        expected.append({"key": "enterprise", "value": ["latest"]})
+    assert payload["machine_fields"] == {"distribution": expected}
+    assert existing.fields_data == {"key": "oracle", "production": True, "app_store": False, "vcpu": 8, "distribution": expected}
+
+
 def test_sync_app_apply_overwrite_rewrites_content(repo_fixture, app_factory, monkeypatch):
     app_factory("demo")
     write_catalog_draft(repo_fixture, {"trademark": "Demo", "summary": "Seed summary"})

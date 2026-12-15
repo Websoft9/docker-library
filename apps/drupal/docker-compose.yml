@@ -1,7 +1,6 @@
 services:
   drupal:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: drupal:11.4-apache
     ports:
       - "9001:80" # Web Console
     volumes:
@@ -10,23 +9,15 @@ services:
       - themes:/var/www/html/themes
       - sites:/var/www/html/sites
     restart: unless-stopped
-    env_file: .env
 
   mysql:
-    image: mysql:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mysql
+    image: mysql:8.4
     restart: unless-stopped
-    env_file: .env
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-      
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   modules:

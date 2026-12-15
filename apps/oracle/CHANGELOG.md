@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-14
+
+- Split the app into complete Community and Enterprise packages under one edition index. Enterprise remains unpublished pending authenticated acceptance.
+
+## 2026-12-04
+
+- Migrated to the V3 service schema, preserving the default image, SQL*Net and Enterprise Manager ports, and database storage.
+
 ## 2026-11-18
 
 - Fixed the Enterprise variant's default SQL*Net and Enterprise Manager host ports.

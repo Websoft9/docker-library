@@ -1,22 +1,30 @@
 {
   "name": "homeassistant",
-  "access": [
-    {
-      "id": "web",
-      "service": "homeassistant",
-      "port": 8123,
-      "public": true,
-      "endpoints": [
+  "services": {
+    "homeassistant": {
+      "scope": "public",
+      "purpose": "home-automation",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
         {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
+          "port": 8123,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
         }
       ]
     }
-  ],
+  },
   "trademark": "Home Assistant",
   "release": true,
   "upstream": {
@@ -32,8 +40,8 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 4
   }
 }

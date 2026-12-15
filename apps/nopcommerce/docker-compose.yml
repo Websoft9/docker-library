@@ -1,7 +1,6 @@
 services:
   nopcommerce:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: nopcommerceteam/nopcommerce:4.90.8
     ports:
       - "9001:80" # Web Console
     volumes:
@@ -12,8 +11,7 @@ services:
     env_file: .env
 
   mysql:
-    image: mysql:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mysql
+    image: mysql:8.0
     restart: unless-stopped
     command:
       - --character-set-server=utf8mb4
@@ -27,11 +25,6 @@ services:
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   nopcommerce:

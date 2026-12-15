@@ -1,4 +1,3 @@
 ## Dolibarr
 
-本项目基于[tuxgasy/dolibarr](https://hub.docker.com/r/tuxgasy/dolibarr) 安装。
-容器启动后会自动完成初始化过程
+This package uses the [Dolibarr image](https://hub.docker.com/r/dolibarr/dolibarr). Its entrypoint attempts to initialize the bundled database on first startup.

@@ -19,7 +19,7 @@ def clear_repo_root_cache():
 
 @pytest.fixture
 def repo_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    for marker in ("apps", "metadata", "i18n", "archive/apps"):
+    for marker in ("apps", "metadata", "archive/apps"):
         (tmp_path / marker).mkdir(parents=True, exist_ok=True)
     (tmp_path / "metadata" / "maintenance.yaml").write_text(
         yaml.safe_dump(
@@ -44,8 +44,12 @@ def repo_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         ),
         encoding="utf-8",
     )
-    (tmp_path / "i18n" / "translation.json").write_text("{}\n", encoding="utf-8")
-    for name in ("variables.schema.json", "database-types.json", "secret-rules.json", "access-types.json"):
+    for name in (
+        "variables.schema.json",
+        "database-types.json",
+        "secret-rules.json",
+        "access-types.json",
+    ):
         shutil.copy2(Path(__file__).resolve().parents[2] / "metadata" / name, tmp_path / "metadata" / name)
     monkeypatch.chdir(tmp_path)
     return tmp_path
@@ -82,4 +86,19 @@ def app_factory(repo_fixture: Path):
         (root / "CHANGELOG.md").write_text("# CHANGELOG\n", encoding="utf-8")
         return root
 
+    return create_app
+
+
+@pytest.fixture
+def v3_app_factory(app_factory):
+    def create_app(name: str, *, archived: bool = False):
+        return app_factory(name, archived=archived, declare_access=False, env="",
+                           compose=f"services:\n  {name}:\n    image: example/{name}:1.0\n    ports: ['9001:80']\n",
+                           variables={"name": name, "trademark": name.title(), "release": True,
+                                      "upstream": {"image": f"https://hub.docker.com/r/example/{name}/tags"},
+                                      "edition": [{"dist": "community", "version": ["1.0"]}],
+                                      "requirements": {"cpu": 1, "memory": 1, "disk": 1},
+                                      "services": {name: {"scope": "public", "ports": [
+                                        {"port": 80, "public": True, "usage": "web-access", "endpoints": [{"roles": ["web"], "scheme": "http", "path": "/"}]},
+                                      ]}}})
     return create_app

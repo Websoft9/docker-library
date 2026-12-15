@@ -1,21 +1,5 @@
 {
   "name": "mariadb",
-  "access": [
-    {
-      "id": "db",
-      "service": "mariadb",
-      "port": 3306,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "mysql"
-        }
-      ]
-    }
-  ],
   "trademark": "MariaDB",
   "release": true,
   "edition": [
@@ -31,11 +15,55 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "8"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 8
   },
   "upstream": {
     "image": "https://hub.docker.com/_/mariadb"
+  },
+  "services": {
+    "mariadb": {
+      "scope": "public",
+      "purpose": "relational-database",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 3306,
+          "usage": "database-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "mysql",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "literal",
+                    "value": "root"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "MARIADB_ROOT_PASSWORD"
+                  },
+                  "note": "The password initializes a new data directory only."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "MARIADB_ROOT_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }

@@ -1,25 +1,5 @@
 {
   "name": "espocrm",
-  "access": [
-    {
-      "id": "web",
-      "service": "espocrm",
-      "port": 80,
-      "public": true,
-      "rootUrl": [
-        "ESPOCRM_SITE_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "EspoCRM",
   "release": true,
   "edition": [
@@ -31,18 +11,72 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "8"
+  "upstream": {
+    "image": "https://hub.docker.com/_/espocrm",
+    "releases": "https://github.com/espocrm/espocrm/releases",
+    "docs": [
+      "https://docs.espocrm.com/administration/docker/installation/#install-espocrm-with-docker-compose"
+    ]
   },
-  "database": [
-    {
-      "id": "rds",
+  "requirements": {
+    "cpu": 1,
+    "memory": 2,
+    "disk": 8
+  },
+  "services": {
+    "espocrm": {
+      "scope": "public",
+      "purpose": "customer-relationship-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "bindings": [
+            {
+              "name": "ESPOCRM_SITE_URL",
+              "value": "{url}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "ESPOCRM_ADMIN_USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "ESPOCRM_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "ESPOCRM_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    },
+    "mariadb": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mariadb",
           "driver": "mariadb"
         },
         {
@@ -53,26 +87,31 @@
           ]
         }
       ],
-      "datasource": {
-        "ESPOCRM_DATABASE_HOST": "${host}",
-        "ESPOCRM_DATABASE_NAME": "${name}",
-        "ESPOCRM_DATABASE_USER": "${users[*].user}",
-        "ESPOCRM_DATABASE_PASSWORD": "${users[*].password}"
+      "bindings": [
+        {
+          "name": "ESPOCRM_DATABASE_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "ESPOCRM_DATABASE_NAME",
+          "value": "{database}"
+        },
+        {
+          "name": "ESPOCRM_DATABASE_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "ESPOCRM_DATABASE_PASSWORD",
+          "value": "{password}"
+        }
+      ]
+    },
+    "espocrm-daemon": {
+      "scope": "none",
+      "purpose": "background-job-processing",
+      "image": {
+        "tagFrom": "edition"
       }
     }
-  ],
-  "env": {
-    "first_startup_only": [
-      "ESPOCRM_ADMIN_USERNAME",
-      "ESPOCRM_ADMIN_PASSWORD",
-      "ESPOCRM_SITE_URL"
-    ]
-  },
-  "upstream": {
-    "image": "https://hub.docker.com/_/espocrm",
-    "releases": "https://github.com/espocrm/espocrm/releases",
-    "docs": [
-      "https://docs.espocrm.com/administration/docker/installation/#install-espocrm-with-docker-compose"
-    ]
   }
 }

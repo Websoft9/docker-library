@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-10
+
+- Switched fresh installations and external database bindings to PostgreSQL, bundling PostgreSQL 18. Existing MySQL data is not migrated.
+
+## 2026-12-04
+
+- Migrated to the V3 service schema with native MySQL bindings, preserving first-run administrator setup and the bundled database.
+
 ## 2026-11-17
 
 - Migrated `access` to the V2 port-group array and removed deprecated `W9_*` port/URL aliases in `.env` and `docker-compose.yml`.

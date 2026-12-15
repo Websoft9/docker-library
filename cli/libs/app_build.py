@@ -271,8 +271,9 @@ def _dockerfile_plan(app_name: str, org: str | None = None) -> dict:
     """Plan a direct Dockerfile build (pull-only app). Per docs/image-tag-spec.md.
 
     Returns {version_arg, w9_version, w9_repo, images}; build must run with CWD = app dir.
-    V3 packages supply the version and repository through a fixed Compose image.
-    When `org` is set, a bare W9_REPO is published under that Docker Hub namespace.
+    The `w9_version` / `w9_repo` keys are the historical plan field names; V3 packages
+    derive both from the fixed Compose image of the service whose image uses `tagFrom: edition`.
+    When `org` is set, a bare repository name is published under that Docker Hub namespace.
     """
     target = app_dir(app_name)
     if not target:
@@ -358,7 +359,7 @@ def build_plan(
     """Return the canonical image build/tag plan for one app.
 
     Channels:
-    - stable: tags derived from W9_VERSION
+    - stable: tags derived from the service image tag selected by `edition`
     - dev: candidate tags dev-<git-sha>, dev-latest, and the build-input tag
     - pr: candidate tags dev-<git-sha> and the build-input tag; never dev-latest
     - promote: stable tags; source is dev-<source_sha> when provided, otherwise

@@ -1,22 +1,5 @@
 {
   "name": "xwiki",
-  "access": [
-    {
-      "id": "web",
-      "service": "xwiki",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/bin/view/Main/"
-        }
-      ]
-    }
-  ],
   "trademark": "XWiki",
   "release": true,
   "upstream": {
@@ -41,17 +24,39 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "8"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 8
   },
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "xwiki": {
+      "scope": "public",
+      "purpose": "knowledge-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/bin/view/Main/"
+            }
+          ]
+        }
+      ]
+    },
+    "db": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "db",
           "driver": "mysql"
         },
         {
@@ -61,12 +66,24 @@
           ]
         }
       ],
-      "datasource": {
-        "DB_HOST": "${host}",
-        "DB_DATABASE": "${name}",
-        "DB_USER": "${users[*].user}",
-        "DB_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "DB_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "DB_DATABASE",
+          "value": "{database}"
+        },
+        {
+          "name": "DB_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "DB_PASSWORD",
+          "value": "{password}"
+        }
+      ]
     }
-  ]
+  }
 }

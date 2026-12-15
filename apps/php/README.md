@@ -52,6 +52,8 @@ Data is persisted in the `source` volume, mounted at `/var/www/html`.
 
 ### Environment Variables
 
+For a custom image tag in a standalone deployment, override `services.php.image` in a Compose override file.
+
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
 
 

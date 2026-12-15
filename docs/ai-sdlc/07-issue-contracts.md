@@ -49,7 +49,15 @@ Rules:
 
 ## Maintenance scan review
 
-Each regular scan creates one parent issue containing the scan snapshot, even if the scan found no candidate or had unresolved results. The parent issue is a human review queue, not an instruction to update every listed app.
+The workflow creates a parent issue only when a regular scan has at least one selectable action. The issue shows a section for every scanned app, with its current options, upstream candidates, and recommendations or scan errors. Pending or failed checks have no checkbox; the full raw scan report is available from the Actions run, including for batches that did not create an issue.
+
+Check the exact actions under each app and add the `approve-updates` label once. The repository must have that label; submission requires repository admin or maintain permission. Only change the checkbox state. Unverified targets and retirement of the current default are not selectable. An off-list target or default switch requires a separate manual update issue.
+
+The label workflow checks the app sections and selected actions against the scan bot's snapshot and confirms that the package's current community options still match it. It computes the resulting version list before dispatch and creates one linked Copilot issue per selected app. Copilot validates the approved plan; it must not substitute a newer target or migrate existing installations.
+
+A bot comment records and locks the submitted batch. Rerun the same Actions job to retry; editing the checklist and reapplying the label cannot change a locked batch. The workflow resumes known children and does not assign an unlinked child. If the result of creating a child is unknown, reconcile and link the exact child before retrying. If assignment is uncertain, check the child first; the workflow will not blindly repeat the assignment. Use the job log to resolve failures and a new scan for a different selection.
+
+Only previously generated issues with the legacy approval checklist still accept the existing `/approve-updates` comment flow:
 
 To approve apps, an authorized owner/member checks them in the issue's approval checklist, optionally edits each target version, then comments (the comment triggers the scan-review workflow):
 

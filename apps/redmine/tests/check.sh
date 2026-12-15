@@ -2,8 +2,8 @@
 set -euo pipefail
 
 base="${BASE_URL:-http://localhost:9003}"
-user="${W9_LOGIN_USER:-admin}"
-password="${W9_LOGIN_PASSWORD:-admin}"
+user=admin
+password=admin
 jar="$(mktemp)"
 trap 'rm -f "$jar"' EXIT
 

@@ -1,36 +1,5 @@
 {
   "name": "wazuh",
-  "access": [
-    {
-      "id": "web",
-      "service": "wazuh.dashboard",
-      "port": 5601,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "https",
-          "path": "/"
-        }
-      ]
-    },
-    {
-      "id": "agent",
-      "service": "wazuh.manager",
-      "port": 1514,
-      "public": false,
-      "endpoints": []
-    },
-    {
-      "id": "enrollment",
-      "service": "wazuh.manager",
-      "port": 1515,
-      "public": false,
-      "endpoints": []
-    }
-  ],
   "trademark": "Wazuh",
   "release": true,
   "upstream": {
@@ -53,37 +22,108 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
   },
-  "database": [
-    {
-      "id": "indexer",
+  "services": {
+    "wazuh-certs": {
+      "scope": "none",
+      "purpose": "certificate-generation"
+    },
+    "busybox": {
+      "scope": "none",
+      "purpose": "kernel-configuration"
+    },
+    "wazuh.indexer": {
+      "scope": "internal",
+      "image": {
+        "tagFrom": "edition"
+      },
       "providers": [
         {
           "type": "internal",
-          "service": "wazuh.indexer",
           "driver": "opensearch"
         }
       ],
       "users": [
         {
-          "user": "${INDEXER_USERNAME}",
-          "password": "${INDEXER_PASSWORD}",
+          "user": {
+            "source": "env",
+            "value": "INDEXER_USERNAME"
+          },
           "usage": [
             "application",
             "administration"
           ]
         },
         {
-          "user": "${DASHBOARD_USERNAME}",
-          "password": "${DASHBOARD_PASSWORD}",
+          "user": {
+            "source": "env",
+            "value": "DASHBOARD_USERNAME"
+          },
           "usage": [
             "application"
           ]
         }
       ]
+    },
+    "wazuh.manager": {
+      "scope": "public",
+      "purpose": "security-event-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 1514,
+          "usage": "agent-connection",
+          "public": false,
+          "endpoints": []
+        },
+        {
+          "port": 1515,
+          "usage": "agent-enrollment",
+          "public": false,
+          "endpoints": []
+        }
+      ]
+    },
+    "wazuh.dashboard": {
+      "scope": "public",
+      "purpose": "security-visualization",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 5601,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "https",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "WAZUH_ADMIN_USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "WAZUH_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
-  ]
+  }
 }

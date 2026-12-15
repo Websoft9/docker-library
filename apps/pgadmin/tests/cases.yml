@@ -1,1 +1,5 @@
-skip: []
+optional:
+  - id: ping
+    type: web-access
+    path: /misc/ping
+    expect_status: 200

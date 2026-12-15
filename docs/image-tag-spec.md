@@ -17,20 +17,20 @@
 
 ## 2. Version Source Of Truth
 
-- `.env` → `W9_VERSION` is the **single source of truth** for the version an app package runs AND for the image tag CI publishes.
-- `variables.json` → `edition[].version[]` is the **supported-version list**: many values allowed, for scan/display only. It is NOT a tag source.
-- Rule: `W9_VERSION` MUST be one of the community edition versions declared in `variables.json`.
+- `edition[].version[]` lists supported versions; the first version is the default for V3 rendering.
+- Direct Compose mode uses the package's Compose image. Custom-image builds derive the repository and tag from the fixed Compose image of a service with `image.tagFrom: edition`. Where declared, `image.template` maps the selected edition version to the actual tag.
+- Do not add legacy environment aliases to active V3 packages. For the replacement of legacy image and version fields, see the [V3 package contract](app-package-redesign-spec.md).
 
 ## 3. Tag Rules
 
-Read `W9_VERSION` (strip quotes) and publish to the app image repository (`W9_REPO`).
+Use the repository and build version returned by `libs app-build-plan`.
 
 | Version form | Publish |
 |---|---|
-| contains `-` (e.g. `v2026.4`, `2026-05-20.143`) | only the exact version tag (`W9_REPO:v2026.4`) |
-| semantic `x.y.z` (no `-`) | `W9_REPO:latest`, `W9_REPO:x`, `W9_REPO:x.y`, `W9_REPO:x.y.z` |
+| Non-semantic tag (e.g. `v2026.4`, `2026-05-20.143`) | only the exact version tag |
+| semantic `x.y.z` (no `-`) | `latest`, `x`, `x.y`, `x.y.z` |
 
-CI builds the image with `--build-arg <APP>_VERSION=${W9_VERSION}` so image content and tag always match. The Dockerfile's version ARG default must agree with `W9_VERSION`.
+CI passes the build plan's version to the Dockerfile's native `<APP>_VERSION` argument. Keep the argument default aligned with the package's current build version.
 
 Dev / PR candidate images use a separate namespace so they never overwrite stable tags:
 
@@ -51,8 +51,8 @@ The candidate identity is the set of files that actually feed the build, not the
 - the root `Dockerfile`;
 - context files referenced by local `COPY` / `ADD` sources (`--from=` stage copies are ignored);
 - `.dockerignore` when present;
-- the injected `<APP>_VERSION` value from `W9_VERSION`;
-- `W9_REPO` and the `FROM` image references.
+- the injected `<APP>_VERSION` value from the build plan;
+- the image repository and `FROM` image references.
 
 Unresolvable sources (variables, `--exclude`, missing paths) fall back to the whole app directory. A README, `Notes.md`, `tests/`, `variables.json` or catalog edit therefore reuses the existing image. `libs.docker_inputs` is the single implementation; PR detection, `libs app-build-plan`, and release promotion all use it.
 
@@ -70,8 +70,8 @@ Upstream base-image content changes are not detected by path identity; they need
 Developer local verification (no push required):
 
 ```bash
-docker build -f Dockerfile --build-arg <APP>_VERSION=${W9_VERSION} -t ${W9_REPO}:${W9_VERSION} .
-docker compose up -d
+libs app-build --app <app>
+libs app-deploy --app <app>
 ```
 
 ### Platform
@@ -93,7 +93,7 @@ When the requested platform differs from the build host (local or remote), `libs
 - This spec is repository-wide. Migration applies to the app being worked on; remaining apps migrate when touched.
 - Branch/artifact policy is defined in `docs/git-workflow-spec.md`.
 - CI tag channels (same repository, tag differs by event):
-  - pull request → PR checks build each app whose build inputs changed and push `dev-<pr-sha>` plus the build-input tag, amd64 only. E2E synchronises the package with `W9_VERSION=dev-<pr-sha>` so the test server pulls the PR candidate image. The required PR check fails if the build fails; `dev-latest` is never moved.
+  - pull request → PR checks build each app whose build inputs changed and push `dev-<pr-sha>` plus the build-input tag, amd64 only. E2E verifies the staged Compose image and registry digest before syncing the V3 candidate package. The required PR check fails if the build fails; `dev-latest` is never moved.
   - push to `main` → build and push `dev-<git-sha>` (immutable), `dev-latest` (rolling alias), and the build-input tag.
   - published stable GitHub Release → compare build-input hashes against the previous lower published stable Release tag reachable from the release (first release selects all buildable apps; bare tags are not baselines). Appstore-publish calls docker.yml only for changed custom-image apps; no image changes skips the image workflow and allows artifact publication. Only failures for selected apps block publication. Use the build-input tag or a successful main build's `dev-<sha>` only when its build-input hash exactly matches the released context; pin the source manifest digest before promotion. No rebuild or floating `dev-latest` fallback.
   - manual `workflow_dispatch` → target one app: `channel=dev` builds candidate/context tags; `channel=promote` resolves the selected context's candidate or an explicit `source_sha` (`dev-<sha>`) and promotes its digest to stable tags. Optional `target_ref` selects historical app sources while retaining the dispatched workflow's build tooling.

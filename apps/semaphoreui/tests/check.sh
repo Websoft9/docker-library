@@ -2,8 +2,8 @@
 set -euo pipefail
 
 base="${BASE_URL:-http://localhost:3000}"
-user="${W9_LOGIN_USER:-admin}"
-password="${W9_LOGIN_PASSWORD:-changeme}"
+user="${SEMAPHORE_ADMIN:?Missing Semaphore administrator name}"
+password="${SEMAPHORE_ADMIN_PASSWORD:?Missing Semaphore administrator password}"
 
 deadline=$((SECONDS + 300))
 status=""

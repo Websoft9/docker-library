@@ -2,8 +2,7 @@ version: "3.8"
 
 services:
   ckan-base:
-    container_name: ${W9_ID}
-    image: ${W9_REPO}:${W9_VERSION}
+    image: ckan/ckan-base:2.12.0
     env_file:
       - .env
     ports:
@@ -21,8 +20,7 @@ services:
       retries: 3
 
   datapusher:
-    container_name: ${W9_ID}-datapusher
-    image: ${W9_REPO}-datapusher:${DATAPUSHER_VERSION}
+    image: ckan/ckan-base-datapusher:${DATAPUSHER_VERSION}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost:8800"]
@@ -31,8 +29,7 @@ services:
       retries: 3
 
   db:
-    container_name: ${W9_ID}-postgres
-    image: postgres:${W9_DB_VERSION}
+    image: postgres:16
     environment:
       - POSTGRES_USER
       - POSTGRES_PASSWORD
@@ -55,7 +52,6 @@ services:
       test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}"]
 
   solr:
-    container_name: ${W9_ID}-solr
     image: ckan/ckan-solr:${SOLR_IMAGE_VERSION}
     volumes:
       - solr_data:/var/solr
@@ -64,7 +60,6 @@ services:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost:8983/solr/"]
 
   redis:
-    container_name: ${W9_ID}-redis
     image: redis:${REDIS_VERSION}
     restart: unless-stopped
     healthcheck:
@@ -77,8 +72,3 @@ volumes:
   pip_cache:
   site_packages:
   vscode_server:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

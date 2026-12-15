@@ -2,7 +2,7 @@
 
 Repository facts:
 
-- current `W9_VERSION`
+- default `edition[].version[]` entry and effective Compose image from `libs app-info`
 - current upstream source from `upstream.image`
 - current compose image references
 - current database and runtime requirements
@@ -17,8 +17,8 @@ Upstream facts:
 
 Database facts (when the app depends on a database):
 
-- current `W9_DB_VERSION` from `.venv/bin/libs app-drift` dependency images
-- vendor-tested DB minimum from official release notes or documentation; `externalDB` is user-facing help, not a computation source
+- current bundled DB image and effective tag from `libs app-info` and `libs app-drift`
+- vendor-tested DB bounds from official release notes or documentation, not service connection declarations
 - engine lifecycle tracks and EOL from `metadata/db-lifecycle.json`
 - vendor-tested DB upper bound from release notes or official docs (prose, AI-only)
 

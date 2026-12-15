@@ -1,8 +1,7 @@
 services:
 
   grafana:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}  
+    image: grafana/grafana:13.3
     restart: unless-stopped
     ports:
       - 9001:3000 # Web console
@@ -15,22 +14,15 @@ services:
 
   loki:
     image: grafana/loki
-    container_name: ${W9_ID}-loki
     restart: unless-stopped
     volumes:
       - loki_data:/loki
 
   promtail:
     image: grafana/promtail
-    container_name: ${W9_ID}-promtail
     restart: unless-stopped
     volumes:
       -  promtail_log:/var/log
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   data:

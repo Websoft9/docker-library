@@ -14,33 +14,40 @@
       ]
     }
   ],
-  "access": [
-    {
-      "id": "web",
-      "service": "portainer",
-      "port": 9000,
-      "public": true,
-      "endpoints": [
+  "requirements": {
+    "cpu": 1,
+    "memory": 1,
+    "disk": 4
+  },
+  "services": {
+    "portainer": {
+      "scope": "public",
+      "purpose": "container-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
         {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
+          "port": 9000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "note": "Create the first administrator in the setup wizard. Check the container logs if Portainer requests a one-time setup token."
+                }
+              ]
+            }
+          ]
         }
       ]
     }
-  ],
-  "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "4"
-  },
-  "credentials": {
-    "none": true
-  },
-  "help": {
-    "init": "On first startup, check the portainer container logs if a one-time setup token is requested, then open Portainer to create the initial administrator account and sign in.",
-    "login": "Sign in with the administrator account you created in Portainer."
   }
 }

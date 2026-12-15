@@ -1,37 +1,5 @@
 {
   "name": "jitsi",
-  "access": [
-    {
-      "id": "https",
-      "service": "web",
-      "port": 8443,
-      "public": true,
-      "requireDomain": false,
-      "rootUrl": [
-        "PUBLIC_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "https",
-          "path": "/"
-        }
-      ]
-    },
-    {
-      "id": "jvb",
-      "service": "jvb",
-      "port": "${JVB_PORT}",
-      "protocol": "udp",
-      "public": true,
-      "mappedPort": [
-        "JVB_PORT"
-      ],
-      "endpoints": []
-    }
-  ],
   "trademark": "Jitsi",
   "release": true,
   "upstream": {
@@ -55,13 +23,106 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
   },
-  "credentials": {},
-  "env": {
-    "first_startup_only": []
-  },
-  "help": {}
+  "services": {
+    "web": {
+      "scope": "public",
+      "purpose": "conference-interface",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8443,
+          "usage": "web-access",
+          "public": true,
+          "bindings": [
+            {
+              "name": "PUBLIC_URL",
+              "value": "{url}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "https",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    },
+    "prosody": {
+      "scope": "internal",
+      "purpose": "xmpp-signaling",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "bindings": [
+        {
+          "name": "XMPP_SERVER",
+          "value": "{service.prosody}"
+        },
+        {
+          "name": "XMPP_BOSH_URL_BASE",
+          "value": "http://{service.prosody}:5280"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "JICOFO_AUTH_PASSWORD",
+          "generator": "password"
+        },
+        {
+          "name": "JVB_AUTH_PASSWORD",
+          "generator": "password"
+        },
+        {
+          "name": "JIGASI_XMPP_PASSWORD",
+          "generator": "password"
+        },
+        {
+          "name": "JIBRI_RECORDER_PASSWORD",
+          "generator": "password"
+        },
+        {
+          "name": "JIBRI_XMPP_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    },
+    "jicofo": {
+      "scope": "none",
+      "purpose": "conference-coordination",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "jvb": {
+      "scope": "public",
+      "purpose": "media-routing",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": "${JVB_PORT}",
+          "usage": "conference-media",
+          "protocol": "udp",
+          "public": true
+        }
+      ],
+      "parameters": [
+        {
+          "name": "JVB_ADVERTISE_IPS",
+          "required": false
+        }
+      ]
+    }
+  }
 }

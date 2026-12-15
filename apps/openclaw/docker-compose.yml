@@ -2,8 +2,7 @@ services:
   # One-time permission fix so the named volume is writable by uid 1000 (node).
   # Mirrors what the official docker-setup.sh does before starting the gateway.
   openclaw-init:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-init
+    image: ghcr.io/openclaw/openclaw:2026.9.6
     restart: "no"
     user: "0"
     env_file: .env
@@ -43,8 +42,7 @@ services:
       - ./src/openclaw.json:/seed/openclaw.json:ro
 
   openclaw-gateway:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: ghcr.io/openclaw/openclaw:2026.9.6
     restart: unless-stopped
     init: true
     depends_on:
@@ -60,7 +58,7 @@ services:
       - NODE_ENV=production
       - TERM=xterm-256color
       - OPENCLAW_CONFIG_PATH=/home/node/.openclaw/openclaw.json
-      - OPENCLAW_GATEWAY_TOKEN=${W9_LOGIN_PASSWORD}
+      - OPENCLAW_GATEWAY_TOKEN=${OPENCLAW_GATEWAY_TOKEN}
       - OPENCLAW_GATEWAY_BIND=${OPENCLAW_GATEWAY_BIND}
       - OPENCLAW_GATEWAY_PORT=18789
       - OPENCLAW_ALLOW_INSECURE_PRIVATE_WS=${OPENCLAW_ALLOW_INSECURE_PRIVATE_WS:-}
@@ -83,8 +81,7 @@ services:
   #   docker compose --profile cli run --rm openclaw-cli config set <key> <value>
   #   docker compose --profile cli run --rm openclaw-cli devices list
   openclaw-cli:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-cli
+    image: ghcr.io/openclaw/openclaw:2026.9.6
     network_mode: "service:openclaw-gateway"
     profiles:
       - cli
@@ -98,7 +95,7 @@ services:
       - NODE_ENV=production
       - TERM=xterm-256color
       - OPENCLAW_CONFIG_PATH=/home/node/.openclaw/openclaw.json
-      - OPENCLAW_GATEWAY_TOKEN=${W9_LOGIN_PASSWORD}
+      - OPENCLAW_GATEWAY_TOKEN=${OPENCLAW_GATEWAY_TOKEN}
       - OPENCLAW_GATEWAY_BIND=${OPENCLAW_GATEWAY_BIND}
       - OPENCLAW_ALLOW_INSECURE_PRIVATE_WS=${OPENCLAW_ALLOW_INSECURE_PRIVATE_WS:-}
       - BROWSER=echo
@@ -117,5 +114,5 @@ volumes:
 
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true

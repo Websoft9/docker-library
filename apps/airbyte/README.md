@@ -29,7 +29,7 @@ Websoft9 packages this app from the official [Airbyte Docker image](https://hub.
 <!-- W9_NOTE_START -->
 This package uses a two-container k3s-in-Docker architecture (`airbyte` single-node k3s runtime + `airbyte-installer` one-shot Helm V2 installer) without relying on a host Docker socket:
 
-- `W9_VERSION` tracks the Airbyte Helm chart version, while `AIRBYTE_K3S_IMAGE` controls the outer k3s runtime image independently.
+- `AIRBYTE_CHART_VERSION` tracks the Airbyte Helm chart version, while `AIRBYTE_K3S_IMAGE` controls the outer k3s runtime image independently.
 - The installer exposes the Airbyte server service as a NodePort (`AIRBYTE_NODE_PORT`, default `30080`) inside k3s and maps the published host port to that NodePort.
 - Initial bootstrap may take several minutes; treat the instance as ready after Helm deployment completes and `/api/v1/health` succeeds.
 <!-- W9_NOTE_END -->

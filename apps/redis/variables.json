@@ -1,21 +1,5 @@
 {
   "name": "redis",
-  "access": [
-    {
-      "id": "db",
-      "service": "redis",
-      "port": 6379,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "redis"
-        }
-      ]
-    }
-  ],
   "trademark": "Redis",
   "release": true,
   "edition": [
@@ -32,9 +16,9 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "1"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 1
   },
   "upstream": {
     "image": "https://hub.docker.com/_/redis",
@@ -43,5 +27,48 @@
       "https://github.com/docker-library/docs/blob/master/redis/README.md",
       "https://redis.io/docs/latest/operate/oss_and_stack/management/config/"
     ]
+  },
+  "services": {
+    "redis": {
+      "scope": "public",
+      "purpose": "in-memory-data-store",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 6379,
+          "usage": "database-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "redis",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "literal",
+                    "value": "default"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "REDIS_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "REDIS_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }

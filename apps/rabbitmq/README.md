@@ -56,6 +56,23 @@ Supported versions: 4.4-management.
 
 Data is persisted in the `rabbitmq_data` volume, mounted at `/var/lib/rabbitmq`.
 
+### Preserve the Node Name on Rebuild
+
+RabbitMQ stores node data under `mnesia/<node-name>` in the data volume. New installs use the Compose project name as the container hostname. When upgrading an existing standalone broker with a single default short-name node directory, startup reuses that node name. If the directory is ambiguous or unrecognized, startup stops instead of initializing another node.
+
+For an existing standalone broker, record its full node name (`rabbit@...`) from the management overview or `docker compose exec -T rabbitmq rabbitmq-diagnostics -q status` **before** recreating it. Stop publishers and consumers, stop RabbitMQ, and take an offline backup of the data volume. Rehearse the rebuild against a copy before switching the live instance.
+
+If the old container is gone, inspect the backup or stopped volume read-only. For the default short node name, look for the `rabbit@<hostname>` directory directly under `mnesia`; ignore `*-plugins-expand` directories. Do not guess if the result is missing or ambiguous, or if the original broker was clustered or used long names. See the [RabbitMQ backup and restore guide](https://www.rabbitmq.com/docs/backup) for those cases.
+
+For manual recovery or an existing custom node, set the following under `services.rabbitmq`. Replace both example values with the exact original hostname and full node name. Keep your original configuration for clusters or long node names.
+
+```yaml
+hostname: rabbit-example
+environment: {RABBITMQ_NODENAME: rabbit@rabbit-example}
+```
+
+Keep the same image and data volume during this change. Before resuming traffic, verify the expected node name, virtual hosts, queues, and persistent messages. Keep the original volume and configuration until the cutover is confirmed; exporting definitions alone does not back up messages.
+
 
 ### Environment Variables
 

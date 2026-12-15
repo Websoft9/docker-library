@@ -1,15 +1,103 @@
 from __future__ import annotations
 
+import json
 from datetime import date, timedelta
 
 import pytest
 
-from libs import scan_state, versions
+from libs import scan_state, sources, versions
+
+
+@pytest.mark.parametrize("notes, image_status, expected", [
+    ("- Fix CVE-2026-1234 in authentication", "verified", "verified"),
+    ("- Fix container startup failure", "unconfirmed", "unconfirmed"),
+    ("- Fix documentation for CVE-2026-1234", "verified", None),
+    ("```md\n- Fix CVE-2026-1234\n```", "verified", None),
+    (None, "verified", None),
+])
+def test_scan_recommends_only_evidence_backed_patches(monkeypatch, app_factory, notes, image_status, expected):
+    image = "https://hub.docker.com/_/demo"
+    releases = "https://github.com/demo/demo/releases"
+    app_factory("demo", variables={"name": "demo", "release": True,
+                                 "edition": [{"dist": "community", "version": ["4.2.1", "latest"]}],
+                                 "upstream": {"image": image, "releases": releases}})
+    monkeypatch.setattr(versions, "fetch_verified_candidates", lambda *args, **kwargs: (
+        {"version": "5.0.0", "candidates": [{"version": "5.0.0"}, {"version": "4.2.2"}]}, None))
+    lookups = []
+
+    def release_notes(url, tag):
+        assert (url, tag) == (releases, "4.2.2")
+        return (notes, f"{releases}/tag/v4.2.2") if notes else None
+
+    def exact_tag(url, tag):
+        lookups.append((url, tag))
+        return image_status
+
+    monkeypatch.setattr(versions.sources, "github_patch_notes", release_notes)
+    monkeypatch.setattr(versions.sources, "dockerhub_tag_status", exact_tag)
+    result, = versions.scan_apps(app_filter="demo")
+    assert result["latest_version"]["version"] == "5.0.0"
+    assert result["configured_versions"] == ["4.2.1", "latest"]
+    if expected:
+        action, = result["version_actions"]
+        assert (action["current"], action["target"], action["image_status"]) == ("4.2.1", "4.2.2", expected)
+        assert lookups == [(image, "4.2.2")]
+    else:
+        assert result["version_actions"] == lookups == []
+        assert "no qualifying" in result["recommendation_note"]
+
+
+def test_postgresql_maintained_lines_do_not_replace_default_or_add_extra_alternates(monkeypatch):
+    policy = {"strategy": "maintained-lines", "source": "postgresql-lifecycle", "compatibility_line": "17"}
+    lines = [{"line": line, "alias": line, "latest": f"{line}.7", "source": "upstream", "supported": line != "14"}
+             for line in ("19", "18", "17", "16", "14")]
+    monkeypatch.setattr(versions.sources, "postgresql_lifecycle", lambda: (lines, None))
+    monkeypatch.setattr(versions.sources, "dockerhub_tag_status", lambda *_: "verified")
+    result = versions._scan_version_actions(policy, ["18.1", "latest"], "")
+    assert [(action["action"], action["target"]) for action in result["version_actions"]] == [("add-option", "17")]
+    assert [line["line"] for line in result["version_lines"]] == ["19", "18", "17", "16"]
+    result = versions._scan_version_actions(policy, ["18", "14", "latest"], "")
+    assert [action["action"] for action in result["version_actions"]] == ["remove-option"]
 
 
 def test_parse_target_date():
     assert versions._parse_target_date("2026-08-20") == date(2026, 8, 20)
     assert versions._parse_target_date(None) == date.today()
+
+
+@pytest.mark.parametrize("index_error", [None, "index unavailable"])
+def test_scan_uses_configured_lifecycle_policy(repo_fixture, app_factory, monkeypatch, index_error):
+    policy = repo_fixture / "metadata" / "maintenance.yaml"
+    policy.write_text("version_selection:\n  demo:\n    strategy: all-supported\n    source: postgresql-lifecycle\n")
+    app_factory("demo", variables={
+        "name": "demo", "release": True, "upstream": {"image": "https://hub.docker.com/_/postgres"},
+        "edition": [{"dist": "community", "version": ["18", "17.1", "14", "latest"]}],
+    })
+    rows = [
+        {"major": major, "latestMinor": patch, "supported": supported}
+        for major, patch, supported in [("19", "0", True), ("18", "7", True), ("17", "12", True), ("14", "25", False)]
+    ]
+
+    def fetch(url, **kwargs):
+        if url == sources.POSTGRESQL_RELEASE_INDEX:
+            return rows, None, index_error
+        if url.endswith("/tags/19"):
+            return {"name": "19"}, None, None
+        assert url.endswith("/tags/17.12")
+        return None, None, "image verification unavailable"
+
+    monkeypatch.setattr(sources, "get_json_with_fallback", fetch)
+    result = versions.scan_apps(app_filter="demo")[0]
+    assert "version_baseline" not in result
+    assert result["latest_version"] is None
+    if index_error:
+        assert result["version_status"] == "unavailable"
+        assert result["version_actions"] == []
+    else:
+        assert result["version_status"] == "review-actions"
+        assert [(item["action"], item.get("target"), item.get("image_status")) for item in result["version_actions"]] == [
+            ("add-option", "19", "verified"), ("upgrade-line", "17.12", "unconfirmed"), ("remove-option", None, None),
+        ]
 
 
 def test_resolve_source_type_uses_upstream_image():
@@ -117,7 +205,7 @@ def test_scan_apps_finds_stable_target_for_latest_only_channel(repo_fixture, app
     assert result[0]["version_status"] == "update-available"
 
 
-def test_scan_apps_reports_same_minor_patch_as_covered(repo_fixture, app_factory, monkeypatch):
+def test_scan_apps_does_not_assume_alias_covers_same_minor_patch(repo_fixture, app_factory, monkeypatch):
     app_factory("grafana", variables={
         "name": "grafana",
         "release": True,
@@ -132,7 +220,61 @@ def test_scan_apps_reports_same_minor_patch_as_covered(repo_fixture, app_factory
 
     result = versions.scan_apps(app_filter="grafana")
 
-    assert result[0]["version_status"] == "covered-by-current-minor-tag"
+    assert result[0]["version_status"] == "update-available"
+    assert result[0]["current_tag_coverage"] == "unverified"
+    assert result[0]["maintenance_candidate"]["version"] == "13.2.4"
+
+
+@pytest.mark.parametrize("upstream_tags, expected_cross_line", [
+    (["6.1.1", "5.2.18"], None),
+    (["7.0.2", "7.0.1", "6.2.1", "6.1.1", "5.2.18"], "7.0.2"),
+])
+def test_scan_apps_keeps_default_line_patch_with_newer_editions(
+    repo_fixture, app_factory, monkeypatch, upstream_tags, expected_cross_line,
+):
+    app_factory("django", variables={
+        "name": "django",
+        "release": True,
+        "upstream": {"image": "https://github.com/django/django"},
+        "edition": [{"dist": "community", "version": ["5.2.17", "6.1.1", "latest"]}],
+    })
+    monkeypatch.setattr(sources, "_github_tags_raw", lambda *args: (
+        [{"name": tag, "last_updated": ""} for tag in upstream_tags], None,
+    ))
+
+    result = versions.scan_apps(app_filter="django")[0]
+
+    assert [line["current"] for line in result["option_checks"]] == ["5.2.17", "6.1.1"]
+    assert result["maintenance_candidate"]["version"] == "5.2.18"
+    assert (result["cross_line_candidate"] or {}).get("version") == expected_cross_line
+    assert result["latest_version"]["version"] == (expected_cross_line or "5.2.18")
+    assert {item["version"] for item in result["latest_candidates"]}.isdisjoint({"6.1.1"})
+
+
+@pytest.mark.parametrize("self_hosted_tags, expected", [
+    (["self-hosted/v0.8.2", "self-hosted/v0.9.0-rc.1"], "self-hosted/v0.8.2"),
+    (["self-hosted/v0.8.1"], None),
+])
+def test_scan_apps_scopes_pinned_github_release_series(
+    repo_fixture, app_factory, monkeypatch, self_hosted_tags, expected,
+):
+    app_factory("supabase", variables={
+        "name": "supabase",
+        "release": True,
+        "upstream": {
+            "image": "https://github.com/supabase/supabase/releases/tag/self-hosted/v0.8.1",
+            "releases": "https://github.com/supabase/supabase/tags",
+        },
+        "edition": [{"dist": "community", "version": ["0.8.1"]}],
+    })
+    monkeypatch.setattr(sources, "_github_tags_raw", lambda *args: (
+        [{"name": tag, "last_updated": ""} for tag in ["v2.1.0", "cli/v3.0.0", *self_hosted_tags]], None,
+    ))
+
+    result = versions.scan_apps(app_filter="supabase")[0]
+
+    assert (result["latest_version"] or {}).get("version") == expected
+    assert result["version_status"] == ("update-available" if expected else "up-to-date")
 
 
 @pytest.mark.parametrize("raw", ["v1.46.0", "0.64.1.x", "v0.64-lts", "invalid-tag"])
@@ -150,6 +292,37 @@ def test_scan_preserves_literal_current_versions(repo_fixture, app_factory, monk
         assert calls[0][2] == raw
     else:
         assert result["error"] == "No valid current versions found"
+
+
+def test_distribution_scan_shares_directory_response_and_keeps_unpublished_informational(app_factory, monkeypatch):
+    root = app_factory("demo")
+    editions = [{"dist": "community", "version": ["21.3.0", "19.3.0"]},
+                {"dist": "enterprise", "version": ["19.3.0"]}]
+    (root / "variables.json").write_text(json.dumps({"name": "demo", "edition": editions}))
+    (root / "docker-compose.yml").unlink()
+    for edition in editions:
+        package = root / edition["dist"]
+        package.mkdir()
+        (package / ".env").write_text("")
+        (package / "docker-compose.yml").write_text("services: {}\n")
+        (package / "variables.json").write_text(json.dumps({
+            "name": "demo", "edition": [edition], "release": edition["dist"] == "community",
+            "upstream": {"image": "https://container-registry.oracle.com/database/enterprise",
+                         "releases": "https://github.com/oracle/docker-images/tree/main/OracleDatabase/SingleInstance/dockerfiles"},
+        }))
+    calls = []
+
+    def fetch(url, params, headers):
+        calls.append(url)
+        return [{"name": "23.26.0", "type": "dir"}], None, None
+
+    monkeypatch.setattr(sources, "get_json_with_fallback", fetch)
+    community, enterprise = versions.scan_apps(app_filter="demo")
+    assert len(calls) == 1
+    assert community["dist"] == "community" and community["version_status"] == "unverified"
+    assert [line["current"] for line in community["option_checks"]] == ["19.3.0", "21.3.0"]
+    assert community["version_actions"] == []
+    assert enterprise["dist"] == "enterprise" and enterprise["version_status"] == "not-released"
 
 
 def _variables(name: str, version: str = "1.0") -> dict:

@@ -19,7 +19,7 @@
 ### Change Password
 
 1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update `W9_LOGIN_PASSWORD` in `.env` and the matching bcrypt hash in `src/internal_users.yml`.
+2. Update `WAZUH_ADMIN_PASSWORD` in `.env` and the matching bcrypt hash in `src/internal_users.yml`.
 3. Recreate the stack so the indexer rebuilds its security index (`docker compose down -v && docker compose up -d`).
 <!-- W9_GUIDE_END -->
 
@@ -28,10 +28,10 @@
 Websoft9 packages this app from the official [Wazuh Docker image](https://hub.docker.com/r/wazuh/wazuh-dashboard) and makes some improvements below.
 
 <!-- W9_NOTE_START -->
-- The manager, indexer and dashboard must run the same version; `W9_VERSION` drives all three images.
+- The manager, indexer and dashboard must run the same version; the selected edition drives all three images.
 - TLS certificates are generated on first start by `wazuh/wazuh-certs-generator` and stored in the `wazuh-certs` volume.
 - The indexer requires `vm.max_map_count=262144`; the `busybox` helper service sets it before startup.
-- `W9_LOGIN_PASSWORD` takes effect only when the indexer initializes a fresh security index.
+- `WAZUH_ADMIN_PASSWORD` takes effect only when the indexer initializes a fresh security index.
 <!-- W9_NOTE_END -->
 
 Apps run as containers; rebuild after any configuration change.

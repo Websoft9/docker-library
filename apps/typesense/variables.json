@@ -1,22 +1,5 @@
 {
   "name": "typesense",
-  "access": [
-    {
-      "id": "api",
-      "service": "typesense",
-      "port": 8108,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Typesense",
   "release": true,
   "edition": [
@@ -28,16 +11,52 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "1"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 1
   },
   "upstream": {
     "image": "https://hub.docker.com/r/typesense/typesense"
   },
-  "env": {
-    "secrets": [
-      "W9_LOGIN_API_KEY"
-    ]
+  "services": {
+    "typesense": {
+      "scope": "public",
+      "purpose": "search",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8108,
+          "usage": "api-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "apiKey",
+                  "token": {
+                    "source": "env",
+                    "value": "TYPESENSE_API_KEY"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "TYPESENSE_API_KEY",
+          "generator": "hex",
+          "bytes": 16
+        }
+      ]
+    }
   }
 }

@@ -23,6 +23,14 @@
 - upstream references:
 - repository facts:
 
+## Validation Handoff
+
+- intended configuration (default or selected edition/profiles):
+- expected images (service, exact reference or `unresolved`, source):
+- required checks (mode, behavior, pass condition, evidence to capture):
+- unresolved prerequisites and how to confirm them:
+- if no runtime check is required or scheduled, reason:
+
 ## Owner Attention Points
 
 - point 1:

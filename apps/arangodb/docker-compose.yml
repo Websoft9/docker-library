@@ -1,22 +1,16 @@
 services:
   arangodb:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: arangodb:3.12
     restart: unless-stopped
     env_file:
       - .env
     ports:
       - '9001:8529' # Web Console and API
     environment:
-      - ARANGO_ROOT_PASSWORD=${W9_POWER_PASSWORD}
+      - ARANGO_ROOT_PASSWORD=${ARANGO_ROOT_PASSWORD}
     volumes:
       - 'db:/var/lib/arangodb3'
       - 'apps:/var/lib/arangodb3-apps'
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   db:

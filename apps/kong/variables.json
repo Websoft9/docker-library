@@ -1,55 +1,5 @@
 {
   "name": "kong",
-  "access": [
-    {
-      "id": "admin",
-      "service": "kong",
-      "port": 8002,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    },
-    {
-      "id": "gateway",
-      "service": "kong",
-      "port": 8000,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "gateway"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    },
-    {
-      "id": "api",
-      "service": "kong",
-      "port": 8001,
-      "public": true,
-      "rootUrl": [
-        "KONG_ADMIN_GUI_API_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Kong Gateway (OSS)",
   "release": true,
   "upstream": {
@@ -71,17 +21,87 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 1
   },
-  "database": [
-    {
-      "id": "postgres",
+  "services": {
+    "kong": {
+      "scope": "public",
+      "purpose": "api-gateway",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8002,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        },
+        {
+          "port": 8000,
+          "usage": "gateway-traffic",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "gateway"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        },
+        {
+          "port": 8001,
+          "usage": "api-access",
+          "public": true,
+          "bindings": [
+            {
+              "name": "KONG_ADMIN_GUI_API_URL",
+              "value": "{url}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    },
+    "kong-migrations": {
+      "scope": "none",
+      "purpose": "database-migration",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "kong-migrations-up": {
+      "scope": "none",
+      "purpose": "database-migration",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "db": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "db",
           "driver": "postgresql"
         },
         {
@@ -91,12 +111,24 @@
           ]
         }
       ],
-      "datasource": {
-        "KONG_PG_HOST": "${host}",
-        "KONG_PG_DATABASE": "${name}",
-        "KONG_PG_USER": "${users[*].user}",
-        "KONG_PG_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "KONG_PG_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "KONG_PG_DATABASE",
+          "value": "{database}"
+        },
+        {
+          "name": "KONG_PG_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "KONG_PG_PASSWORD",
+          "value": "{password}"
+        }
+      ]
     }
-  ]
+  }
 }

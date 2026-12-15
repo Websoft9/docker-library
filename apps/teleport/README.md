@@ -13,12 +13,12 @@
 ### Usage
 
 1. Set `TELEPORT_PUBLIC_HOST` to the public domain, then recreate the app so the init service regenerates `src/config/teleport.yaml` before Teleport starts.
-2. Open `https://<host>:<port>/` and sign in with the username and password from the **Access** tab (`W9_LOGIN_USER` / `W9_LOGIN_PASSWORD` in `.env`). MFA is disabled; enable it later from the Web UI if needed.
+2. Open `https://<host>:<port>/` and sign in with the username and password from the **Access** tab (`TELEPORT_ADMIN_USER` / `TELEPORT_ADMIN_PASSWORD` in `.env`). MFA is disabled; enable it later from the Web UI if needed.
 
 ### Change Password
 
 1. Change it in the Teleport Web UI; the new password is kept across restarts.
-2. To change the initial password before first startup, update `W9_LOGIN_PASSWORD` in `.env` and redeploy. The init service regenerates `src/config/bootstrap.yaml` from the current value.
+2. To change the initial password before first startup, update `TELEPORT_ADMIN_PASSWORD` in `.env` and redeploy. The init service regenerates `src/config/bootstrap.yaml` from the current value.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference

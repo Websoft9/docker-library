@@ -1,35 +1,5 @@
 {
   "name": "vaultwarden",
-  "access": [
-    {
-      "id": "http",
-      "service": "vaultwarden",
-      "port": 80,
-      "public": false,
-      "requireDomain": true,
-      "requireHttps": true,
-      "rootUrl": [
-        "DOMAIN"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web",
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        },
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/admin"
-        }
-      ]
-    }
-  ],
   "trademark": "Vaultwarden",
   "release": true,
   "edition": [
@@ -41,18 +11,79 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "1"
+  "upstream": {
+    "image": "https://hub.docker.com/r/vaultwarden/server",
+    "releases": "https://github.com/dani-garcia/vaultwarden/releases",
+    "docs": [
+      "https://github.com/dani-garcia/vaultwarden/wiki",
+      "https://github.com/dani-garcia/vaultwarden/wiki/Enabling-admin-page"
+    ]
   },
-  "database": [
-    {
-      "id": "mariadb",
+  "requirements": {
+    "cpu": 2,
+    "memory": 4,
+    "disk": 1
+  },
+  "services": {
+    "vaultwarden": {
+      "scope": "public",
+      "purpose": "password-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": false,
+          "requireDomain": true,
+          "requireHttps": true,
+          "bindings": [
+            {
+              "name": "DOMAIN",
+              "value": "{url}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "web",
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/"
+            },
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/admin",
+              "credentials": [
+                {
+                  "type": "token",
+                  "token": {
+                    "source": "env",
+                    "value": "ADMIN_TOKEN"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "ADMIN_TOKEN",
+          "generator": "password"
+        }
+      ]
+    },
+    "mariadb": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mariadb",
           "driver": "mariadb"
         },
         {
@@ -63,36 +94,47 @@
           ]
         }
       ],
-      "name": [
-        "${MYSQL_DATABASE}"
+      "bindings": [
+        {
+          "name": "DATABASE_URL",
+          "value": "{url}"
+        }
+      ],
+      "databases": [
+        {
+          "source": "env",
+          "value": "MYSQL_DATABASE"
+        }
       ],
       "users": [
         {
-          "user": "root",
-          "password": "${MYSQL_ROOT_PASSWORD}",
+          "user": {
+            "source": "literal",
+            "value": "root"
+          },
+          "password": {
+            "source": "env",
+            "value": "MYSQL_ROOT_PASSWORD"
+          },
           "usage": [
+            "initialization",
             "administration"
           ]
         },
         {
-          "user": "${MYSQL_USER}",
-          "password": "${MYSQL_PASSWORD}",
+          "user": {
+            "source": "env",
+            "value": "MYSQL_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "MYSQL_PASSWORD"
+          },
           "usage": [
             "application"
           ]
         }
-      ],
-      "datasource": {
-        "DATABASE_URL": "mysql://${users[*].user}:${users[*].password}@${host}:${port}/${name}"
-      }
+      ]
     }
-  ],
-  "upstream": {
-    "image": "https://hub.docker.com/r/vaultwarden/server",
-    "releases": "https://github.com/dani-garcia/vaultwarden/releases",
-    "docs": [
-      "https://github.com/dani-garcia/vaultwarden/wiki",
-      "https://github.com/dani-garcia/vaultwarden/wiki/Enabling-admin-page"
-    ]
   }
 }

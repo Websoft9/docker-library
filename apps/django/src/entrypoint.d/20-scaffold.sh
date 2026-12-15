@@ -47,7 +47,7 @@ if _mcp_auth:
 # DATABASES entry; otherwise the project keeps its native settings (SQLite).
 _database_url = os.environ.get("DATABASE_URL", "").strip()
 if _database_url:
-    from urllib.parse import urlparse
+    from urllib.parse import unquote, urlparse
 
     _parsed = urlparse(_database_url)
     _engines = {
@@ -60,9 +60,9 @@ if _database_url:
     if _engine:
         DATABASES["default"] = {
             "ENGINE": _engine,
-            "NAME": (_parsed.path or "").lstrip("/") or DATABASES["default"].get("NAME", ""),
-            "USER": _parsed.username or "",
-            "PASSWORD": _parsed.password or "",
+            "NAME": unquote(_parsed.path.lstrip("/")) or DATABASES["default"].get("NAME", ""),
+            "USER": unquote(_parsed.username or ""),
+            "PASSWORD": unquote(_parsed.password or ""),
             "HOST": _parsed.hostname or "",
             "PORT": str(_parsed.port or ""),
         }

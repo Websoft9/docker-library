@@ -1,8 +1,7 @@
 services:
     # Frontend
     web:
-        image: ${W9_REPO}:${W9_VERSION}
-        container_name: ${W9_ID}
+        image: ghcr.io/jitsi/web:stable-11248
         restart: unless-stopped
         env_file: .env
         ports:
@@ -215,8 +214,7 @@ services:
 
     # XMPP server
     prosody:
-        image: ghcr.io/jitsi/prosody:${W9_VERSION}
-        container_name: ${W9_ID}-prosody
+        image: ghcr.io/jitsi/prosody:stable-11248
         restart: unless-stopped
         expose:
             - '${XMPP_PORT:-5222}'
@@ -364,15 +362,9 @@ services:
             - XMPP_PORT
             - XMPP_SERVER_S2S_PORT
             - XMPP_SPEAKERSTATS_MODULES
-        networks:
-            default:
-                aliases:
-                    - ${XMPP_SERVER:-xmpp.meet.jitsi}
-
     # Focus component
     jicofo:
-        image: ghcr.io/jitsi/jicofo:${W9_VERSION}
-        container_name: ${W9_ID}-jicofo
+        image: ghcr.io/jitsi/jicofo:stable-11248
         restart: unless-stopped
         # ports:
         #     - '127.0.0.1:${JICOFO_REST_PORT:-8888}:8888'
@@ -470,8 +462,7 @@ services:
 
     # Video bridge
     jvb:
-        image: ghcr.io/jitsi/jvb:${W9_VERSION}
-        container_name: ${W9_ID}-jvb
+        image: ghcr.io/jitsi/jvb:stable-11248
         restart: unless-stopped
         ports:
             - '${JVB_PORT}:${JVB_PORT}/udp' # JVB media (UDP)
@@ -545,9 +536,3 @@ volumes:
     prosody_plugins_custom:
     jicofo_config:
     jvb_config:
-
-
-networks:
-    default:
-        external: true
-        name: ${W9_NETWORK}

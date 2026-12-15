@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-container="${W9_ID:?W9_ID is required}"
-user="${W9_LOGIN_USER:?W9_LOGIN_USER is required}"
-password="${W9_LOGIN_PASSWORD:?W9_LOGIN_PASSWORD is required}"
+port=$(python3 -c 'import sys; from urllib.parse import urlsplit; print(urlsplit(sys.argv[1]).port or 27017)' "${BASE_URL:?BASE_URL is required}")
+mapfile -t containers < <(docker ps --filter label=com.docker.compose.service=mongo --format '{{.ID}}' | while read -r candidate; do
+  if docker port "$candidate" 27017/tcp | grep -Eq ":${port}$"; then
+    printf '%s\n' "$candidate"
+  fi
+done)
+if [[ ${#containers[@]} != 1 ]]; then
+  echo "Expected one MongoDB container publishing port ${port}" >&2
+  exit 1
+fi
+container=${containers[0]}
+user="${MONGO_INITDB_ROOT_USERNAME:?MONGO_INITDB_ROOT_USERNAME is required}"
+password="${MONGO_INITDB_ROOT_PASSWORD:?MONGO_INITDB_ROOT_PASSWORD is required}"
 
 deadline=$((SECONDS + 180))
 while [ "${SECONDS}" -lt "${deadline}" ]; do

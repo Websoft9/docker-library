@@ -2,8 +2,7 @@ version: '3.8'
 
 services:
   redisinsight:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: redis/redisinsight:3.8
     env_file:
       - .env
     ports:
@@ -11,11 +10,6 @@ services:
     volumes:
       - redisinsight:/data
     restart: unless-stopped
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   redisinsight:

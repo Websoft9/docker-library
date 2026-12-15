@@ -47,7 +47,7 @@ def test_new_app_skill_workflow_smoke(skill_repo_fixture):
     assert "releases" not in variables["upstream"]
     assert "compose" not in variables["upstream"]
     assert "database" not in variables
-    assert any("database[]" in item for item in payload["todo"])
+    assert any("database providers and bindings" in item for item in payload["todo"])
 
 
 def test_database_declaration_skill_workflow_blocks_unknown_driver(skill_app_factory):
@@ -66,8 +66,10 @@ def test_database_declaration_skill_workflow_blocks_unknown_driver(skill_app_fac
     assert _json_output(invalid)["database_metadata"]["ok"] is False
 
 
-def test_archive_restore_skill_workflow_smoke(skill_repo_fixture, skill_app_factory):
-    skill_app_factory("ghost")
+def test_archive_restore_skill_workflow_smoke(skill_repo_fixture):
+    created = runner.invoke(main.app, ["app-new", "--name", "ghost", "--trademark", "Ghost", "--version", "1.0",
+                                       "--repo", "example/ghost", "--json"])
+    assert created.exit_code == 0, created.output
 
     archive_result = runner.invoke(main.app, ["app-archive", "--app", "ghost", "--json"])
     restore_result = runner.invoke(

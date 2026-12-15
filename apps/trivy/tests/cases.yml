@@ -1,5 +1,6 @@
 skip:
   - id: web-access
+    reason: Trivy has no browser UI; the dedicated health check probes /healthz.
 
 optional:
   - id: server-health

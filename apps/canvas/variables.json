@@ -1,25 +1,5 @@
 {
   "name": "canvas",
-  "access": [
-    {
-      "id": "web",
-      "service": "web",
-      "port": 80,
-      "public": true,
-      "host": [
-        "CANVAS_HOST"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Canvas",
   "release": true,
   "upstream": {
@@ -42,17 +22,86 @@
     }
   ],
   "requirements": {
-    "cpu": "4",
-    "memory": "8",
-    "disk": "20"
+    "cpu": 4,
+    "memory": 8,
+    "disk": 20
   },
-  "database": [
-    {
-      "id": "postgres",
+  "services": {
+    "web": {
+      "scope": "public",
+      "purpose": "learning-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "bindings": [
+        {
+          "name": "CANVAS_REDIS_URL",
+          "value": "redis://{service.redis}"
+        }
+      ],
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "CANVAS_LMS_ADMIN_EMAIL"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "CANVAS_LMS_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ],
+          "bindings": [
+            {
+              "name": "CANVAS_HOST",
+              "value": "{host}"
+            }
+          ]
+        }
+      ],
+      "note": "Canvas requires PostgreSQL 14+ and Redis 6+. This package bundles PostgreSQL 16 and Redis 7.4 for a single-node deployment.",
+      "secrets": [
+        {
+          "name": "ENCRYPTION_KEY",
+          "generator": "secretKey"
+        },
+        {
+          "name": "JWT_ENCRYPTION_KEY",
+          "generator": "secretKey"
+        },
+        {
+          "name": "CANVAS_LMS_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    },
+    "jobs": {
+      "scope": "internal",
+      "purpose": "background-job-processing",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "postgresql": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "postgresql",
           "driver": "postgresql"
         },
         {
@@ -62,40 +111,33 @@
           ]
         }
       ],
-      "datasource": {
-        "CANVAS_DATABASE_HOST": "${host}",
-        "CANVAS_DATABASE_USERNAME": "${users[*].user}",
-        "CANVAS_DATABASE_PRODUCTION": "${name}",
-        "POSTGRES_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "CANVAS_DATABASE_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "CANVAS_DATABASE_USERNAME",
+          "value": "{user}"
+        },
+        {
+          "name": "POSTGRES_PASSWORD",
+          "value": "{password}"
+        },
+        {
+          "name": "CANVAS_DATABASE_PRODUCTION",
+          "value": "{database}"
+        }
+      ]
     },
-    {
-      "id": "redis",
+    "redis": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "redis",
           "driver": "redis"
         }
-      ],
-      "users": [],
-      "datasource": {
-        "CANVAS_REDIS_URL": "redis://${host}:${port}"
-      }
+      ]
     }
-  ],
-  "env": {
-    "first_startup_only": [
-      "CANVAS_LMS_ADMIN_EMAIL",
-      "CANVAS_LMS_ADMIN_PASSWORD",
-      "CANVAS_LMS_ACCOUNT_NAME"
-    ],
-    "secrets": [
-      "ENCRYPTION_KEY",
-      "JWT_ENCRYPTION_KEY"
-    ]
-  },
-  "help": {
-    "db": "Canvas requires PostgreSQL 14+ and Redis 6+. This package bundles PostgreSQL 16 and Redis 7.4 for a single-node deployment."
   }
 }

@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-container="${W9_ID:?W9_ID is required}"
-user="${W9_LOGIN_USER:?W9_LOGIN_USER is required}"
-password="${W9_LOGIN_PASSWORD:?W9_LOGIN_PASSWORD is required}"
+python3 - <<'PY'
+import base64
+import json
+import os
+import urllib.request
 
-deadline=$((SECONDS + 180))
-while [ "${SECONDS}" -lt "${deadline}" ]; do
-  if docker exec "${container}" curl -fsS -u "${user}:${password}" "http://127.0.0.1:5984/" >/dev/null 2>&1; then
-    echo "CouchDB accepted an authenticated local API request"
-    exit 0
-  fi
-  sleep 5
-done
-
-echo "CouchDB did not accept an authenticated API request before timeout" >&2
-exit 1
+user = os.environ['COUCHDB_USER']
+credentials = f"{user}:{os.environ['COUCHDB_PASSWORD']}".encode()
+request = urllib.request.Request(
+    os.environ['BASE_URL'].rstrip('/') + '/_session',
+    headers={'Authorization': 'Basic ' + base64.b64encode(credentials).decode()},
+)
+with urllib.request.urlopen(request, timeout=10) as response:
+    context = json.load(response)['userCtx']
+if context['name'] != user or '_admin' not in context['roles']:
+    raise SystemExit('CouchDB did not identify the authenticated administrator')
+PY

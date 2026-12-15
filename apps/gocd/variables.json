@@ -1,22 +1,5 @@
 {
   "name": "gocd",
-  "access": [
-    {
-      "id": "web",
-      "service": "gocd-server",
-      "port": 8153,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/go/"
-        }
-      ]
-    }
-  ],
   "trademark": "GoCD",
   "release": true,
   "edition": [
@@ -28,11 +11,49 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
   },
   "upstream": {
     "image": "https://hub.docker.com/r/gocd/gocd-server"
+  },
+  "services": {
+    "gocd-server": {
+      "scope": "public",
+      "purpose": "delivery-pipeline-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "bindings": [
+        {
+          "name": "GO_SERVER_URL",
+          "value": "http://{service.gocd-server}:8153/go"
+        }
+      ],
+      "ports": [
+        {
+          "port": 8153,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/go/"
+            }
+          ]
+        }
+      ]
+    },
+    "gocd-agent": {
+      "scope": "internal",
+      "purpose": "ci-job-execution",
+      "image": {
+        "tagFrom": "edition"
+      }
+    }
   }
 }

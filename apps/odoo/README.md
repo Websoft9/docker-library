@@ -5,9 +5,8 @@
 ### Deploy Verification
 
 1. In the [Websoft9](https://www.websoft9.com) console, open **My Apps** and select **Odoo**.
-2. In the **Access** tab, get the login URL and credentials.
-
-3. Open the login URL in a browser and sign in to confirm the app works.
+2. In the **Access** tab, open the Odoo URL. For standalone Compose, run `docker compose up -d` and open `http://localhost:9001`.
+3. On a fresh instance, create the first database in the database manager and set the administrator credentials there. Sign in with that account.
 
 <!-- W9_GUIDE_START -->
 ### Usage
@@ -17,9 +16,7 @@
 
 ### Change Password
 
-1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update the password in `.env` and save.
-3. Rebuild the app.
+Change the administrator password in Odoo. `POSTGRES_PASSWORD` in `.env` is a database connection setting, not the Odoo login password. Changing it does not rotate the PostgreSQL password in an existing volume.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference

@@ -1,25 +1,5 @@
 {
   "name": "ckan",
-  "access": [
-    {
-      "id": "web",
-      "service": "ckan-base",
-      "port": 5000,
-      "public": true,
-      "rootUrl": [
-        "CKAN_SITE_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Ckan",
   "release": true,
   "edition": [
@@ -28,103 +8,6 @@
       "version": [
         "2.12.0"
       ]
-    }
-  ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "1"
-  },
-  "database": [
-    {
-      "id": "postgres",
-      "providers": [
-        {
-          "type": "internal",
-          "service": "db",
-          "driver": "postgresql"
-        },
-        {
-          "type": "external",
-          "drivers": [
-            "postgresql"
-          ]
-        }
-      ],
-      "name": [
-        "${CKAN_POSTGRES_DB}",
-        "${CKAN_DATASTORE_POSTGRES_DB}",
-        "ckan_test",
-        "datastore_test"
-      ],
-      "users": [
-        {
-          "user": "${POSTGRES_USER}",
-          "password": "${POSTGRES_PASSWORD}",
-          "usage": [
-            "initialization",
-            "administration"
-          ]
-        },
-        {
-          "user": "${CKAN_POSTGRES_USER}",
-          "password": "${CKAN_POSTGRES_USER_PWD}",
-          "usage": [
-            "application"
-          ]
-        },
-        {
-          "user": "${CKAN_DATASTORE_POSTGRES_WRITE_USER}",
-          "password": "${CKAN_DATASTORE_POSTGRES_WRITE_PWD}",
-          "usage": [
-            "application"
-          ]
-        },
-        {
-          "user": "${CKAN_DATASTORE_POSTGRES_READ_USER}",
-          "password": "${CKAN_DATASTORE_POSTGRES_READ_PWD}",
-          "usage": [
-            "application"
-          ]
-        }
-      ],
-      "datasource": {
-        "CKAN_SQLALCHEMY_URL": "postgresql://${users[*].user}:${users[*].password}@${host}:${port}/${name}",
-        "CKAN_DATASTORE_WRITE_URL": "postgresql://${users[*].user}:${users[*].password}@${host}:${port}/${name}",
-        "CKAN_DATASTORE_READ_URL": "postgresql://${users[*].user}:${users[*].password}@${host}:${port}/${name}"
-      }
-    },
-    {
-      "id": "solr",
-      "providers": [
-        {
-          "type": "internal",
-          "service": "solr",
-          "driver": "solr"
-        }
-      ],
-      "name": [
-        "ckan"
-      ],
-      "users": [],
-      "datasource": {
-        "CKAN_SOLR_URL": "http://${host}:${port}/solr/${name}"
-      }
-    },
-    {
-      "id": "redis",
-      "providers": [
-        {
-          "type": "internal",
-          "service": "redis",
-          "driver": "redis"
-        }
-      ],
-      "name": [
-        "1",
-        "${CKAN__HARVEST__MQ__REDIS_DB}"
-      ],
-      "users": []
     }
   ],
   "upstream": {
@@ -139,10 +22,246 @@
       "https://docs.ckan.org/en/2.12/changelog.html#v-2-12-0-2026-08-26"
     ]
   },
-  "env": {
-    "secrets": [
-      "CKAN___BEAKER__SESSION__SECRET",
-      "CKAN_API_TOKEN_SECRET"
-    ]
+  "requirements": {
+    "cpu": 2,
+    "memory": 4,
+    "disk": 1
+  },
+  "services": {
+    "ckan-base": {
+      "scope": "public",
+      "purpose": "data-catalog",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 5000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "CKAN_SYSADMIN_NAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "CKAN_SYSADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ],
+          "bindings": [
+            {
+              "name": "CKAN_SITE_URL",
+              "value": "{url}"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "CKAN___BEAKER__SESSION__SECRET",
+          "generator": "hex"
+        },
+        {
+          "name": "CKAN_API_TOKEN_SECRET",
+          "generator": "hex"
+        },
+        {
+          "name": "CKAN_SYSADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ],
+      "bindings": [
+        {
+          "name": "CKAN__DATAPUSHER__CALLBACK_URL_BASE",
+          "value": "http://{service.ckan-base}:5000"
+        }
+      ]
+    },
+    "datapusher": {
+      "scope": "internal",
+      "purpose": "datastore-import",
+      "bindings": [
+        {
+          "name": "CKAN_DATAPUSHER_URL",
+          "value": "http://{service.datapusher}:8800"
+        }
+      ]
+    },
+    "db": {
+      "scope": "internal",
+      "providers": [
+        {
+          "type": "internal",
+          "driver": "postgresql"
+        },
+        {
+          "type": "external",
+          "drivers": [
+            "postgresql"
+          ]
+        }
+      ],
+      "databases": [
+        {
+          "source": "env",
+          "value": "CKAN_POSTGRES_DB"
+        },
+        {
+          "source": "env",
+          "value": "CKAN_DATASTORE_POSTGRES_DB"
+        },
+        {
+          "source": "literal",
+          "value": "ckan_test"
+        },
+        {
+          "source": "literal",
+          "value": "datastore_test"
+        }
+      ],
+      "users": [
+        {
+          "user": {
+            "source": "env",
+            "value": "POSTGRES_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "POSTGRES_PASSWORD"
+          },
+          "usage": [
+            "initialization",
+            "administration"
+          ]
+        },
+        {
+          "user": {
+            "source": "env",
+            "value": "CKAN_POSTGRES_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "CKAN_POSTGRES_USER_PWD"
+          },
+          "usage": [
+            "application"
+          ]
+        },
+        {
+          "user": {
+            "source": "env",
+            "value": "CKAN_DATASTORE_POSTGRES_WRITE_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "CKAN_DATASTORE_POSTGRES_WRITE_PWD"
+          },
+          "usage": [
+            "application"
+          ]
+        },
+        {
+          "user": {
+            "source": "env",
+            "value": "CKAN_DATASTORE_POSTGRES_READ_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "CKAN_DATASTORE_POSTGRES_READ_PWD"
+          },
+          "usage": [
+            "application"
+          ]
+        }
+      ],
+      "bindings": [
+        {
+          "name": "POSTGRES_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "PGPORT",
+          "value": "{port}"
+        }
+      ],
+      "note": "Provision the catalog and datastore databases plus their separate roles before selecting an external PostgreSQL server. Set the native CKAN database credentials to match."
+    },
+    "solr": {
+      "scope": "internal",
+      "providers": [
+        {
+          "type": "internal",
+          "driver": "solr"
+        }
+      ],
+      "databases": [
+        {
+          "source": "literal",
+          "value": "ckan"
+        }
+      ],
+      "users": [],
+      "bindings": [
+        {
+          "name": "CKAN_SOLR_URL",
+          "value": "http://{host}:{port}/solr/ckan"
+        },
+        {
+          "name": "TEST_CKAN_SOLR_URL",
+          "value": "http://{host}:{port}/solr/ckan"
+        }
+      ]
+    },
+    "redis": {
+      "scope": "internal",
+      "providers": [
+        {
+          "type": "internal",
+          "driver": "redis"
+        }
+      ],
+      "databases": [
+        {
+          "source": "literal",
+          "value": "1"
+        },
+        {
+          "source": "env",
+          "value": "CKAN__HARVEST__MQ__REDIS_DB"
+        }
+      ],
+      "users": [],
+      "bindings": [
+        {
+          "name": "CKAN_REDIS_URL",
+          "value": "redis://{host}:{port}/1"
+        },
+        {
+          "name": "TEST_CKAN_REDIS_URL",
+          "value": "redis://{host}:{port}/1"
+        },
+        {
+          "name": "CKAN__HARVEST__MQ__HOSTNAME",
+          "value": "{host}"
+        },
+        {
+          "name": "CKAN__HARVEST__MQ__PORT",
+          "value": "{port}"
+        }
+      ]
+    }
   }
 }

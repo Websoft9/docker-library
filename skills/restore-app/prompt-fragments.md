@@ -4,13 +4,13 @@
 
 Missing access blocks restore before movement; populate verified entries or confirm no network entry before retrying.
 
-Follow `docs/app-access-spec.md`: missing, invalid or unused old access blocks restore before movement. Replace the temporary declaration from verified facts, not automatic key translation; an empty array requires confirmed no network entry. Check `access_metadata` and run `libs app-check --app <app> --gate access` after restore. Unknown facts remain unknown and blocking.
+Follow the V3 access section of `docs/app-package-redesign-spec.md`. Check the restore preview for invalid or unknown legacy access. If migrating, add V3 service port groups from verified facts, not automatic key translation. Check `access_metadata` and run `libs app-check --app <app> --gate access` after restore.
 
 ## Restore Rule
 
 Restore only moves an archived app back to active maintenance; it does not release a new version. A stale version must go through the app-update skill first.
 
-Inspect the restore preview's `database_metadata` and `todo`. Follow `docs/app-database-connection-spec.md` to migrate legacy database objects from verified sources before publishing, then run `libs app-check --app <app> --gate database-metadata`. Never infer a new declaration from legacy names alone.
+Inspect `database_metadata`, `restore_ready`, `blocking_gates`, and `todo`. Follow `docs/app-database-connection-spec.md` and verified Compose/native sources to migrate the selected archive to V3 before actual restore. Repeat the preview until `restore_ready` is true. Never infer new declarations from legacy names alone or mass-rewrite archives.
 
 ## Routing Rule
 

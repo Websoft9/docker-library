@@ -1,32 +1,5 @@
 {
   "name": "nifi",
-  "access": [
-    {
-      "id": "web",
-      "service": "nifi",
-      "port": 8443,
-      "public": true,
-      "host": [
-        "NIFI_WEB_PROXY_HOST"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "https",
-          "path": "/nifi/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "https",
-          "path": "/nifi-api/"
-        }
-      ]
-    }
-  ],
   "trademark": "Apache NiFi",
   "release": true,
   "upstream": {
@@ -48,12 +21,66 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
   },
-  "help": {
-    "init": "Apache NiFi starts with HTTPS and single-user authentication. The browser will show a certificate warning on first access because the container generates a self-signed certificate by default.",
-    "login": "Sign in to the NiFi UI with the single-user credentials configured by this package, accepting the self-signed certificate."
+  "services": {
+    "nifi": {
+      "scope": "public",
+      "purpose": "dataflow-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8443,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "https",
+              "path": "/nifi/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "SINGLE_USER_CREDENTIALS_USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "SINGLE_USER_CREDENTIALS_PASSWORD"
+                  },
+                  "note": "NiFi uses HTTPS with a self-signed certificate by default."
+                }
+              ]
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "https",
+              "path": "/nifi-api/"
+            }
+          ],
+          "bindings": [
+            {
+              "name": "NIFI_WEB_PROXY_HOST",
+              "value": "{host}"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "SINGLE_USER_CREDENTIALS_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }

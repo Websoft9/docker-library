@@ -1,7 +1,6 @@
 services:
   directus:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: directus/directus:12.5.0
     env_file:
       - .env
     ports:
@@ -24,15 +23,14 @@ services:
         condition: service_healthy
 
   postgresql:
-    image: postgres:${W9_DB_VERSION}
-    container_name: ${W9_ID}-postgresql
+    image: postgres:13
     restart: unless-stopped
     volumes:
       - postgres:/var/lib/postgresql/data
     environment:
       POSTGRES_DB: directus
       POSTGRES_USER: directus
-      POSTGRES_PASSWORD: ${W9_POWER_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     healthcheck:
       test: ["CMD", "pg_isready", "--host=localhost", "--username=directus"]
       interval: 10s
@@ -42,7 +40,6 @@ services:
 
   cache:
     image: redis:7
-    container_name: ${W9_ID}-redis
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "[ $$(redis-cli ping) = 'PONG' ]"]
@@ -51,10 +48,6 @@ services:
       retries: 5
       start_period: 30s
 
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   postgres:

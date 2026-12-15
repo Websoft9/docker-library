@@ -18,7 +18,7 @@
 
 ### Change Password
 
-The admin token is `W9_POWER_PASSWORD` in `.env`; update it and rebuild to rotate it. User account passwords are managed inside the web vault.
+The admin token is `ADMIN_TOKEN` in `.env`; update it and rebuild to rotate it. User account passwords are managed inside the web vault.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference

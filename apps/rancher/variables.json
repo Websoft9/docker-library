@@ -1,22 +1,5 @@
 {
   "name": "rancher",
-  "access": [
-    {
-      "id": "web",
-      "service": "rancher",
-      "port": 443,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "https",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Rancher",
   "release": true,
   "upstream": {
@@ -36,13 +19,34 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 1
   },
-  "credentials": {},
-  "help": {
-    "init": "Rancher prints the bootstrap password only after the container starts. Retrieve it manually with the official command `docker exec -it ${W9_ID} reset-password`, then use the printed password on the first login screen. The value is not available declaratively before runtime, so it is documented here instead of being modeled as machine-readable credentials.",
-    "login": "Sign in on the first login screen with the printed bootstrap password, then set a new administrator password."
+  "services": {
+    "rancher": {
+      "scope": "public",
+      "purpose": "kubernetes-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 443,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "https",
+              "path": "/",
+              "note": "Read the bootstrap password from the container startup logs. On first sign-in, Rancher prompts you to set a new administrator password."
+            }
+          ]
+        }
+      ]
+    }
   }
 }

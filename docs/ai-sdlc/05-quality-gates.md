@@ -7,18 +7,23 @@ Gate 0: Structure
 Gate 1: Policy
 - env keys follow project rules
 - URL and login variables are used correctly
-- new `W9_*_SET` or `W9_LOGIN*` keys are registered in `i18n/translation.json`
+- use native environment keys and service-scoped V3 descriptors; do not add legacy platform aliases
 - yaml and json are valid
 - access declarations pass `app-check --gate access`; unknown or unverified facts remain explicitly reported rather than inferred
 - missing access fails the declaration gate and publishing; every active app provides verified entries or an explicitly justified empty array
-- access dictionary changes pass Schema, role/protocol reference, semantic, safety, template, full/incremental publishing and appstore-sync tests per `docs/app-access-spec.md`
+- access dictionary changes pass Schema, role/protocol reference, semantic, safety, template, full/incremental publishing and appstore-sync tests; see the V3 access section of `docs/app-package-redesign-spec.md`
 - new or changed secret declarations/inputs pass `app-check --gate secrets`
 - secret generation profile changes pass dictionary Schema, documented-example consistency, parameter-validation, and shared-metadata delivery tests; application-specific lengths/formats require upstream evidence, not inference from examples alone
+- PRs that only change existing application directories validate the affected packages and their test definitions. Shared changes and application directory removals run the full package gates. Neither check proves that a package ran.
+- library publishing verifies artifact SHA-256 checksums and requires rebuilt per-app archives to match their content in the full archive. Do not publish saved instances or their credentials.
+- PR checks exercise the producer's full dev artifact build with fixture catalog inputs and no upload. Distribution indexes are verified through that artifact path, not through the direct single-package Appstore sync.
+- before syncing a PR image candidate, verify that its application, staged Compose image, and registry digest match the build record. Candidate sync prepares the owner environment; it does not verify installation or core functionality.
 
 Gate 2: Deploy
 - `docker compose config` passes
 - `docker compose up -d` succeeds
 - required containers reach running or healthy state
+- for a multi-version update, validate all declared editions statically and verify startup in a separate rendered instance for each new or affected retained version; a default-only smoke test does not cover alternate versions
 
 Gate 3: AI Verification
 - homepage or main port is reachable
@@ -26,6 +31,7 @@ Gate 3: AI Verification
 - changed runnable access behavior verifies the actual service listener, protocol and path; declaration-only edits require static access evidence, not a fabricated deployment result
 - logs show no blocking error
 - AI writes a report with evidence and risk
+- for each new or affected retained version, record the effective image or runtime version, main entry and affected functionality in the [test report](06-test-report-format.md). Do not mark the package `ready-for-e2e` if any required version check failed or lacks evidence. Unaffected retained versions do not require a rerun for this update.
 - secret runtime changes verify generated values against an authenticated app path and retain matching keys/data on recreation; template-only validation is not authentication or rotation proof
 - verify the Websoft9 consumer supports object declarations and selected generators before delivery; syncing a dictionary does not install algorithm implementations
 

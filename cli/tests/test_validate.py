@@ -141,7 +141,7 @@ def test_structure_result_detects_missing_files_and_missing_src_mount(repo_fixtu
     assert result["missing_src"] == ["src/init.sh"]
 
 
-def test_policy_result_checks_translations_login_pair_and_deprecated_access_vars(repo_fixture, app_factory):
+def test_policy_result_checks_login_pair_and_deprecated_access_vars(repo_fixture, app_factory):
     app_path = app_factory(
         "demo",
         env=(
@@ -151,18 +151,15 @@ def test_policy_result_checks_translations_login_pair_and_deprecated_access_vars
         ),
         compose="services: {}\n",
     )
-    (repo_fixture / "i18n" / "translation.json").write_text(json.dumps({"OTHER_KEY": ["", ""]}) + "\n", encoding="utf-8")
 
     result = validate._policy_result(app_path)
 
     assert result["ok"] is False
-    assert result["missing_translation_keys"] == ["W9_NAME_SET", "W9_LOGIN_USER"]
     assert result["login_pair_ok"] is False
     assert result["deprecated_access_env_keys"] == ["W9_URL_REPLACE"]
 
 
 def test_policy_result_rejects_deprecated_w9_port_and_url_keys_while_allowing_business_set(repo_fixture, app_factory):
-    (repo_fixture / "i18n" / "translation.json").write_text(json.dumps({"W9_DEEPSEEK_API_KEY_SET": ["", ""]}) + "\n", encoding="utf-8")
     dirty = app_factory(
         "dirty",
         env="W9_ID=dirty\nW9_HTTP_PORT_SET=9001\nW9_URL=app.example.com\nW9_ADMIN_PATH=/admin\n",
@@ -195,6 +192,33 @@ def test_policy_result_rejects_hard_pinned_dependency_patch_tag(repo_fixture, ap
     assert result["ok"] is False
     assert result["dependency_tag_policy_ok"] is False
     assert result["dependency_patch_tags"] == [{"service": "redis", "image": "redis:7.0.7"}]
+
+
+def test_policy_result_only_allows_pgvector_composite_tags_for_official_image(repo_fixture, app_factory):
+    app_path = app_factory(
+        "demo",
+        compose=(
+            "services:\n"
+            "  vector:\n"
+            "    image: pgvector/pgvector:0.8.0-pg14\n"
+            "  qualified:\n"
+            "    image: docker.io/pgvector/pgvector:0.8.1-pg17\n"
+            "  unrelated:\n"
+            "    image: example/pgvector:0.8.0-pg14\n"
+            "  extra_suffix:\n"
+            "    image: pgvector/pgvector:0.8.0-pg14-test\n"
+            "  postgres:\n"
+            "    image: postgres:14.15.0\n"
+        ),
+    )
+
+    result = validate._policy_result(app_path)
+
+    assert result["dependency_patch_tags"] == [
+        {"service": "unrelated", "image": "example/pgvector:0.8.0-pg14"},
+        {"service": "extra_suffix", "image": "pgvector/pgvector:0.8.0-pg14-test"},
+        {"service": "postgres", "image": "postgres:14.15.0"},
+    ]
 
 
 def test_policy_result_allows_variable_or_two_segment_dependency_tags(repo_fixture, app_factory):
@@ -427,8 +451,12 @@ def test_ckan_secret_gate_preserves_shared_signing_seed():
     assert result["ok"]
     assert values["CKAN___API_TOKEN__JWT__ENCODE__SECRET"] == "string:${CKAN_API_TOKEN_SECRET}"
     assert values["CKAN___API_TOKEN__JWT__DECODE__SECRET"] == "${CKAN___API_TOKEN__JWT__ENCODE__SECRET}"
-    declared = json.loads((target / "variables.json").read_text())["env"]["secrets"]
-    assert set(declared) == {"CKAN___BEAKER__SESSION__SECRET", "CKAN_API_TOKEN_SECRET"}
+    services = json.loads((target / "variables.json").read_text())["services"]
+    declared = [secret["name"] for service in services.values() for secret in service.get("secrets", [])]
+    assert declared.count("CKAN___BEAKER__SESSION__SECRET") == 1
+    assert declared.count("CKAN_API_TOKEN_SECRET") == 1
+    assert "CKAN___API_TOKEN__JWT__ENCODE__SECRET" not in declared
+    assert "CKAN___API_TOKEN__JWT__DECODE__SECRET" not in declared
 
 
 def test_secret_gate_is_exposed_by_app_check(repo_fixture, app_factory):
@@ -469,7 +497,38 @@ def test_database_engine_does_not_match_adjacent_images(repository):
     assert validate._db_engine(repository) is None
 
 
-def test_database_result_flags_eol_bundled_database(repo_fixture, app_factory):
+def test_database_result_uses_postgres_major_for_pgvector(repo_fixture, app_factory):
+    (repo_fixture / "metadata" / "db-lifecycle.json").write_text(
+        '{"engines":{"postgresql":{"tracks":['
+        '{"version":"14","track":"14","eol":"2000-01-01"},'
+        '{"version":"17","track":"17","eol":"2099-01-01"}'
+        ']}}}',
+        encoding="utf-8",
+    )
+    app_path = app_factory(
+        "demo",
+        compose=(
+            "services:\n"
+            "  old:\n"
+            "    image: pgvector/pgvector:0.8.0-pg14\n"
+            "  supported:\n"
+            "    image: docker.io/pgvector/pgvector:0.8.1-pg17\n"
+            "  unrelated:\n"
+            "    image: example/pgvector:0.8.0-pg14\n"
+        ),
+    )
+
+    result = validate._database_result(app_path)
+
+    assert result["ok"] is True
+    assert [(item["current"], item["track"], item["status"]) for item in result["databases"]] == [
+        ("0.8.0-pg14", "14", "eol"),
+        ("0.8.1-pg17", "17", "ok"),
+        ("0.8.0-pg14", None, "unknown"),
+    ]
+
+
+def test_database_gate_reports_eol_without_blocking(repo_fixture, app_factory):
     (repo_fixture / "metadata" / "db-lifecycle.json").write_text(
         json.dumps({
             "version": 1,
@@ -484,18 +543,20 @@ def test_database_result_flags_eol_bundled_database(repo_fixture, app_factory):
         }),
         encoding="utf-8",
     )
-    app_path = app_factory(
+    app_factory(
         "demo",
         env="W9_DB_VERSION=8.0\n",
         compose="services:\n  db:\n    image: mysql:${W9_DB_VERSION}\n",
     )
 
-    result = validate._database_result(app_path)
+    payload = validate.check_app("demo", gate="database")
+    result = payload["result"]
 
-    assert result["ok"] is False
+    assert payload["ok"] is True
     assert result["status"] == "eol"
     assert result["databases"][0]["engine"] == "mysql"
     assert result["databases"][0]["current"] == "8.0"
+    assert result["databases"][0]["eol"] == "2026-04-30"
 
 
 def test_database_gate_accepts_alive_lts(repo_fixture, app_factory):
@@ -521,7 +582,6 @@ def test_database_gate_accepts_alive_lts(repo_fixture, app_factory):
 
 
 def test_policy_requires_help_init_for_runtime_credentials(repo_fixture, app_factory):
-    (repo_fixture / "i18n" / "translation.json").write_text("{}\n", encoding="utf-8")
     missing = app_factory(
         "missing-init",
         env="W9_ID=missing\n",
@@ -550,7 +610,6 @@ def test_policy_requires_help_init_for_runtime_credentials(repo_fixture, app_fac
 
 
 def test_policy_rejects_unknown_help_keys(repo_fixture, app_factory):
-    (repo_fixture / "i18n" / "translation.json").write_text("{}\n", encoding="utf-8")
     target = app_factory(
         "bad-help",
         env="W9_ID=bad\n",

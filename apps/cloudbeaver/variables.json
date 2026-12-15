@@ -1,25 +1,5 @@
 {
   "name": "cloudbeaver",
-  "access": [
-    {
-      "id": "web",
-      "service": "cloudbeaver",
-      "port": 8978,
-      "public": true,
-      "rootUrl": [
-        "CB_SERVER_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "CloudBeaver",
   "release": true,
   "upstream": {
@@ -32,19 +12,65 @@
     {
       "dist": "community",
       "version": [
-        "26.2",
+        "26.2.0",
         "latest"
       ]
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 4
   },
-  "env": {
-    "first_startup_only": [
-      "W9_LOGIN_PASSWORD"
-    ]
+  "services": {
+    "cloudbeaver": {
+      "scope": "public",
+      "purpose": "database-administration",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8978,
+          "usage": "web-access",
+          "public": true,
+          "bindings": [
+            {
+              "name": "CB_SERVER_URL",
+              "value": "{url}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "CB_ADMIN_NAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "CB_ADMIN_PASSWORD"
+                  },
+                  "note": "These values initialize the administrator in a new workspace. Changing the environment does not reset the password in an existing workspace."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "CB_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }

@@ -1,8 +1,7 @@
 services:
 
   jfrog:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: releases-docker.jfrog.io/jfrog/artifactory-oss:7.161.26
     restart: unless-stopped
     env_file: .env
     ports:
@@ -21,5 +20,5 @@ volumes:
 
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true

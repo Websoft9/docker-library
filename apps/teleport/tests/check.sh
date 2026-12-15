@@ -2,8 +2,8 @@
 set -uo pipefail
 
 base="${BASE_URL:-https://localhost:9001}"
-user="${W9_LOGIN_USER:-admin}"
-password="${W9_LOGIN_PASSWORD:-}"
+user="${TELEPORT_ADMIN_USER:-admin}"
+password="${TELEPORT_ADMIN_PASSWORD:-}"
 deadline=$((SECONDS + 300))
 code="000"
 
@@ -22,7 +22,7 @@ fi
 echo "teleport webapi ${base}/webapi/ping -> ${code}"
 
 if [ -z "$password" ]; then
-  echo "W9_LOGIN_PASSWORD is empty; skipping admin login check"
+  echo "TELEPORT_ADMIN_PASSWORD is empty; skipping admin login check"
   exit 0
 fi
 

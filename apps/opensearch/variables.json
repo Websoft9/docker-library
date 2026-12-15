@@ -19,51 +19,101 @@
       ]
     }
   ],
-  "access": [
-    {
-      "id": "web",
-      "service": "opensearch-dashboards",
-      "port": 5601,
-      "public": true,
-      "endpoints": [
+  "requirements": {
+    "cpu": 2,
+    "memory": 8,
+    "disk": 8
+  },
+  "services": {
+    "opensearch-dashboards": {
+      "scope": "public",
+      "purpose": "data-visualization",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
         {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/"
+          "port": 5601,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "literal",
+                    "value": "admin"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "OPENSEARCH_INITIAL_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "bindings": [
+        {
+          "name": "OPENSEARCH_HOSTS",
+          "value": "[\"https://{service.opensearch}:9200\"]"
         }
       ]
     },
-    {
-      "id": "api",
-      "service": "opensearch",
-      "port": 9200,
-      "public": true,
-      "endpoints": [
+    "opensearch": {
+      "scope": "public",
+      "purpose": "search",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
         {
-          "roles": [
-            "api"
-          ],
-          "scheme": "https",
-          "path": "/"
+          "port": 9200,
+          "usage": "api-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "https",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "literal",
+                    "value": "admin"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "OPENSEARCH_INITIAL_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
         }
-      ]
+      ],
+      "secrets": [
+        {
+          "name": "OPENSEARCH_INITIAL_ADMIN_PASSWORD",
+          "generator": "password",
+          "prefix": "Aa1!"
+        }
+      ],
+      "note": "OpenSearch still requires the host kernel setting `vm.max_map_count=262144` before deployment."
+    },
+    "busybox": {
+      "scope": "none",
+      "purpose": "kernel-configuration"
     }
-  ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "8",
-    "disk": "8"
-  },
-  "env": {
-    "first_startup_only": [
-      "OPENSEARCH_INITIAL_ADMIN_PASSWORD"
-    ]
-  },
-  "help": {
-    "init": "The initial `admin` password comes from `W9_POWER_PASSWORD` via `OPENSEARCH_INITIAL_ADMIN_PASSWORD` and is only applied when the data volume is empty.",
-    "login": "Sign in as `admin` with that initial password.",
-    "db": "OpenSearch still requires the host kernel setting `vm.max_map_count=262144` before deployment."
   }
 }

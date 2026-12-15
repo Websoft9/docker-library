@@ -5,8 +5,7 @@ version: '3.8'
 
 services:
   jellyfin:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: jellyfin/jellyfin:12.4
     restart: unless-stopped
     ports:
       - "9001:8096" # Web Console
@@ -25,8 +24,3 @@ volumes:
   media:
   #movie:
   #music:
-    
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

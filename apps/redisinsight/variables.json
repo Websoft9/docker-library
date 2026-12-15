@@ -1,22 +1,30 @@
 {
   "name": "redisinsight",
-  "access": [
-    {
-      "id": "web",
-      "service": "redisinsight",
-      "port": 5540,
-      "public": true,
-      "endpoints": [
+  "services": {
+    "redisinsight": {
+      "scope": "public",
+      "purpose": "database-administration",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
         {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/"
+          "port": 5540,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
         }
       ]
     }
-  ],
+  },
   "trademark": "RedisInsight",
   "release": true,
   "edition": [
@@ -29,9 +37,9 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 4
   },
   "upstream": {
     "image": "https://hub.docker.com/r/redis/redisinsight",

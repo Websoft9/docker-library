@@ -3,8 +3,7 @@
 
 services:
   activemq:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: apache/activemq:6.3.2
     restart: unless-stopped
     entrypoint: ["/bin/sh", "/opt/websoft9/entrypoint.sh"]
     healthcheck:
@@ -27,11 +26,6 @@ services:
       # - "1883:1883"   # MQTT
       # - "61614:61614" # WS
       # - "1099:1099"   # JMX
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   activemq_data:

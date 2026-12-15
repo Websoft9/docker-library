@@ -1,25 +1,36 @@
 {
   "name": "jellyfin",
-  "access": [
-    {
-      "id": "web",
-      "service": "jellyfin",
-      "port": 8096,
-      "public": true,
-      "rootUrl": [
-        "JELLYFIN_PublishedServerUrl"
-      ],
-      "endpoints": [
+  "services": {
+    "jellyfin": {
+      "scope": "public",
+      "purpose": "media-streaming",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
         {
-          "roles": [
-            "web"
+          "port": 8096,
+          "usage": "web-access",
+          "public": true,
+          "bindings": [
+            {
+              "name": "JELLYFIN_PublishedServerUrl",
+              "value": "{url}"
+            }
           ],
-          "scheme": "http",
-          "path": "/"
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
         }
       ]
     }
-  ],
+  },
   "trademark": "Jellyfin",
   "release": true,
   "edition": [
@@ -32,9 +43,9 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "8",
-    "disk": "5"
+    "cpu": 2,
+    "memory": 8,
+    "disk": 5
   },
   "upstream": {
     "image": "https://hub.docker.com/r/jellyfin/jellyfin"

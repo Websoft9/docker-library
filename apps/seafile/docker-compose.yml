@@ -1,7 +1,6 @@
 services:
   seafile:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: seafileltd/seafile-mc:13.0-latest
     restart: unless-stopped
     env_file:
       - .env
@@ -22,8 +21,7 @@ services:
         condition: service_started
 
   db:
-    image: mariadb:${W9_DB_VERSION}
-    container_name: ${W9_ID}-db
+    image: mariadb:10.11
     restart: unless-stopped
     environment:
       - MYSQL_ROOT_PASSWORD=${INIT_SEAFILE_MYSQL_ROOT_PASSWORD}
@@ -47,7 +45,6 @@ services:
 
   redis:
     image: redis
-    container_name: ${W9_ID}-redis
     restart: unless-stopped
     command:
       - /bin/sh
@@ -55,11 +52,6 @@ services:
       - exec redis-server --requirepass "$${REDIS_PASSWORD}" --save "" --appendonly no
     environment:
       - REDIS_PASSWORD=${REDIS_PASSWORD}
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   mysql-data:

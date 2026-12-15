@@ -1,25 +1,5 @@
 {
   "name": "dolibarr",
-  "access": [
-    {
-      "id": "web",
-      "service": "dolibarr",
-      "port": 80,
-      "public": true,
-      "rootUrl": [
-        "DOLI_URL_ROOT"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Dolibarr",
   "release": true,
   "upstream": {
@@ -40,23 +20,65 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
   },
-  "env": {
-    "first_startup_only": [
-      "W9_LOGIN_USER",
-      "W9_LOGIN_PASSWORD"
-    ]
-  },
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "dolibarr": {
+      "scope": "public",
+      "purpose": "enterprise-resource-planning",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "bindings": [
+            {
+              "name": "DOLI_URL_ROOT",
+              "value": "{url}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "DOLI_ADMIN_LOGIN"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "DOLI_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "DOLI_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ],
+      "note": "Dolibarr requires MariaDB or MySQL. This package bundles MariaDB for a single-node deployment."
+    },
+    "mariadb": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mariadb",
           "driver": "mariadb"
         },
         {
@@ -67,15 +89,24 @@
           ]
         }
       ],
-      "datasource": {
-        "DOLI_DB_HOST": "${host}",
-        "DOLI_DB_NAME": "${name}",
-        "DOLI_DB_USER": "${users[*].user}",
-        "DOLI_DB_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "DOLI_DB_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "DOLI_DB_NAME",
+          "value": "{database}"
+        },
+        {
+          "name": "DOLI_DB_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "DOLI_DB_PASSWORD",
+          "value": "{password}"
+        }
+      ]
     }
-  ],
-  "help": {
-    "db": "Dolibarr requires MariaDB or MySQL. This package bundles MariaDB for a single-node deployment."
   }
 }

@@ -1,22 +1,5 @@
 {
   "name": "varnish",
-  "access": [
-    {
-      "id": "gateway",
-      "service": "varnish",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "gateway"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Varnish",
   "release": true,
   "edition": [
@@ -29,9 +12,34 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "8"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 8
+  },
+  "services": {
+    "varnish": {
+      "scope": "public",
+      "purpose": "http-caching",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "gateway-traffic",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "gateway"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    }
   },
   "upstream": {
     "image": "https://hub.docker.com/_/varnish",

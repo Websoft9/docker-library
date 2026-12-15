@@ -1,7 +1,6 @@
 services:
   jupyterhub:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: jupyterhub/jupyterhub:6.1
     env_file: .env
     ports:
       - "9001:8000" # Web Console
@@ -22,14 +21,9 @@ services:
           jupyterhub upgrade-db -f /etc/jupyterhub/jupyterhub_config.py
           exec jupyterhub -f /etc/jupyterhub/jupyterhub_config.py
     environment:
-      USERNAME: ${W9_LOGIN_USER}
-      PASSWORD: ${W9_POWER_PASSWORD}
+      USERNAME: ${USERNAME}
+      PASSWORD: ${PASSWORD}
 
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   jupyterhub:

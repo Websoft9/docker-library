@@ -48,6 +48,9 @@ global:
       password: ${AIRBYTE_INITIAL_PASSWORD}
     security:
       cookieSecureSetting: "false"
+minio:
+  image:
+    repository: airbyte/minio
 server:
   service:
     type: NodePort
@@ -63,7 +66,7 @@ install_airbyte() {
   helm upgrade --install "${AIRBYTE_HELM_RELEASE}" airbyte-v2/airbyte \
     --namespace "${AIRBYTE_HELM_NAMESPACE}" \
     --create-namespace \
-    --version "${W9_VERSION}" \
+    --version "${AIRBYTE_CHART_VERSION}" \
     -f "${STATE_DIR}/airbyte-values.yaml"
 }
 

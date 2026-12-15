@@ -4,8 +4,7 @@ version: '3.8'
 
 services:
   haproxy:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: haproxy:3.4
     ports:
       - "9008:80" # Gateway and Stats UI
     volumes:    
@@ -13,11 +12,6 @@ services:
     restart: unless-stopped
     user: root
     env_file: .env
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   haproxy:

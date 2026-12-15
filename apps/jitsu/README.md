@@ -13,7 +13,7 @@
 ### Usage
 
 1. Open the Jitsu Console from the **Access** tab.
-2. Sign in with `W9_LOGIN_USER` and `W9_LOGIN_PASSWORD`, then change the password after first login.
+2. Sign in with `SEED_USER_EMAIL` and `SEED_USER_PASSWORD`, then change the password after first login.
 3. Create a stream and use the published Ingest URL to send a test event.
 
 ### Configuration
@@ -38,7 +38,7 @@ Apps run as containers; rebuild after any configuration change.
 
 ### Version Support
 
-Supported versions: 2.15.
+Supported version: 2.11.0, for fresh installations with empty volumes only. Do not downgrade an existing installation or attach volumes initialized by a newer release. Upstream no longer recommends Docker Compose for current releases.
 
 
 ### Ports
@@ -66,7 +66,7 @@ Supported versions: 2.15.
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
 
 
-Note: `W9_LOGIN_USER`, `W9_LOGIN_PASSWORD`, `W9_POWER_PASSWORD` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
+Note: `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`, `JITSU_POSTGRES_PASSWORD` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
 
 
 ### Configuration Files

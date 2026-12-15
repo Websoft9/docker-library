@@ -12,14 +12,14 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Dolibarr runs its installer on first start and creates the administrator account from `W9_LOGIN_USER` / `W9_LOGIN_PASSWORD`.
+1. Dolibarr runs its installer on first start and creates the administrator account from `DOLI_ADMIN_LOGIN` and `DOLI_ADMIN_PASSWORD`.
 2. Sign in at `/index.php` and complete the initial company setup.
 3. Try a core feature.
 
 ### Change Password
 
 1. Sign in to Dolibarr and change the password from the user profile.
-2. `W9_LOGIN_PASSWORD` seeds the administrator password on first startup; changing `.env` later does not change an existing password.
+2. `DOLI_ADMIN_PASSWORD` seeds the administrator password on first startup; changing `.env` later does not change an existing password.
 3. If you cannot sign in, reset the password in the database.
 <!-- W9_GUIDE_END -->
 
@@ -61,7 +61,7 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
 
 
-Note: `W9_LOGIN_USER`, `W9_LOGIN_PASSWORD` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
+`DOLI_ADMIN_LOGIN` and `DOLI_ADMIN_PASSWORD` are only used to create the administrator during initialization.
 
 
 ### Configuration Files

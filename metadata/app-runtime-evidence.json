@@ -1,0 +1,506 @@
+{
+    "mongodb": {
+        "version": "9.0",
+        "checks": {
+            "startup": {
+                "status": "passed",
+                "evidence": "Remote isolated deployment started."
+            },
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public TCP probe passed."
+            },
+            "authentication": {
+                "status": "passed",
+                "evidence": "Authentication probe passed."
+            },
+            "persistence": {
+                "status": "passed",
+                "evidence": "Same-volume recreation and authentication passed; data writes were not verified."
+            }
+        }
+    },
+    "pgvector": {
+        "version": "pg18-trixie",
+        "checks": {
+            "authentication": {
+                "status": "passed",
+                "evidence": "Authenticated vector query succeeded."
+            },
+            "core": {
+                "status": "passed",
+                "evidence": "The PostgreSQL 18 instance executed a vector query."
+            },
+            "persistence": {
+                "status": "passed",
+                "evidence": "Same-volume recreation passed; the report does not establish row preservation."
+            }
+        }
+    },
+    "couchdb": {
+        "version": "3.5",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public Fauxton UI responded."
+            },
+            "authentication": {
+                "status": "passed",
+                "evidence": "Generated credentials established administrator identity through /_session, including after same-volume recreation. Document writes were not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose containers, network, and volumes were removed."
+            }
+        }
+    },
+    "mariadb": {
+        "version": "12.3",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Published TCP port responded."
+            },
+            "authentication": {
+                "status": "passed",
+                "evidence": "Generated credentials executed SELECT 1 over TCP before and after same-volume recreation."
+            },
+            "core": {
+                "status": "passed",
+                "evidence": "Authenticated SQL query passed; stored rows were not verified."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "neo4j": {
+        "version": "2026.10",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public Browser UI and Bolt TCP entry responded."
+            },
+            "authentication": {
+                "status": "passed",
+                "evidence": "Generated credentials worked through Query API and Bolt; Query API still worked after same-volume recreation."
+            },
+            "core": {
+                "status": "passed",
+                "evidence": "Bolt RETURN 1 passed; Enterprise and 5.26 were not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "n8n": {
+        "version": "2.43.4",
+        "checks": {
+            "startup": {
+                "status": "passed",
+                "evidence": "Host readiness check passed."
+            },
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public home page returned HTTP 200."
+            },
+            "core": {
+                "status": "passed",
+                "evidence": "Created a one-time owner and verified the generated editor and webhook URLs in settings; actual webhook delivery was not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "logstash": {
+        "version": "9.5.5",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public root API reported 9.5.5; node API listed the main pipeline. Event delivery was not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "grav": {
+        "version": "2.2.8",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public home and admin pages returned HTTP 200; no browser login was performed."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "haproxy": {
+        "version": "3.4",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public welcome and statistics pages responded; backend proxying was not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "influxdb": {
+        "version": "2.9",
+        "checks": {
+            "startup": {
+                "status": "passed",
+                "evidence": "Health reported pass and an empty volume permitted first-time setup."
+            },
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public home, health, and setup endpoints returned HTTP 200; setup was not completed."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "rethinkdb": {
+        "version": "2.4",
+        "checks": {
+            "startup": {
+                "status": "passed",
+                "evidence": "Fresh volume initialized database metadata."
+            },
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public Web returned HTTP 200 and driver TCP probe passed; driver authentication and writes were not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "phpmyadmin": {
+        "version": "5.2",
+        "checks": {
+            "startup": {
+                "status": "passed",
+                "evidence": "Only Web started in the default profile selection."
+            },
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public /index.php returned HTTP 200."
+            },
+            "database": {
+                "status": "passed",
+                "evidence": "With the optional db profile enabled, the Web container ran SELECT 1 against MariaDB over the Compose network. Browser form login was not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "redpandaconsole": {
+        "version": "v3.12.0",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public /health returned HTTP 200."
+            },
+            "core": {
+                "status": "passed",
+                "evidence": "Console API listed a topic on a broker in another Compose project; TLS and SASL were not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "chroma": {
+        "version": "1.5.9",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public /api/v2/heartbeat returned HTTP 200."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "kafka": {
+        "version": "4.4.0",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "2026-12-03: public TCP and internal and host-published Kafka ApiVersions probes passed; public Kafka protocol and produce/consume were not tested."
+            }
+        }
+    },
+    "caddy": {
+        "version": "2.11",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Caddy 2.11.9 served the expected public welcome page; HTTPS and proxying were not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "varnish": {
+        "version": "9.0",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Varnish 9.0.4 returned HTTP 200 with the expected Via and default VCL headers; upstream fetch and cache hits were not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "tomcat": {
+        "version": "11.0-jdk21-temurin",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Tomcat 11.0.29 on JDK 21 served the welcome page."
+            },
+            "core": {
+                "status": "passed",
+                "evidence": "A WAR deployed automatically and responded; other JDK options were not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "pgadmin": {
+        "version": "9.19",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public login page returned HTTP 200."
+            },
+            "authentication": {
+                "status": "passed",
+                "evidence": "First login with the generated credentials succeeded."
+            },
+            "persistence": {
+                "status": "passed",
+                "evidence": "After same-volume recreation with a new environment password, the original password still accessed a protected page and the new one was rejected."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "odoo": {
+        "version": "20.0",
+        "checks": {
+            "startup": {
+                "status": "passed",
+                "evidence": "Odoo 20.0-20261123 started with no business database on the fresh deployment."
+            },
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public login page returned HTTP 200; no separate administrator login was performed."
+            },
+            "database": {
+                "status": "passed",
+                "evidence": "The database manager created the business database and SQL confirmed the base module installation; no external database was deployed."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "registry": {
+        "version": "3.1",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Registry 3.1.2 public /v2/ returned HTTP 200."
+            },
+            "core": {
+                "status": "passed",
+                "evidence": "The mirror returned HTTP 200 for a Docker Hub manifest HEAD request; layer pulls and offline hits were not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "qdrant": {
+        "version": "v1.20",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Qdrant v1.20.3 health and dashboard returned HTTP 200; public gRPC was checked only for TCP connectivity."
+            },
+            "core": {
+                "status": "passed",
+                "evidence": "The HTTP API returned the collections list; vector writes and gRPC methods were not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "prometheus": {
+        "version": "v3.16.0",
+        "checks": {
+            "reachability": {
+                "status": "passed",
+                "evidence": "Public Prometheus readiness returned HTTP 200."
+            },
+            "core": {
+                "status": "passed",
+                "evidence": "The Prometheus self-scrape target was up; push and alert delivery were not tested."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "Temporary Compose resources were removed."
+            }
+        }
+    },
+    "cloudbeaver": {
+        "version": "26.2.0",
+        "checks": {
+            "startup": {
+                "status": "passed",
+                "evidence": "2026-12-03: a fresh workspace started and received the expected initialization environment."
+            },
+            "reachability": {
+                "status": "passed",
+                "evidence": "2026-12-03: home and status pages returned HTTP 200."
+            },
+            "authentication": {
+                "status": "passed",
+                "evidence": "2026-12-03: browser login using the initial administrator credentials succeeded; the raw GraphQL login probe did not."
+            }
+        }
+    },
+    "geoserver": {
+        "version": "3.0.2.1",
+        "checks": {
+            "startup": {
+                "status": "passed",
+                "evidence": "2026-12-09: remote fresh-volume Compose deployment became healthy using the verified official amd64 image."
+            },
+            "reachability": {
+                "status": "passed",
+                "evidence": "2026-12-09: the Web entry returned HTTP 200 when the client retained session cookies across redirects."
+            },
+            "authentication": {
+                "status": "passed",
+                "evidence": "2026-12-09: login with the temporary administrator credentials reached the authenticated Web UI."
+            },
+            "core": {
+                "status": "passed",
+                "evidence": "2026-12-09: WMS GetCapabilities returned a valid WMS_Capabilities 1.3.0 XML document."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "2026-12-09: no containers, networks or volumes remained for the temporary Compose project."
+            }
+        }
+    },
+    "jihu": {
+        "version": "19.4.1",
+        "checks": {
+            "startup": {
+                "status": "passed",
+                "evidence": "2026-12-08: existing owner-requested deployment was healthy."
+            },
+            "reachability": {
+                "status": "passed",
+                "evidence": "2026-12-08: Web and Git SSH were reachable on the deployed ports."
+            },
+            "authentication": {
+                "status": "passed",
+                "evidence": "2026-12-08: administrator login and admin area access succeeded."
+            },
+            "core": {
+                "status": "passed",
+                "evidence": "2026-12-08: project creation, SSH key registration and Git clone succeeded. The deployed instance was kept."
+            }
+        }
+    },
+    "jitsu": {
+        "version": "2.11.0",
+        "checks": {
+            "startup": {
+                "status": "passed",
+                "evidence": "2026-12-09: the rendered Compose package started on empty volumes with all four Jitsu images at 2.11.0."
+            },
+            "reachability": {
+                "status": "passed",
+                "evidence": "2026-12-09: Console and Ingest HTTP endpoints responded inside the temporary Compose project; host port publishing was not tested."
+            },
+            "authentication": {
+                "status": "passed",
+                "evidence": "2026-12-09: Console accepted the seeded credentials and returned an authenticated session."
+            },
+            "database": {
+                "status": "passed",
+                "evidence": "2026-12-09: the bundled PostgreSQL destination contained one row matching the unique test event."
+            },
+            "core": {
+                "status": "passed",
+                "evidence": "2026-12-09: created a workspace, stream, and realtime PostgreSQL connection; Ingest accepted the event and it reached the destination table."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "2026-12-09: no containers, networks or volumes remained for the temporary Compose project."
+            }
+        }
+    },
+    "wazuh": {
+        "version": "4.14.7",
+        "checks": {
+            "startup": {
+                "status": "passed",
+                "evidence": "2026-12-08: the complete stack started on empty volumes and after container recreation."
+            },
+            "reachability": {
+                "status": "passed",
+                "evidence": "2026-12-08: Dashboard HTTPS and Manager TCP 1514/1515 were reachable."
+            },
+            "authentication": {
+                "status": "passed",
+                "evidence": "2026-12-08: Dashboard protected API, Indexer admin and kibanaserver, and Manager token/API succeeded."
+            },
+            "persistence": {
+                "status": "passed",
+                "evidence": "2026-12-08: same-volume recreation preserved working credentials and protected API access."
+            },
+            "cleanup": {
+                "status": "passed",
+                "evidence": "2026-12-08: the temporary acceptance project's resources were removed."
+            }
+        }
+    }
+}

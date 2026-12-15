@@ -8,6 +8,7 @@ optional:
     expect_status: 200
 
 custom:
-  - id: novnc-admin-password
+  - id: browser-session-and-novnc
     type: script
     script: check.sh
+    level: core

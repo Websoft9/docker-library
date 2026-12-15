@@ -12,14 +12,12 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the Rancher admin console.
-2. Try a core feature.
+1. Read the bootstrap password from `docker compose logs rancher`.
+2. Sign in to the Rancher console as `admin` and set a new password when prompted.
 
 ### Change Password
 
-1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update the password in `.env` and save.
-3. Rebuild the app.
+Change the administrator password in Rancher. The bootstrap password is only for initial setup.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference

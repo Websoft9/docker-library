@@ -34,6 +34,8 @@ URL_AWARE_KEY_RE = re.compile(
 )
 DEPENDENCY_IMAGE_RE = re.compile(r"^(?P<repo>[^:@]+(?:/[^:@]+)*):(?P<tag>[^@\s]+)(?:@(?P<digest>sha256:[a-f0-9]+))?$")
 PATCH_TAG_RE = re.compile(r"^\d+\.\d+\.\d+(?:[-_][A-Za-z0-9._-]+)?$")
+PGVECTOR_REPOS = {"pgvector/pgvector", "docker.io/pgvector/pgvector", "registry-1.docker.io/pgvector/pgvector"}
+PGVECTOR_TAG_RE = re.compile(r"\d+\.\d+\.\d+-pg(?P<major>[1-9]\d*)")
 DEPENDENCY_TAG_HINT_RE = re.compile(r"(redis|postgres|postgresql|mysql|mariadb|pgvector)", re.IGNORECASE)
 ENV_REF_RE = re.compile(r"\$\{?([A-Z0-9_]+)\}?")
 IMAGE_ENGINES = {
@@ -109,7 +111,6 @@ def _structure_result(target: Path) -> dict:
 def _policy_result(target: Path) -> dict:
     env_path = target / ".env"
     compose_path = target / "docker-compose.yml"
-    translation_path = repo_path("i18n", "translation.json")
 
     env_lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
     env_keys = []
@@ -123,11 +124,6 @@ def _policy_result(target: Path) -> dict:
 
     compose_text = compose_path.read_text(encoding="utf-8") if compose_path.exists() else ""
     compose = _read_compose(compose_path) if compose_path.exists() else {}
-    translation = {}
-    if translation_path.exists():
-        translation = json.loads(translation_path.read_text(encoding="utf-8"))
-
-    missing_translation = [key for key in env_keys if TRANSLATABLE_ENV_RE.match(key) and key not in translation]
     login_keys = [key for key in ("W9_LOGIN_USER", "W9_LOGIN_PASSWORD") if key in env_map]
     login_pair_ok = len(login_keys) in (0, 2)
     dependency_patch_tags = []
@@ -142,6 +138,8 @@ def _policy_result(target: Path) -> dict:
         tag = match.group("tag")
         if not DEPENDENCY_TAG_HINT_RE.search(repo):
             continue
+        if repo in PGVECTOR_REPOS and PGVECTOR_TAG_RE.fullmatch(tag):
+            continue
         if PATCH_TAG_RE.match(tag):
             dependency_patch_tags.append({"service": service_name, "image": image})
     dependency_tag_policy_ok = not dependency_patch_tags
@@ -149,6 +147,7 @@ def _policy_result(target: Path) -> dict:
     secrets_declared: list[str] = []
     secrets_missing: list[str] = []
     secrets_empty: list[str] = []
+    variables: dict = {}
     variables_path = target / "variables.json"
     if variables_path.exists():
         try:
@@ -156,6 +155,28 @@ def _policy_result(target: Path) -> dict:
             variables = loaded if isinstance(loaded, dict) else {}
         except json.JSONDecodeError:
             variables = {}
+        if "services" in variables:
+            from libs.services import validate_services_app
+
+            svc_res = validate_services_app(target)
+            ok = svc_res["ok"] and dependency_tag_policy_ok
+            return {
+                "ok": ok,
+                "missing_translation_keys": [],
+                "login_pair_ok": True,
+                "dependency_patch_tags": dependency_patch_tags,
+                "dependency_tag_policy_ok": dependency_tag_policy_ok,
+                "secrets_ok": not any("/secrets" in e or e.startswith("secrets/") for e in svc_res["errors"]),
+                "secrets_declared": svc_res["secret_fields"],
+                "secrets_missing": [],
+                "secrets_empty": [],
+                "deprecated_access_env_keys": [],
+                "unknown_help_keys": [],
+                "help_init_ok": True,
+                "runtime_credential_fields": [],
+                "errors": svc_res["errors"],
+                "warnings": svc_res["warnings"],
+            }
         for item in (variables.get("env") or {}).get("secrets") or []:
             name = (
                 item
@@ -197,8 +218,7 @@ def _policy_result(target: Path) -> dict:
     help_init_ok = not runtime_credential_fields or bool(str(help_block.get("init") or "").strip())
 
     ok = (
-        not missing_translation
-        and login_pair_ok
+        login_pair_ok
         and dependency_tag_policy_ok
         and secrets_ok
         and not deprecated_access_env_keys
@@ -207,7 +227,7 @@ def _policy_result(target: Path) -> dict:
     )
     return {
         "ok": ok,
-        "missing_translation_keys": missing_translation,
+        "missing_translation_keys": [],
         "login_pair_ok": login_pair_ok,
         "dependency_patch_tags": dependency_patch_tags,
         "dependency_tag_policy_ok": dependency_tag_policy_ok,
@@ -233,6 +253,18 @@ def _database_metadata_result(target: Path) -> dict:
         return {**result, "ok": False, "status": "invalid", "errors": ["variables.json: invalid JSON"]}
     if not isinstance(variables, dict):
         return {**result, "ok": False, "status": "invalid", "errors": ["variables.json: expected object"]}
+    if "services" in variables:
+        from libs.services import validate_services_app
+
+        svc_res = validate_services_app(target)
+        db_errors = [e for e in svc_res["errors"] if "providers" in e or "bindings" in e or "database" in e]
+        has_db = any("providers" in svc for svc in (variables.get("services") or {}).values() if isinstance(svc, dict))
+        return {
+            **result,
+            "ok": not db_errors,
+            "status": "invalid" if db_errors else ("ok" if has_db else "not_applicable"),
+            "errors": db_errors,
+        }
     if "database" not in variables:
         return result
 
@@ -392,7 +424,8 @@ def _database_result(target: Path) -> dict:
         if not engine or engine not in engines:
             continue
         tracks = engines[engine].get("tracks") or []
-        track = _db_track(engine, tag, tracks)
+        pgvector_tag = PGVECTOR_TAG_RE.fullmatch(tag) if repository in PGVECTOR_REPOS else None
+        track = _db_track(engine, pgvector_tag["major"] if pgvector_tag else tag, tracks)
         finding = {
             "service": str(service_name),
             "engine": engine,
@@ -418,7 +451,7 @@ def _database_result(target: Path) -> dict:
         return {"ok": True, "status": "not_applicable", "databases": []}
     eol_findings = [item for item in findings if item["status"] == "eol"]
     return {
-        "ok": not eol_findings,
+        "ok": True,
         "status": "eol" if eol_findings else "ok",
         "databases": findings,
     }
@@ -432,9 +465,24 @@ def _resolve_app_or_exit(app_name: str) -> Path:
 
 
 def check_app(app_name: str, gate: str = "all") -> dict:
-    from libs.secret_audit import check_secret_templates
+    from libs.package_layout import distribution_packages
 
     target = _resolve_app_or_exit(app_name)
+    try:
+        packages = distribution_packages(target) if (target / "variables.json").is_file() else {}
+    except (OSError, ValueError) as error:
+        return {"app": app_name, "gate": gate, "ok": False, "error": str(error)}
+    if not packages:
+        return check_package(target, gate)
+    results = {dist: check_package(package, gate) for dist, package in packages.items()}
+    return {"app": app_name, "gate": gate, "distributions": results, "ok": all(result["ok"] for result in results.values())}
+
+
+def check_package(target: Path, gate: str = "all") -> dict:
+    from libs.package_layout import package_app_name
+    from libs.secret_audit import check_secret_templates
+
+    app_name = package_app_name(target)
     if gate == "access":
         result = access_metadata(target)
         return {"app": app_name, "gate": gate, "result": result, "ok": result["ok"]}

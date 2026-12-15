@@ -1,24 +1,5 @@
 {
   "name": "kafka",
-  "access": [
-    {
-      "id": "mq",
-      "service": "kafka",
-      "port": 9092,
-      "public": true,
-      "mappedPort": [
-        "KAFKA_ADVERTISED_PORT"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "mq"
-          ],
-          "scheme": "kafka"
-        }
-      ]
-    }
-  ],
   "trademark": "Kafka",
   "release": true,
   "upstream": {
@@ -45,8 +26,48 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 1
+  },
+  "services": {
+    "kafka": {
+      "scope": "public",
+      "purpose": "event-streaming",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 9092,
+          "usage": "messaging",
+          "public": true,
+          "bindings": [
+            {
+              "name": "KAFKA_ADVERTISED_PORT",
+              "value": "{port}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "mq"
+              ],
+              "scheme": "kafka"
+            }
+          ]
+        }
+      ],
+      "bindings": [
+        {
+          "name": "KAFKA_ADVERTISED_LISTENERS",
+          "value": "PLAINTEXT_HOST://${KAFKA_ADVERTISED_HOST}:${KAFKA_ADVERTISED_PORT},PLAINTEXT://{service.kafka}:19092"
+        },
+        {
+          "name": "KAFKA_CONTROLLER_QUORUM_VOTERS",
+          "value": "1@{service.kafka}:29093"
+        }
+      ]
+    }
   }
 }

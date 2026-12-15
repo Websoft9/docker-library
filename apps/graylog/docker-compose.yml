@@ -1,14 +1,14 @@
 services:
   mongodb:
-    image: mongo:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mongodb
+    # Keep MongoDB on 7.0: MongoDB 8.0.x exits during startup on Linux kernel 6.19-7.0.13
+    # (MongoDB SERVER-121912 / SERVER-125742). Graylog 7.2 supports MongoDB 7.x-8.0.x.
+    image: mongo:7.0
     restart: "on-failure"
     volumes:
       - mongodb_data:/data/db
 
   datanode:
-    image: graylog/graylog-datanode:${W9_VERSION}
-    container_name: ${W9_ID}-datanode
+    image: graylog/graylog-datanode:7.2
     environment:
       GRAYLOG_DATANODE_NODE_ID_FILE: "/var/lib/graylog-datanode/node-id"
       GRAYLOG_DATANODE_PASSWORD_SECRET: ${GRAYLOG_PASSWORD_SECRET}
@@ -26,8 +26,7 @@ services:
     restart: "on-failure"
 
   graylog:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: graylog/graylog:7.2
     env_file: .env
     entrypoint: "/usr/bin/tini --  /docker-entrypoint.sh"
     environment:
@@ -63,9 +62,3 @@ volumes:
   graylog_plugin:
   graylog-datanode:
   mongodb_data:
-
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

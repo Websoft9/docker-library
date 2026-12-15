@@ -6,8 +6,7 @@
 services:
 
   logstash:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: docker.elastic.co/logstash/logstash:9.5.5
     restart: unless-stopped
     volumes:
       - ./src/pipeline:/usr/share/logstash/pipeline
@@ -19,8 +18,3 @@ services:
 
 volumes:
   logstash:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

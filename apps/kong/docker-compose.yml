@@ -1,7 +1,6 @@
 services:
   kong-migrations:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-migrations
+    image: kong:3.9
     command: kong migrations bootstrap
     depends_on:
       - db
@@ -9,8 +8,7 @@ services:
     restart: on-failure
 
   kong-migrations-up:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-migrations-up
+    image: kong:3.9
     command:
       - /bin/sh
       - -ec
@@ -21,8 +19,7 @@ services:
     restart: on-failure
 
   kong:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: kong:3.9
     depends_on:
       kong-migrations-up:
         condition: service_completed_successfully
@@ -46,8 +43,7 @@ services:
       - no-new-privileges
 
   db:
-    image: postgres:${W9_DB_VERSION}
-    container_name: ${W9_ID}-postgresql
+    image: postgres:13
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -69,8 +65,3 @@ volumes:
     driver_opts:
       type: tmpfs
       device: tmpfs
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

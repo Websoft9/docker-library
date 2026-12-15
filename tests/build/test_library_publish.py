@@ -183,6 +183,45 @@ def test_failed_rollback_is_reported_and_keeps_backup(upload_fixture, tmp_path):
     assert (backup / entry["backup"]).read_bytes() == b"old"
 
 
+def test_distribution_publication_excludes_withheld_versions_and_files(build_fixture, monkeypatch):
+    app_dir = build_fixture / "apps" / "demo"
+    monkeypatch.setattr(library_publish, "ROOT", build_fixture)
+    monkeypatch.setattr(library_publish, "APPS_DIR", app_dir.parent)
+    editions = [{"dist": "community", "version": ["1.0"]}, {"dist": "enterprise", "version": ["2.0"]}]
+    (app_dir / "variables.json").write_text(json.dumps({"name": "demo", "edition": editions}))
+    (app_dir / "docker-compose.yml").unlink(missing_ok=True)
+    for edition in editions:
+        dist = edition["dist"]
+        package = app_dir / dist
+        package.mkdir()
+        (package / ".env").write_text("")
+        (package / "docker-compose.yml").write_text("services: {}\n")
+        (package / "variables.json").write_text(json.dumps({
+            "name": "demo", "edition": [edition], "release": dist == "community", "services": {},
+        }))
+    fingerprint = library_publish.current_app_fingerprint(app_dir)
+    (app_dir / "enterprise" / ".env").write_text("UNRELEASED=true\n")
+    (app_dir / "docker-compose-enterprise.yml").write_text("services: {}\n")
+    assert library_publish.current_app_fingerprint(app_dir) == fingerprint
+    published = build_fixture / "published"
+    library_publish.copy_app_package(app_dir, published)
+    assert (published / "community" / "docker-compose.yml").is_file()
+    assert not (published / "enterprise").exists()
+    assert not (published / "docker-compose-enterprise.yml").exists()
+    assert library_publish.load_variables_json(published)["edition"] == editions[:1]
+    assert library_publish.build_distribution_map()["demo"] == [{"key": "community", "value": ["1.0"]}]
+    assert library_publish.build_apps_index("release", "2026-12-14")["apps"][0]["versions"] == ["1.0"]
+    enterprise = app_dir / "enterprise" / "variables.json"
+    enterprise_vars = json.loads(enterprise.read_text())
+    enterprise_vars["release"] = True
+    enterprise_vars["services"] = {"db": {"image": {"tagFrom": "edition", "pullAuth": True}}}
+    enterprise.write_text(json.dumps(enterprise_vars))
+    released = build_fixture / "released"
+    library_publish.copy_app_package(app_dir, released)
+    assert library_publish.load_variables_json(released / "enterprise")["services"]["db"]["image"]["pullAuth"] is True
+    assert "services" not in library_publish.load_variables_json(released)
+
+
 @pytest.mark.parametrize("channel", ["dev", "rc", "release"])
 @pytest.mark.parametrize("stale_legacy_output", [False, True])
 def test_upload_retires_legacy_publication(upload_fixture, tmp_path, channel, stale_legacy_output):
@@ -658,12 +697,25 @@ def test_main_orchestrates_publish_steps(monkeypatch, tmp_path, capsys):
 def test_full_publish_without_source_library_json(build_fixture, monkeypatch, capsys, channel):
     from zipfile import ZipFile
 
+    app_dir = build_fixture / "apps" / "demo"
+    monkeypatch.setattr(library_publish, "ROOT", build_fixture)
+    fingerprint = library_publish.current_app_fingerprint(app_dir)
+    (app_dir / "tests").mkdir()
+    (app_dir / "tests" / "cases.yml").write_text("optional: []\n")
+    variant_cases = app_dir / "versions" / "alternate" / "tests"
+    variant_cases.mkdir(parents=True)
+    (variant_cases / "cases.yml").write_text("optional: []\n")
+    assert library_publish.current_app_fingerprint(app_dir) == fingerprint
+    instance_dir = app_dir / "v3-instances" / "example"
+    instance_dir.mkdir(parents=True)
+    (instance_dir / ".env").write_text("PASSWORD=instance-only\n")
+    (app_dir / ".libs-instance.json").write_text("{}\n")
+
     catalog = build_fixture / "catalog-source"
     catalog.mkdir()
     for filename in library_publish.CATALOG_FILE_NAMES:
         (catalog / filename).write_text("[]\n")
     output = build_fixture / "output"
-    monkeypatch.setattr(library_publish, "ROOT", build_fixture)
     monkeypatch.setattr(library_publish, "APPS_DIR", build_fixture / "apps")
     monkeypatch.setattr(library_publish, "detect_from_ref", lambda ref: None)
     monkeypatch.setattr(library_publish, "run_git", lambda *args: "abcdef123456" if args[0] == "rev-parse" else "")
@@ -679,6 +731,10 @@ def test_full_publish_without_source_library_json(build_fixture, monkeypatch, ca
     assert not (output / "legacy").exists()
     with ZipFile(output / "appstore" / channel / "library" / "full" / "latest.zip") as archive:
         assert json.loads(archive.read("library/library.json")) == expected
+        assert "library/apps/demo/variables.json" in archive.namelist()
+        assert not any(name.startswith("library/apps/demo/tests/") for name in archive.namelist())
+        assert not any("/versions/alternate/tests/" in name for name in archive.namelist())
+        assert not any("v3-instances/" in name or name.endswith("/.libs-instance.json") for name in archive.namelist())
         assert archive.read("library/metadata/database-types.json") == (build_fixture / "metadata" / "database-types.json").read_bytes()
         assert archive.read("library/metadata/secret-rules.json") == (build_fixture / "metadata" / "secret-rules.json").read_bytes()
         assert archive.read("library/metadata/access-types.json") == (build_fixture / "metadata" / "access-types.json").read_bytes()
@@ -695,12 +751,24 @@ def test_full_publish_without_source_library_json(build_fixture, monkeypatch, ca
     access_types = manifest["metadata"]["accessTypes"]
     assert library_publish.sha256_file(library_dir / access_types["path"]) == access_types["sha256"]
     assert (library_dir / manifest["checksum"]["accessTypes"]).is_file()
-    assert (output / "appstore" / channel / "library" / "apps" / "demo" / "latest.zip").exists()
+    with ZipFile(library_dir / "apps" / "demo" / "latest.zip") as archive:
+        assert "demo/variables.json" in archive.namelist()
+        assert not any(name.startswith("demo/tests/") for name in archive.namelist())
+        assert not any("v3-instances/" in name or name.endswith("/.libs-instance.json") for name in archive.namelist())
     versions_path = output / "appstore" / channel / "apps-verson.json"
     if channel == "dev":
         assert json.loads(versions_path.read_text()) == [{"id": "demo", "version": ["1.0", "latest"]}]
     else:
         assert not versions_path.exists()
+
+    package_path = library_dir / "apps" / "demo" / "latest.zip"
+    with ZipFile(package_path, "w") as archive:
+        archive.writestr("demo/variables.json", "{}")
+    with pytest.raises(SystemExit, match="mismatched library checksum"):
+        library_publish.validate_library_artifacts(library_dir, manifest)
+    library_publish.write_checksum_file(package_path)
+    with pytest.raises(SystemExit, match="mismatched full and per-app"):
+        library_publish.validate_library_artifacts(library_dir, manifest)
 
 
 @pytest.mark.parametrize("filename,metadata_key,profile,field,value", [

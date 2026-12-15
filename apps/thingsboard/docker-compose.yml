@@ -1,8 +1,7 @@
 services:
   thingsboard-ce:
     restart: unless-stopped
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: thingsboard/tb-node:4.4.0-latest
     entrypoint: ["bash", "/bootstrap/init.sh"]
     env_file:
       - .env
@@ -16,7 +15,7 @@ services:
     environment:
       - TB_SERVICE_ID=tb-ce-node
       - TB_LICENSE_INSTANCE_DATA_FILE=/data/license.data
-      - REPORTS_SERVER_ENDPOINT_URL=http://${W9_ID}-web-report:8383
+      - REPORTS_SERVER_ENDPOINT_URL=http://tb-web-report:8383
       - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL}
       - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
       - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
@@ -37,8 +36,7 @@ services:
 
   postgres:
     restart: unless-stopped
-    image: postgres:${W9_DB_VERSION}
-    container_name: ${W9_ID}-postgres
+    image: postgres:18
     environment:
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_DB=${POSTGRES_DB}
@@ -53,8 +51,7 @@ services:
       start_period: 10s
 
   tb-web-report:
-    image: thingsboard/tb-web-report:${W9_VERSION}
-    container_name: ${W9_ID}-web-report
+    image: thingsboard/tb-web-report:4.4.0-latest
     restart: unless-stopped
     depends_on:
       thingsboard-ce:
@@ -69,11 +66,6 @@ services:
       DEFAULT_PAGE_NAVIGATION_TIMEOUT: 120000
       DASHBOARD_IDLE_WAIT_TIME: 3000
       USE_NEW_PAGE_FOR_REPORT: "true"
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   postgres-data:

@@ -1,8 +1,7 @@
 services:
 
   mariadb:
-    image: mariadb:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mariadb
+    image: mariadb:10.6
     restart: unless-stopped
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --innodb_log_buffer_size=30M
     volumes:
@@ -16,9 +15,8 @@ services:
       MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
 
   espocrm:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
-    env_file: 
+    image: espocrm:10.0
+    env_file:
       - .env
     volumes:
       - espocrm-data:/var/www/html/data
@@ -32,8 +30,7 @@ services:
 
   # This is need for Cron
   espocrm-daemon:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}-daemon
+    image: espocrm:10.0
     env_file:
       - .env
     volumes:
@@ -44,12 +41,8 @@ services:
     entrypoint: docker-daemon.sh
     depends_on:
       - espocrm
-          
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
-      
+
+
 volumes:
   mariadb:
   espocrm-data:

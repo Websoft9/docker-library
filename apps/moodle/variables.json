@@ -1,25 +1,5 @@
 {
   "name": "moodle",
-  "access": [
-    {
-      "id": "web",
-      "service": "moodle",
-      "port": 80,
-      "public": true,
-      "rootUrl": [
-        "MOODLE_HOST"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Moodle",
   "release": true,
   "upstream": {
@@ -40,18 +20,58 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "5"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 5
   },
-  "credentials": {},
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "moodle": {
+      "scope": "public",
+      "purpose": "learning-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "MOODLE_USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "MOODLE_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ],
+          "bindings": [
+            {
+              "name": "MOODLE_HOST",
+              "value": "{url}"
+            }
+          ]
+        }
+      ]
+    },
+    "mariadb": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mariadb",
           "driver": "mariadb"
         },
         {
@@ -61,48 +81,62 @@
           ]
         }
       ],
-      "name": [
-        "${MYSQL_DATABASE}"
+      "bindings": [
+        {
+          "name": "MOODLE_DATABASE_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "MOODLE_DATABASE_PORT_NUMBER",
+          "value": "{port}"
+        },
+        {
+          "name": "MOODLE_DATABASE_NAME",
+          "value": "{database}"
+        },
+        {
+          "name": "MOODLE_DATABASE_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "MOODLE_DATABASE_PASSWORD",
+          "value": "{password}"
+        }
+      ],
+      "databases": [
+        {
+          "source": "env",
+          "value": "MYSQL_DATABASE"
+        }
       ],
       "users": [
         {
-          "user": "root",
-          "password": "${MYSQL_ROOT_PASSWORD}",
+          "user": {
+            "source": "literal",
+            "value": "root"
+          },
+          "password": {
+            "source": "env",
+            "value": "MYSQL_ROOT_PASSWORD"
+          },
           "usage": [
             "administration"
           ]
         },
         {
-          "user": "${MYSQL_USER}",
-          "password": "${MYSQL_PASSWORD}",
+          "user": {
+            "source": "env",
+            "value": "MYSQL_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "MYSQL_PASSWORD"
+          },
           "usage": [
             "application"
           ]
         }
-      ],
-      "datasource": {
-        "MOODLE_DATABASE_HOST": "${host}",
-        "MOODLE_DATABASE_PORT_NUMBER": "${port}",
-        "MOODLE_DATABASE_NAME": "${name}",
-        "MOODLE_DATABASE_USER": "${users[*].user}",
-        "MOODLE_DATABASE_PASSWORD": "${users[*].password}"
-      }
+      ]
     }
-  ],
-  "env": {
-    "first_startup_only": [
-      "MOODLE_HOST",
-      "MOODLE_SITE_NAME",
-      "MOODLE_USERNAME",
-      "MOODLE_PASSWORD",
-      "MOODLE_EMAIL",
-      "MOODLE_DATABASE_HOST",
-      "MOODLE_DATABASE_NAME",
-      "MOODLE_DATABASE_USER",
-      "MOODLE_DATABASE_PASSWORD"
-    ]
-  },
-  "help": {
-    "db": "Bundled MariaDB stores Moodle data; database settings are used on first install."
   }
 }

@@ -1,22 +1,5 @@
 {
   "name": "opendesign",
-  "access": [
-    {
-      "id": "web",
-      "service": "opendesign",
-      "port": 7456,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "OpenDesign",
   "release": true,
   "upstream": {
@@ -41,26 +24,54 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
   },
-  "credentials": {
-    "username": {
-      "source": "inline",
-      "value": "open-design"
-    },
-    "password": {
-      "source": "container-env",
-      "name": "W9_LOGIN_PASSWORD",
-      "format": "text"
+  "services": {
+    "opendesign": {
+      "scope": "public",
+      "purpose": "design-workspace",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 7456,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "literal",
+                    "value": "open-design"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "OD_API_TOKEN"
+                  },
+                  "note": "HTTP Basic Auth for the web console."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "note": "Stores local state, sessions, and workspace metadata in the opendesign_data volume.",
+      "secrets": [
+        {
+          "name": "OD_API_TOKEN",
+          "generator": "password"
+        }
+      ]
     }
-  },
-  "env": {
-    "first_startup_only": []
-  },
-  "help": {
-    "login": "OpenDesign uses HTTP Basic Auth by default. Sign in with username `open-design` and the password shown as `W9_LOGIN_PASSWORD` in the Access tab.",
-    "db": "No bundled database is required. OpenDesign stores local state, sessions, and workspace metadata in the `opendesign_data` volume mounted at `/app/.od`."
   }
 }

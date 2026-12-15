@@ -1,22 +1,5 @@
 {
   "name": "uptimekuma",
-  "access": [
-    {
-      "id": "web",
-      "service": "uptime-kuma",
-      "port": 3001,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Uptime Kuma",
   "release": true,
   "upstream": {
@@ -36,8 +19,33 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
+  },
+  "services": {
+    "uptime-kuma": {
+      "scope": "public",
+      "purpose": "uptime-monitoring",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 3001,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

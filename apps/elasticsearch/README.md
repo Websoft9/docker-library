@@ -28,6 +28,16 @@ Websoft9 packages this app from the official [Elasticsearch Docker image](https:
 
 <!-- W9_NOTE_START -->
 
+### Preserve HTTPS before recreating an existing container
+
+New deployments persist generated TLS configuration in the `elasticsearch-config` volume. For an older container that does not have this mount, its TLS configuration is not in the data volume. Do not recreate it with an empty configuration volume if you need to keep its TLS identity.
+
+1. Before removing the old container, back up the data volume using a supported Elasticsearch snapshot and copy its configuration with `docker compose cp elasticsearch:/usr/share/elasticsearch/config ./saved-config`. Store this directory securely because it contains private keys and the Elasticsearch keystore.
+2. On a test copy of the instance, replace the default `elasticsearch-config` mount with `./saved-config:/usr/share/elasticsearch/config` in the `elasticsearch` service. Keep the data mount, preserve the configuration file permissions, and use the same image version for this migration.
+3. Recreate the test container and verify HTTPS with the original CA, the original cluster UUID, and a known document before applying the same steps to the existing deployment. Do not remove the original container until its configuration is backed up.
+
+If the original certificate and private key cannot be recovered, preserving the original TLS identity is not covered by this procedure. Plan a certificate and client trust migration before recreating the container.
+
 <!-- W9_NOTE_END -->
 
 Apps run as containers; rebuild after any configuration change.
@@ -58,7 +68,7 @@ Environment variables are defined in the app's `.env` file; see the reference se
 ### Configuration Files
 
 
-Configuration files live inside the image; mount a single file read-only to override, and never replace the whole directory.
+The `elasticsearch-config` volume at `/usr/share/elasticsearch/config` retains configuration, certificates, private keys, and the keystore across container recreation. Back it up securely. Review the persisted configuration against the target image's defaults before upgrading the image, because Docker does not refresh files in a populated volume.
 
 
 ## References

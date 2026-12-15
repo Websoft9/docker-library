@@ -1,22 +1,5 @@
 {
   "name": "superset",
-  "access": [
-    {
-      "id": "web",
-      "service": "superset",
-      "port": 8088,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Superset",
   "release": true,
   "upstream": {
@@ -37,17 +20,83 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "8",
-    "disk": "3"
+    "cpu": 2,
+    "memory": 8,
+    "disk": 3
   },
-  "database": [
-    {
-      "id": "postgres",
+  "services": {
+    "superset": {
+      "scope": "public",
+      "purpose": "business-intelligence",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8088,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "literal",
+                    "value": "admin"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "SUPERSET_SECRET_KEY",
+          "generator": "base64"
+        },
+        {
+          "name": "ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    },
+    "superset-init": {
+      "scope": "internal",
+      "purpose": "platform-initialization",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "superset-worker": {
+      "scope": "internal",
+      "purpose": "background-job-processing",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "superset-worker-beat": {
+      "scope": "internal",
+      "purpose": "job-scheduling",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "db": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "db",
           "driver": "postgresql"
         },
         {
@@ -57,15 +106,30 @@
           ]
         }
       ],
-      "name": [
-        "${POSTGRES_DB}",
-        "${EXAMPLES_DB}",
-        "superset_cypress"
+      "databases": [
+        {
+          "source": "env",
+          "value": "POSTGRES_DB"
+        },
+        {
+          "source": "env",
+          "value": "EXAMPLES_DB"
+        },
+        {
+          "source": "literal",
+          "value": "superset_cypress"
+        }
       ],
       "users": [
         {
-          "user": "${POSTGRES_USER}",
-          "password": "${POSTGRES_PASSWORD}",
+          "user": {
+            "source": "env",
+            "value": "POSTGRES_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "POSTGRES_PASSWORD"
+          },
           "usage": [
             "application",
             "initialization",
@@ -73,55 +137,79 @@
           ]
         },
         {
-          "user": "${EXAMPLES_USER}",
-          "password": "${EXAMPLES_PASSWORD}",
+          "user": {
+            "source": "env",
+            "value": "EXAMPLES_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "EXAMPLES_PASSWORD"
+          },
           "usage": [
             "application"
           ]
         }
       ],
-      "datasource": {
-        "DATABASE_HOST": "${host}",
-        "DATABASE_PORT": "${port}",
-        "DATABASE_DB": "${name}",
-        "DATABASE_USER": "${users[*].user}",
-        "DATABASE_PASSWORD": "${users[*].password}",
-        "EXAMPLES_HOST": "${host}",
-        "EXAMPLES_PORT": "${port}",
-        "EXAMPLES_DB": "${name}",
-        "EXAMPLES_USER": "${users[*].user}",
-        "EXAMPLES_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "DATABASE_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "DATABASE_PORT",
+          "value": "{port}"
+        },
+        {
+          "name": "DATABASE_DB",
+          "value": "{database}"
+        },
+        {
+          "name": "DATABASE_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "DATABASE_PASSWORD",
+          "value": "{password}"
+        },
+        {
+          "name": "EXAMPLES_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "EXAMPLES_PORT",
+          "value": "{port}"
+        }
+      ]
     },
-    {
-      "id": "redis",
+    "redis": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "redis",
           "driver": "redis"
         }
       ],
-      "name": [
-        "0",
-        "1"
+      "databases": [
+        {
+          "source": "literal",
+          "value": "0"
+        },
+        {
+          "source": "literal",
+          "value": "1"
+        }
       ],
       "users": [],
-      "datasource": {
-        "REDIS_HOST": "${host}",
-        "REDIS_PORT": "${port}"
-      }
+      "bindings": [
+        {
+          "name": "REDIS_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "REDIS_PORT",
+          "value": "{port}"
+        }
+      ]
     }
-  ],
-  "credentials": {},
-  "env": {
-    "first_startup_only": [
-      "W9_LOGIN_PASSWORD",
-      "ADMIN_PASSWORD",
-      "SUPERSET_SECRET_KEY"
-    ],
-    "secrets": [
-      "SUPERSET_SECRET_KEY"
-    ]
   }
 }

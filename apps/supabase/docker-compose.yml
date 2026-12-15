@@ -1,7 +1,6 @@
 services:
   studio:
     image: supabase/studio:2026.09.07-sha-7996410
-    container_name: ${W9_ID}-studio
     restart: unless-stopped
     healthcheck:
       test:
@@ -44,7 +43,6 @@ services:
 
   api-gw:
     image: envoyproxy/envoy:v1.39.1
-    container_name: ${W9_ID}
     restart: unless-stopped
     networks:
       default:
@@ -81,7 +79,6 @@ services:
 
   auth:
     image: supabase/gotrue:v2.196.0
-    container_name: ${W9_ID}-auth
     restart: unless-stopped
     healthcheck:
       test:
@@ -132,7 +129,6 @@ services:
 
   rest:
     image: postgrest/postgrest:v14.17
-    container_name: ${W9_ID}-rest
     restart: unless-stopped
     depends_on:
       db:
@@ -158,7 +154,6 @@ services:
 
   realtime:
     image: supabase/realtime:v2.134.10
-    container_name: realtime-dev.supabase-realtime
     restart: unless-stopped
     depends_on:
       db:
@@ -195,7 +190,6 @@ services:
 
   storage:
     image: supabase/storage-api:v1.74.0
-    container_name: ${W9_ID}-storage
     restart: unless-stopped
     depends_on:
       db:
@@ -241,7 +235,6 @@ services:
 
   imgproxy:
     image: darthsim/imgproxy:v3.31.4
-    container_name: ${W9_ID}-imgproxy
     restart: unless-stopped
     volumes:
       - supabase_storage:/var/lib/storage
@@ -259,7 +252,6 @@ services:
 
   meta:
     image: supabase/postgres-meta:v0.99.0
-    container_name: ${W9_ID}-meta
     restart: unless-stopped
     depends_on:
       db:
@@ -275,7 +267,6 @@ services:
 
   functions:
     image: supabase/edge-runtime:v1.76.2
-    container_name: ${W9_ID}-functions
     restart: unless-stopped
     volumes:
       - ./src/functions:/home/deno/functions:ro
@@ -301,8 +292,7 @@ services:
     command: ["start", "--main-service", "/home/deno/functions/main"]
 
   db:
-    image: supabase/postgres:${W9_DB_VERSION}
-    container_name: ${W9_ID}-db
+    image: supabase/postgres:17.6.1.136
     restart: unless-stopped
     volumes:
       - ./src/db/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
@@ -340,7 +330,6 @@ services:
 
   supavisor:
     image: supabase/supavisor:2.9.12
-    container_name: ${W9_ID}-pooler
     restart: unless-stopped
     volumes:
       - ./src/pooler/pooler.exs:/etc/pooler/pooler.exs:ro
@@ -390,7 +379,7 @@ services:
 
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true
 
 volumes:

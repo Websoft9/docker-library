@@ -1,22 +1,5 @@
 {
   "name": "onlyofficedocs",
-  "access": [
-    {
-      "id": "api",
-      "service": "onlyofficedocs",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "ONLYOFFICE Docs",
   "release": true,
   "edition": [
@@ -29,9 +12,9 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "2"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 2
   },
   "upstream": {
     "image": "https://hub.docker.com/r/onlyoffice/documentserver",
@@ -45,9 +28,44 @@
       "https://github.com/ONLYOFFICE/Docker-DocumentServer"
     ]
   },
-  "env": {
-    "secrets": [
-      "W9_LOGIN_JWT_SECRET"
-    ]
+  "services": {
+    "onlyofficedocs": {
+      "scope": "public",
+      "purpose": "document-editing",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "api-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "token",
+                  "token": {
+                    "source": "env",
+                    "value": "JWT_SECRET"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "JWT_SECRET",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }

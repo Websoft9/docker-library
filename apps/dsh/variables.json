@@ -1,25 +1,5 @@
 {
   "name": "dsh",
-  "access": [
-    {
-      "id": "web",
-      "service": "dsh",
-      "port": 3080,
-      "public": true,
-      "host": [
-        "DSH_TRUSTED_HOSTS"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "DeepSeek Harness",
   "release": true,
   "upstream": {
@@ -31,6 +11,11 @@
       "https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/master/SAFETY.md"
     ]
   },
+  "requirements": {
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
+  },
   "edition": [
     {
       "dist": "community",
@@ -40,25 +25,52 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
-  },
-  "credentials": {
-    "token": {
-      "source": "container-log",
-      "match": "regex",
-      "pattern": "dsh web: http://127\\.0\\.0\\.1:3081/\\?token=([^\\s]+)",
-      "group": 1
+  "services": {
+    "dsh": {
+      "scope": "public",
+      "purpose": "shell-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 3080,
+          "usage": "web-access",
+          "public": true,
+          "bindings": [
+            {
+              "name": "DSH_TRUSTED_HOSTS",
+              "value": "{host}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "token",
+                  "token": {
+                    "source": "log",
+                    "value": "dsh web: http://127\\.0\\.0\\.1:3081/\\?token=([^\\s]+)"
+                  },
+                  "note": "Read the one-time access token from the container logs after first start, then enter it or append ?token=<token>."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "parameters": [
+        {
+          "name": "DEEPSEEK_API_KEY",
+          "required": false
+        }
+      ],
+      "note": "No bundled database is required. DeepSeek Harness stores sessions, attachments, and local state in the dsh_home volume mounted at /var/lib/dsh."
     }
-  },
-  "env": {
-    "first_startup_only": []
-  },
-  "help": {
-    "db": "No bundled database is required. DeepSeek Harness stores sessions, attachments, and local state in the dsh_home volume mounted at /var/lib/dsh. The dsh_workspace volume mounted at /workspace is the default project area exposed to the Web UI.",
-    "init": "Read the one-time access token from the container logs (`docker logs <container>`) after the first start.",
-    "login": "Open the site and enter the token when prompted, or append it to the URL as `?token=<token>`."
   }
 }

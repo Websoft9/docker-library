@@ -1,7 +1,6 @@
 services:
   mlflow:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: ghcr.io/mlflow/mlflow:v3.17.1
     working_dir: /workspaces/mlflow
     command: ["sh", "-c", "mlflow server --host 0.0.0.0 --port 5000"]
     env_file: .env
@@ -12,8 +11,3 @@ services:
 
 volumes:
   mlflow_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

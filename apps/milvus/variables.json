@@ -1,36 +1,5 @@
 {
   "name": "milvus",
-  "access": [
-    {
-      "id": "db",
-      "service": "standalone",
-      "port": 19530,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "grpc"
-        }
-      ]
-    },
-    {
-      "id": "metrics",
-      "service": "standalone",
-      "port": 9091,
-      "public": false,
-      "endpoints": [
-        {
-          "roles": [
-            "metrics"
-          ],
-          "scheme": "http",
-          "path": "/metrics"
-        }
-      ]
-    }
-  ],
   "trademark": "Milvus",
   "release": true,
   "upstream": {
@@ -54,8 +23,71 @@
     }
   ],
   "requirements": {
-    "cpu": "8",
-    "memory": "32",
-    "disk": "4"
+    "cpu": 8,
+    "memory": 32,
+    "disk": 4
+  },
+  "services": {
+    "standalone": {
+      "scope": "public",
+      "purpose": "vector-database",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "bindings": [
+        {
+          "name": "ETCD_ENDPOINTS",
+          "value": "{service.etcd}:2379"
+        },
+        {
+          "name": "MINIO_ADDRESS",
+          "value": "{service.minio}:9000"
+        }
+      ],
+      "ports": [
+        {
+          "port": 19530,
+          "usage": "database-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "grpc"
+            }
+          ]
+        },
+        {
+          "port": 9091,
+          "usage": "metrics",
+          "public": false,
+          "endpoints": [
+            {
+              "roles": [
+                "metrics"
+              ],
+              "scheme": "http",
+              "path": "/metrics"
+            }
+          ]
+        }
+      ]
+    },
+    "milvus-volume-init": {
+      "scope": "internal",
+      "purpose": "filesystem-permissions",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "etcd": {
+      "scope": "internal",
+      "purpose": "metadata-storage"
+    },
+    "minio": {
+      "scope": "internal",
+      "purpose": "object-storage"
+    }
   }
 }

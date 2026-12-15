@@ -1,36 +1,5 @@
 {
   "name": "weaviate",
-  "access": [
-    {
-      "id": "db",
-      "service": "weaviate",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    },
-    {
-      "id": "grpc",
-      "service": "weaviate",
-      "port": 50051,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "grpc"
-        }
-      ]
-    }
-  ],
   "trademark": "Weaviate",
   "release": false,
   "edition": [
@@ -43,9 +12,47 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
+  },
+  "services": {
+    "weaviate": {
+      "scope": "public",
+      "purpose": "vector-database",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "database-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        },
+        {
+          "port": 50051,
+          "usage": "database-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "grpc"
+            }
+          ]
+        }
+      ]
+    }
   },
   "upstream": {
     "image": "https://hub.docker.com/r/semitechnologies/weaviate",

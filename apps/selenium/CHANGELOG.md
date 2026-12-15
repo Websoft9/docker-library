@@ -2,7 +2,7 @@
 
 ## 2026-11-20
 
-- Set the `novnc` port group (`7900`) to `public: false` per `docs/app-access-spec.md` section 4.2, so the Grid endpoint remains the only default-published port. The upstream compose port mappings are left unchanged.
+- Set the `novnc` port group (`7900`) to `public: false` per the V3 minimum-exposure policy in `docs/app-package-redesign-spec.md`, so the Grid endpoint remains the only default-published port. The upstream compose port mappings are left unchanged.
 
 ## 2026-11-17
 

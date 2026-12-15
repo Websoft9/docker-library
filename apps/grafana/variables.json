@@ -1,22 +1,5 @@
 {
   "name": "grafana",
-  "access": [
-    {
-      "id": "web",
-      "service": "grafana",
-      "port": 3000,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Grafana",
   "release": true,
   "upstream": {
@@ -32,8 +15,61 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "2"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 2
+  },
+  "services": {
+    "grafana": {
+      "scope": "public",
+      "purpose": "observability-visualization",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 3000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "GF_SECURITY_ADMIN_USER"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "GF_SECURITY_ADMIN_PASSWORD"
+                  },
+                  "note": "These values initialize the admin account on first startup only."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "GF_SECURITY_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    },
+    "loki": {
+      "scope": "internal",
+      "purpose": "log-aggregation"
+    },
+    "promtail": {
+      "scope": "internal",
+      "purpose": "log-collection"
+    }
   }
 }

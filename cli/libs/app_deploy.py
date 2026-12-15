@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import tempfile
 from collections.abc import Callable
@@ -12,11 +13,13 @@ from urllib.parse import urlsplit
 
 import yaml
 
-from libs import remote
+from libs import remote, services
 from libs import app_build
 from libs.access import UNMANAGED_PORTS_KEY, URL_SCHEMES, VARIABLE_RE
+from libs.docker_project import has_project_resources
 from libs.metadata import app_dir
 from libs.repo import repo_path
+from libs.services import service_profile_enabled
 
 
 ProgressWriter = Callable[[str], None]
@@ -109,10 +112,13 @@ def _compose_services(target: Path) -> dict:
 def _pull_services(app_name: str, target: Path) -> list[str]:
     """Services whose images must be pulled (not built locally/remotely)."""
     services = _compose_services(target)
+    env = _env_map(target / ".env")
     local_build_refs = set(app_build.build_image_refs(app_name))
     pull = []
     for name, service in services.items():
         if not isinstance(service, dict) or not isinstance(service.get("image"), str):
+            continue
+        if not service_profile_enabled(service, env):
             continue
         image = service["image"]
         resolved = app_build.resolve_image(app_name, image)
@@ -157,7 +163,7 @@ def _compose_port_bindings(target: Path, env_map: dict[str, str]) -> list[dict]:
     compose = yaml.safe_load(compose_path.read_text(encoding="utf-8")) or {}
     rows: list[dict] = []
     for service_name, service in (compose.get("services") or {}).items():
-        if not isinstance(service, dict) or service.get("profiles"):
+        if not isinstance(service, dict) or not service_profile_enabled(service, env_map):
             continue
         unmanaged = service.get(UNMANAGED_PORTS_KEY) or {}
         for entry in service.get("ports", []) or []:
@@ -297,6 +303,44 @@ def _access_groups(target: Path, env_map: dict[str, str]) -> list[dict] | None:
         return []
     if not isinstance(variables, dict):
         return []
+    if isinstance(variables.get("services"), dict):
+        v3_groups: list[dict] = []
+        for svc_name, svc_spec in variables["services"].items():
+            if not isinstance(svc_spec, dict):
+                continue
+            for p_item in svc_spec.get("ports") or []:
+                if not isinstance(p_item, dict):
+                    continue
+                port = p_item.get("port")
+                if isinstance(port, str):
+                    ref = VARIABLE_RE.fullmatch(port)
+                    raw = env_map.get(ref.group(1)) if ref else None
+                    port = int(raw) if raw and raw.isdigit() else None
+                if not (isinstance(port, int) and not isinstance(port, bool)):
+                    continue
+                root_urls, hosts, mapped_ports = [], [], []
+                for b in p_item.get("bindings") or []:
+                    bval = b.get("value", "")
+                    bname = b.get("name", "")
+                    if not bname:
+                        continue
+                    if "{url}" in bval:
+                        root_urls.append(bname)
+                    elif "{host}" in bval:
+                        hosts.append(bname)
+                    elif bval == "{port}":
+                        mapped_ports.append(bname)
+                v3_groups.append({
+                    "service": svc_name,
+                    "resolved_port": port,
+                    "protocol": (p_item.get("protocol") or "tcp").lower(),
+                    "public": p_item.get("public", True),
+                    "rootUrl": root_urls,
+                    "host": hosts,
+                    "mappedPort": mapped_ports,
+                    "endpoints": p_item.get("endpoints") or [],
+                })
+        return v3_groups
     if not isinstance(variables.get("access"), list):
         return None
     groups = [group for group in variables["access"] if isinstance(group, dict)]
@@ -641,12 +685,22 @@ def deploy(
     pull_policy: str = "always",
     progress: ProgressWriter | None = None,
     verbose: bool = False,
+    instance_id: str | None = None,
+    dist: str | None = None,
 ) -> dict:
     source = app_dir(app_name)
     if not source:
         raise FileNotFoundError(app_name)
     if pull_policy not in PULL_POLICIES:
         raise ValueError(f"invalid pull policy: {pull_policy}; expected one of {sorted(PULL_POLICIES)}")
+    if instance_id is not None:
+        return _deploy_instance(source, app_name, instance_id, version=version, down=down, auto_port=auto_port,
+                                pull_policy=pull_policy, target=target, ssh_host=ssh_host, ssh_user=ssh_user,
+                                ssh_secret_path=ssh_secret_path, deploy_root=deploy_root, progress=progress, verbose=verbose, dist=dist)
+    if dist is not None or not (source / "docker-compose.yml").is_file():
+        raise ValueError("Distribution packages require --instance-id; use Compose directly from the selected package directory otherwise")
+    if version and not W9_VERSION_RE.search((source / ".env").read_text(encoding="utf-8")):
+        raise ValueError("app-deploy --version requires a legacy W9_VERSION; deploy the fixed Compose tag for V3 packages")
 
     mode = _target_mode(target, ssh_host)
     action = "down -v" if down else "up -d"
@@ -803,7 +857,7 @@ def deploy(
             ps_step = step + 4
         else:
             _announce(progress, step + 2, total, "starting application")
-            result = _run_remote(host, user, secret_path, _remote_compose_script(app_target, "up -d"), progress=progress, verbose=verbose)
+            result = _run_remote(host, user, secret_path, _remote_compose_script(app_target, _compose_up_action(pull_policy)), progress=progress, verbose=verbose)
             ps_step = step + 3
     else:
         _announce(progress, step + 1, total, "stopping application")
@@ -829,3 +883,143 @@ def deploy(
         "base_url": base_url,
         "ps": ps.stdout.strip(),
     }
+
+
+def _deploy_instance(
+    source: Path, app_name: str, instance_id: str, *, version: str | None, down: bool, auto_port: bool,
+    pull_policy: str, target: str | None, ssh_host: str | None, ssh_user: str | None,
+    ssh_secret_path: str | None, deploy_root: str | None, progress: ProgressWriter | None, verbose: bool, dist: str | None,
+) -> dict:
+    project = f"v3-{app_name}-{instance_id}"
+    if not services.INSTANCE_ID_RE.fullmatch(instance_id) or not services.INSTANCE_ID_RE.fullmatch(project) or len(project) > 63:
+        raise ValueError("Invalid --instance-id: use lowercase letters, numbers and hyphens; full project name must fit 63 characters")
+    mode = _target_mode(target, ssh_host)
+    marker = ".libs-instance.json"
+    if mode == "local":
+        destination = repo_path("build", "v3-instances", project)
+        if destination.is_symlink() or (destination.exists() and not (destination / marker).is_file()):
+            raise ValueError(f"Refusing to use an unmanaged or incomplete instance: {destination}")
+        saved = (destination / marker).read_text(encoding="utf-8") if destination.exists() else ""
+
+        def install(staged: Path, state: str) -> None:
+            destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            destination.mkdir(mode=0o700)
+            shutil.copytree(staged, destination, symlinks=True, dirs_exist_ok=True)
+            (destination / marker).write_text(state, encoding="utf-8")
+
+        def docker(command: list[str]) -> subprocess.CompletedProcess:
+            return _run(command, progress=progress, verbose=verbose)
+
+        host = None
+    else:
+        host = remote.ssh_host(ssh_host)
+        if not host:
+            raise FileNotFoundError("missing SSH host; pass --ssh-host or set SSH_HOST in .secrets/remote.env")
+        user = remote.ssh_user(ssh_user)
+        secret_path = remote.resolve_secret_path(ssh_secret_path)
+        if not secret_path.exists():
+            raise FileNotFoundError(f"SSH secret not found: {secret_path}")
+        parent = f"{remote.deploy_root(deploy_root).rstrip('/')}/v3-instances"
+        destination = Path(parent) / project
+        quoted = shlex.quote(str(destination))
+        quoted_marker = shlex.quote(str(destination / marker))
+
+        def run_remote(script: str) -> subprocess.CompletedProcess:
+            return _run_remote(host, user, secret_path, script, progress=progress, verbose=verbose)
+
+        inspection = run_remote(f"if test -L {quoted}; then exit 3; elif test -e {quoted}; then cat {quoted_marker}; fi")
+        if inspection.returncode:
+            raise RuntimeError(f"Cannot inspect instance on the remote host; will not overwrite {destination}")
+        saved = inspection.stdout.strip()
+
+        def install(staged: Path, state: str) -> None:
+            checked(run_remote(f"umask 077; mkdir -p {shlex.quote(parent)} && mkdir {quoted}"), "reserve instance directory")
+            copy = remote.scp_base(host, user, secret_path) + ["-pr", str(staged), f"{user}@{host}:{parent}/"]
+            checked(_run(copy, progress=progress, verbose=verbose), "copy instance")
+            checked(run_remote(f"umask 077; printf %s {shlex.quote(state)} > {quoted_marker}"), "record instance")
+
+        def docker(command: list[str]) -> subprocess.CompletedProcess:
+            return run_remote(shlex.join(command))
+
+    def checked(result: subprocess.CompletedProcess, action: str) -> str:
+        if result.returncode:
+            raise RuntimeError(f"V3 instance {project}: {action} failed (exit {result.returncode})")
+        return result.stdout.strip()
+
+    def compose(*args: str) -> str:
+        command = _local_compose_args(destination) + ["--project-name", project, *args]
+        return checked(docker(command), args[0])
+
+    if saved:
+        state = json.loads(saved)
+        if state.get("app") != app_name or state.get("instance_id") != instance_id:
+            raise ValueError(f"Refusing to use an instance owned by a different app or ID: {destination}")
+        if dist is not None and dist != state.get("dist"):
+            raise ValueError("An existing instance keeps its distribution; use a new instance ID to select another distribution")
+        if version and version != state["version"]:
+            raise ValueError("An existing instance keeps its rendered version; use a new instance ID to select another version")
+    else:
+        if down:
+            raise FileNotFoundError(f"No saved V3 instance: {project}")
+        from libs.package_layout import require_instance_version, resolve_package
+        from libs.package_checks import package_revision
+
+        root = source
+        source = resolve_package(root, dist)
+        if not services.is_services_variables(json.loads((source / "variables.json").read_text(encoding="utf-8"))):
+            raise ValueError("--instance-id requires a V3 application package")
+        require_instance_version(source, version)
+        revision = package_revision(source)
+        if not revision:
+            raise ValueError("Cannot record the source package revision for this instance")
+        selected_dist = source.name if source != root else dist
+        if has_project_resources(project, lambda command: checked(docker(command), "inspect existing project")):
+            raise ValueError(f"Refusing to adopt unmanaged Docker resources for {project}")
+        if progress:
+            progress(f"Rendering new V3 instance {project}")
+        with tempfile.TemporaryDirectory(prefix="libs-v3-") as temporary:
+            staged = Path(temporary) / project
+            rendered = services.stage_instance(source, staged, instance_id=project, version=version, host_ip=host or "localhost")
+            if any(volume and (volume.get("name") or volume.get("external") or volume.get("driver_opts"))
+                   for volume in (rendered["compose"].get("volumes") or {}).values()):
+                raise ValueError("V3 instance deployment requires project-local named volumes without driver options")
+            env = rendered["env_map"]
+            summary = {}
+            bindings = _compose_port_bindings(staged, env) if auto_port else []
+            if bindings:
+                occupied = _occupied_ports_local() if mode == "local" else _occupied_ports_remote(host, user, secret_path)
+                reserved = occupied | {row["published"] for row in bindings}
+                ports = {}
+                for row in bindings:
+                    if row["published"] not in occupied or row["unmanaged"]:
+                        continue
+                    key = (row["service"], row["target"], row["protocol"])
+                    if key not in ports:
+                        ports[key] = _pick_free_port(reserved, row["published"])
+                        reserved.add(ports[key])
+                        summary[f"{key[0]}:{key[1]}/{key[2]}"] = str(ports[key])
+                if ports:
+                    rendered = services.render_instance(source, instance_id=project, version=version, host_ip=host or "localhost",
+                                                        existing_secrets=rendered["secrets"], port_overrides=ports,
+                                                        network_name=None, output_dir=staged)
+            state = {"app": app_name, "instance_id": instance_id, "version": rendered["version"],
+                     "base_url": _base_url(staged, rendered["env_map"], {}, host),
+                     "port_overrides": summary, "package_revision": revision}
+            if selected_dist is not None:
+                state["dist"] = selected_dist
+            if package_revision(source) != revision:
+                raise ValueError("Source package changed during instance staging; retry")
+            staged.chmod(0o700)
+            install(staged, json.dumps(state))
+
+    if progress:
+        progress(f"Validating V3 instance {project}")
+    compose("config", "--quiet")
+    if down:
+        compose("down")
+    else:
+        if pull_policy != "never":
+            compose("pull", "--ignore-buildable", "--policy", pull_policy)
+        compose(*_compose_up_action(pull_policy).split())
+    return {**state, "target": mode, "app_target": str(destination),
+            "action": "down" if down else "up -d", "pull_policy": pull_policy, "ps": compose("ps")}

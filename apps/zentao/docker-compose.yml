@@ -1,9 +1,6 @@
-version: '3.8'
-
 services:
   zentao:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: easysoft/zentao:22.6
     ports:
       - "9001:80" # Web Console
     volumes:
@@ -13,8 +10,7 @@ services:
     restart: unless-stopped
 
   mysql:
-    image: mysql:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mysql
+    image: mysql:5.7
     restart: unless-stopped
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     env_file:
@@ -23,12 +19,7 @@ services:
       - mysql_data:/var/lib/mysql
     environment:
       MYSQL_DATABASE: zentao
-      MYSQL_ROOT_PASSWORD: ${W9_POWER_PASSWORD}
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
 
 volumes:
   zentao:

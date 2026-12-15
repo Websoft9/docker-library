@@ -1,22 +1,5 @@
 {
   "name": "nopcommerce",
-  "access": [
-    {
-      "id": "web",
-      "service": "nopcommerce",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "NopCommerce",
   "release": true,
   "edition": [
@@ -28,23 +11,6 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
-  },
-  "database": [
-    {
-      "id": "mysql",
-      "providers": [
-        {
-          "type": "internal",
-          "service": "mysql",
-          "driver": "mysql"
-        }
-      ]
-    }
-  ],
   "upstream": {
     "image": "https://hub.docker.com/r/nopcommerceteam/nopcommerce",
     "releases": "https://github.com/nopSolutions/nopCommerce/releases",
@@ -52,5 +18,44 @@
       "https://github.com/nopSolutions/nopCommerce/releases/tag/release-4.90.8",
       "https://www.nopcommerce.com/release-notes"
     ]
+  },
+  "requirements": {
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
+  },
+  "services": {
+    "nopcommerce": {
+      "scope": "public",
+      "purpose": "ecommerce",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    },
+    "mysql": {
+      "scope": "internal",
+      "providers": [
+        {
+          "type": "internal",
+          "driver": "mysql"
+        }
+      ]
+    }
   }
 }

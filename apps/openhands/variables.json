@@ -1,22 +1,5 @@
 {
   "name": "openhands",
-  "access": [
-    {
-      "id": "web",
-      "service": "app",
-      "port": 8000,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "OpenHands",
   "release": true,
   "upstream": {
@@ -37,23 +20,53 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
   },
-  "env": {
-    "secrets": [
-      "LOCAL_BACKEND_API_KEY",
-      "OH_SECRET_KEY"
-    ]
-  },
-  "credentials": {
-    "token": {
-      "source": "container-env",
-      "name": "LOCAL_BACKEND_API_KEY"
+  "services": {
+    "app": {
+      "scope": "public",
+      "purpose": "software-development-agent",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "token",
+                  "token": {
+                    "source": "env",
+                    "value": "LOCAL_BACKEND_API_KEY"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "note": "Open the site and enter the access token on the API key login screen. The token is the `LOCAL_BACKEND_API_KEY` value.",
+      "secrets": [
+        {
+          "name": "LOCAL_BACKEND_API_KEY",
+          "generator": "secretKey"
+        },
+        {
+          "name": "OH_SECRET_KEY",
+          "generator": "secretKey"
+        }
+      ]
     }
-  },
-  "help": {
-    "login": "Open the site and enter the access token on the API key login screen. The token is the `LOCAL_BACKEND_API_KEY` value."
   }
 }

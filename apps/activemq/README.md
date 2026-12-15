@@ -19,7 +19,7 @@
 ### Change Password
 
 1. In the [Websoft9](https://www.websoft9.com) console, open the ActiveMQ app's **Compose** tab.
-2. Update `W9_LOGIN_PASSWORD` in `.env` and save.
+2. Update `ACTIVEMQ_WEB_PASSWORD` in `.env` and save.
 3. Rebuild the app.
 <!-- W9_GUIDE_END -->
 

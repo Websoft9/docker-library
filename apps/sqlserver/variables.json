@@ -1,21 +1,5 @@
 {
   "name": "sqlserver",
-  "access": [
-    {
-      "id": "db",
-      "service": "sqlserver",
-      "port": 1433,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "mssql"
-        }
-      ]
-    }
-  ],
   "trademark": "SQL Server",
   "release": true,
   "edition": [
@@ -27,11 +11,6 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "2"
-  },
   "upstream": {
     "image": "https://mcr.microsoft.com/mssql/server",
     "docs": [
@@ -40,9 +19,54 @@
       "https://mcr.microsoft.com/product/mssql/server/tags"
     ]
   },
-  "env": {
-    "first_startup_only": [
-      "MSSQL_SA_PASSWORD"
-    ]
+  "requirements": {
+    "cpu": 2,
+    "memory": 4,
+    "disk": 2
+  },
+  "services": {
+    "sqlserver": {
+      "scope": "public",
+      "purpose": "relational-database",
+      "image": {
+        "tagFrom": "edition",
+        "template": "{version}-latest"
+      },
+      "ports": [
+        {
+          "port": 1433,
+          "usage": "database-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "mssql",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "literal",
+                    "value": "sa"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "MSSQL_SA_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "MSSQL_SA_PASSWORD",
+          "generator": "password",
+          "prefix": "Aa1!"
+        }
+      ]
+    }
   }
 }

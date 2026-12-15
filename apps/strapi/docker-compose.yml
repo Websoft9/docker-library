@@ -1,13 +1,13 @@
 services:
   strapi:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: websoft9dev/strapi:5.66.0
     restart: unless-stopped
     env_file:
       - .env
     ports:
       - "9001:1337" # Web Console
     volumes:
+      - ./src/index.js:/opt/app/src/index.js:ro
       - strapi_data:/opt/app/.tmp
       - strapi_uploads:/opt/app/public/uploads
     healthcheck:
@@ -19,7 +19,7 @@ services:
 
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true
 
 volumes:

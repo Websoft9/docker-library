@@ -1,37 +1,5 @@
 {
   "name": "vespa",
-  "access": [
-    {
-      "id": "api",
-      "service": "vespa",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    },
-    {
-      "id": "deployment",
-      "service": "vespa",
-      "port": 19071,
-      "public": false,
-      "endpoints": [
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/application/v2/"
-        }
-      ]
-    }
-  ],
   "trademark": "Vespa",
   "release": true,
   "edition": [
@@ -44,9 +12,48 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "8",
-    "disk": "5"
+    "cpu": 2,
+    "memory": 8,
+    "disk": 5
+  },
+  "services": {
+    "vespa": {
+      "scope": "public",
+      "purpose": "search",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "api-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        },
+        {
+          "port": 19071,
+          "usage": "api-access",
+          "public": false,
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/application/v2/"
+            }
+          ]
+        }
+      ]
+    }
   },
   "upstream": {
     "image": "https://hub.docker.com/r/vespaengine/vespa",

@@ -1,21 +1,20 @@
 # New App Checklist
 
 - [ ] Confirm required access is present; missing declarations block validation/publishing, and empty entries must be justified rather than used for unknown facts
-- [ ] Replace scaffold access assumptions with verified access declarations per `docs/app-access-spec.md`; run `libs app-check --app <app> --gate access` and confirm empty vs unknown
+- [ ] Replace scaffold access assumptions with verified V3 port groups per `docs/app-package-redesign-spec.md`; run `libs app-check --app <app> --gate access` and confirm no-entry before omitting groups
 - [ ] Load CLI venv (`make install` if `.venv/` missing), run `.venv/bin/libs list --include-archived --json`
 - [ ] If `<app>` is in the full list (active/archived/internal), report its status, scope, cadence, update_policy and stop (re-input name or terminate)
 - [ ] Read the issue prose, extract name, trademark, and at least one official reference URL
-- [ ] Read official docs, image references, repository rules, `docs/w9-env-spec.md`, and `metadata/templates/new-app/`
+- [ ] Read official docs, image references, `docs/app-package-redesign-spec.md`, and `metadata/templates/new-app/`
 - [ ] Scaffold via `.venv/bin/libs app-new --name ... --trademark ... [--version <x.x> --repo <image> --docs-* ... --upstream-releases <url> --upstream-compose <url> --upstream-env <url>]`; it refuses duplicates and runs the quality gates; omitted version/repo become TODO placeholders
 - [ ] Fill any missing upstream fields in `variables.json` after research confirms what is applicable; omit fields that are not applicable
 - [ ] Fill compose design, upstream metadata, DB version, and i18n keys beyond the skeleton
-- [ ] Declare verified `database[]` components per `docs/app-database-connection-spec.md`; omit when not applicable; run `libs app-check --app <app> --gate database-metadata`
+- [ ] Declare verified database providers and bindings on their owning V3 services; run `libs app-check --app <app> --gate database-metadata`
 - [ ] Use braced `${VAR}` form for all environment variable references in `.env`, `docker-compose.yml`, and config templates
-- [ ] Decide env groups: enable password group (DB/login apps) and web group (web apps); delete unused groups
-- [ ] Apply `docs/w9-env-spec.md` decision rules for `W9_LOGIN*` and dependency helpers, and `docs/app-access-spec.md` for the access port-group array; never add `W9_*_PORT_SET`, `W9_HTTP_PORT`, `W9_HTTPS_PORT`, `W9_URL`, `W9_URL_REPLACE` or `W9_ADMIN_PATH`
-- [ ] Set each group's `public` per `docs/app-access-spec.md` section 4.2 (install must stay minimal): `true` only for the main UI, the product's own service port, or a core port needed immediately; `false` for receiver/collection ports, ports needing in-app setup, internal/cluster ports, `metrics` and secondary entries. Keep the upstream compose `ports` mappings unchanged; `public` is a deployment policy, not a compose edit
+- [ ] Bind native address and port variables in `services.<service>.ports[].bindings`; do not add legacy port or URL aliases
+- [ ] Set each group's `public` per the V3 least-exposure defaults; keep the upstream Compose mappings unchanged for policy-only changes
 - [ ] Fill `.env` "image environment variables" section: single Docs URL, used vars, up to 5 unused vars commented out
-- [ ] Declare pre-startup internal secrets in `variables.json` `env.secrets` (plain `"KEY"` or a single-key object selecting `base64`, `fernet`, or `jwt:<SECRET_KEY>`) per `docs/app-secret-spec.md`; verify lengths/encodings against upstream references, confirm Websoft9 generator support, and run `.venv/bin/libs app-check --app <app> --gate secrets`
+- [ ] Declare applicable `services.<service>.secrets[]` with explicit `name` and `generator`; verify upstream format constraints and run `.venv/bin/libs app-check --app <app> --gate secrets`
 - [ ] Write `CHANGELOG.md` with the pure-date heading `## YYYY-MM-DD` for the initial change batch
 - [ ] Author `apps/<app>/tests/cases.yml` per `docs/app-tests.md` (built-in checks plus the minimum app-specific cases)
 - [ ] Preflight registry/docs reachability and target port availability with short timeouts

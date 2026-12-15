@@ -32,7 +32,18 @@ Configuration is declared in `src/config.yml`, mounted to `/etc/influxdb2/config
 
 InfluxDB 2.8 introduced hashed API tokens and a BoltDB schema upgrade. Upgrading from 2.7 or earlier is supported, but downgrading back below 2.8 erases all API tokens, so keep backups before moving an existing instance.
 
-InfluxDB 3 Core is a manual Compose variant, not an App Store version: run `docker compose -f docker-compose.3-core.yml up -d` from this directory. It serves the HTTP API on port `8181`, uses a separate Compose volume, and has no built-in UI. The App Store package uses the InfluxDB 2.x UI and API on `8086`. Do not switch an existing 2.x instance to 3 Core by replacing only its image tag.
+InfluxDB 3 Core ships a complete, standalone Compose configuration in `versions/3-core/`, with its own `.env`. Run the following from the app directory:
+
+```bash
+cd versions/3-core
+docker compose -p influxdb3 up -d
+```
+
+3 Core serves the HTTP API on `8181` and has no built-in UI. The root `services` describe the default `2.9` package, and `3-core` declares its own map in `versionServices` with a complete Compose and `.env` under `versions/3-core/`. A consumer must resolve declarations by the selected version before resolving access; one that reads only the root `services` would publish port `8086` and must not install `3-core`.
+
+Do not switch an existing 2.x instance to 3 Core by changing its image tag, and do not reuse a 2.x data volume for it. For an existing 3 Core deployment, reuse its original Compose project name to keep the existing data volume.
+
+Verified with Docker 29.1.3 and Compose 2.40.3 on Ubuntu 26.04: the container reached healthy, `/health` returned `200`, line-protocol writes and SQL queries succeeded after creating an admin token, and the data remained queryable after recreating the container with the same volume. The App Store `2.9` edition was not re-validated in that run.
 <!-- W9_NOTE_END -->
 
 Apps run as containers; rebuild after any configuration change.

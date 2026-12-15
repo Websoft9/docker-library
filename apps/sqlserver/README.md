@@ -17,7 +17,7 @@
 
 ### Change Password
 
-`MSSQL_SA_PASSWORD` is only applied when SQL Server initializes a new data directory. If you deploy with an existing `mssql_data` volume, changing `W9_LOGIN_PASSWORD` in `.env` does not rotate the `sa` password inside SQL Server.
+`MSSQL_SA_PASSWORD` is only applied when SQL Server initializes a new data directory. Changing it in `.env` does not rotate the `sa` password on an existing `mssql_data` volume.
 
 To rotate the password on a running container, execute:
 

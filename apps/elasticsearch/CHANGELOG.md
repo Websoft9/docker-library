@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-07
+
+- Persist Elasticsearch configuration and generated TLS material across container recreation without changing the data volume. Older containers need to migrate their existing configuration before recreation.
+
+## 2026-12-04
+
+- Migrated to service-centric metadata and use `ELASTIC_PASSWORD` for initial authentication without changing the image, data volume, or kernel setup helper.
+
 ## 2026-11-17
 
 - Migrated `access` to the V2 port-group array and removed deprecated `W9_*` port/URL aliases in `.env` and `docker-compose.yml`.

@@ -164,6 +164,18 @@ def access_metadata(target: Path) -> dict:
             raise ValueError("Expected object")
     except (OSError, ValueError):
         return {**result, "ok": False, "status": "invalid", "errors": ["variables.json: invalid object"]}
+    if "services" in variables:
+        from libs.services import validate_services_app
+
+        svc_res = validate_services_app(target)
+        return {
+            "ok": svc_res["ok"],
+            "status": "ok" if svc_res["ok"] else "invalid",
+            "errors": svc_res["errors"],
+            "warnings": svc_res["warnings"],
+            "migration": [],
+            "entries": svc_res["access_entries"],
+        }
     declaration = variables.get("access")
     errors = result["errors"]
     warnings = result["warnings"]

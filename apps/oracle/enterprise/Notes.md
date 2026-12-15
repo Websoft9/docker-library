@@ -1,0 +1,7 @@
+# Oracle Database Enterprise Edition Notes
+
+Oracle documents 4 GB of memory and 25 GB of disk for the 26ai Enterprise image. The authenticated registry returned the same Linux AMD64 manifest for `23.26.1.0` and `latest` during validation; this package pins `23.26.1.0`. The package declares 1 vCPU as its baseline; Oracle does not specify a CPU minimum in the image documentation. Oracle warns that base images may lack fixes included in later Release Updates.
+
+The [Oracle GitHub build directories](https://github.com/oracle/docker-images/tree/main/OracleDatabase/SingleInstance/dockerfiles) are used for version discovery, not proof of registry tags or platform availability. The [Enterprise repository](https://container-registry.oracle.com/ords/ocr/ba/database/enterprise) requires accepting its license terms and authenticating to pull the image.
+
+The filtered Enterprise package was tested on Linux AMD64 with 1 vCPU and 4 GiB of memory: fresh initialization completed in about 14 minutes, and an authenticated SQL*Net session read committed data back after container recreation. The 26ai image does not configure Enterprise Manager Express (port 5500), so this package publishes only the SQL*Net endpoint. Do not share data volumes with the XE package.

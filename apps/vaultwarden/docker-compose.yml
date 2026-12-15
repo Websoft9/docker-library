@@ -1,7 +1,6 @@
 services:
   vaultwarden:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: vaultwarden/server:1.37.3
     restart: unless-stopped
     ports:
       - "9001:80" # Web vault and API
@@ -16,23 +15,17 @@ services:
       retries: 3
       start_period: 30s
   mariadb:
-    image: mariadb:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mariadb
+    image: mariadb:11.4
     restart: unless-stopped
     volumes:
       - mariadb_vol:/var/lib/mysql
       - /etc/localtime:/etc/localtime:ro
     environment:
-      - MYSQL_ROOT_PASSWORD=${W9_RCODE}
-      - MYSQL_PASSWORD=${W9_RCODE}
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
       - MYSQL_DATABASE=vaultwarden
       - MYSQL_USER=vaultwarden
 
 volumes:
   vaultwarden_vol:
   mariadb_vol:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

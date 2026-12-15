@@ -3,6 +3,11 @@ defaults:
   status: active
   cadence: monthly
   update_policy: patch-minor
+version_selection:
+  postgresql:
+    strategy: maintained-lines
+    source: postgresql-lifecycle
+    compatibility_line: "17"
 cadence:
   weekly:
   - activemq

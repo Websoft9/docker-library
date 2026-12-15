@@ -13,12 +13,46 @@ WORKFLOW_MARKER = "<!-- libs:workflow=scan-review -->"
 DATA_MARKER_RE = re.compile(r"<!-- libs:scan-review-data:([A-Za-z0-9_-]+) -->")
 APPROVAL_START = "<!-- libs:approval-start -->"
 APPROVAL_END = "<!-- libs:approval-end -->"
+ACTION_START = "<!-- libs:version-actions-start -->"
+ACTION_END = "<!-- libs:version-actions-end -->"
+APP_SECTIONS = "app-sections-v1"
+CURRENT_APP_SECTIONS = "app-sections-v2"
+ACTION_LABELS = {"add-option": "Add install option", "upgrade-line": "Update version line",
+                 "remove-option": "Retire from new installs"}
+TAG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 CHECKLIST_RE = re.compile(r"^-\s*\[([ xX])\]\s*([^|]+?)\s*\|\s*target:\s*(.*?)\s*$")
 APP_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$", re.IGNORECASE)
 
 
 def build_update_child(item: dict, parent: str) -> dict:
     app = item["app"]
+    if "distributions" in item:
+        approved = json.dumps(item["distributions"], indent=2)
+        body = "\n".join([
+            "<!-- libs:workflow=update-app -->", "<!-- libs:scan-review-child -->",
+            f"<!-- libs:scan-review-child-key:{parent}:{app} -->", "", f"App: `{app}`", f"Parent: #{parent}",
+            "", "## Approved version changes by distribution", "", "```json", approved, "```", "",
+            "Validate each distribution baseline and update its package and root edition index together. "
+            "Do not change other editions or migrate existing installations.",
+        ])
+        return {"app": app, "title": f"Update {app} install options", "body": body,
+                "instructions": "Read AGENTS.md and apply only the approved changes to the named distributions. "
+                "Run version-scoped validation for each affected package."}
+    if "resulting_versions" in item:
+        title = f"Update {app} install options"
+        approved = json.dumps({key: item[key] for key in ("current", "actions", "resulting_versions")}, indent=2)
+        body = "\n".join([
+            "<!-- libs:workflow=update-app -->", "<!-- libs:scan-review-child -->",
+            f"<!-- libs:scan-review-child-key:{parent}:{app} -->", "", f"App: `{app}`", f"Parent: #{parent}",
+            "", "## Approved version changes", "", "```json", approved, "```", "",
+            "Apply these actions together. Confirm the current community edition still matches the approved baseline; "
+            "report drift instead of changing the plan. Evaluate each action and verify the resulting package. "
+            "The first resulting version is the new-install default. Do not migrate existing installations.",
+        ])
+        return {"app": app, "title": title, "body": body,
+                "instructions": "Read AGENTS.md and follow the update-app workflow. Assess and apply the exact approved "
+                "version changes in the issue together, or report a blocker. Do not substitute versions. "
+                "Run version-scoped validation for all new or affected options."}
     target = _clean_target(item.get("target"))
     if not target:
         raise ValueError(f"Set an explicit approval target for {app} before starting Copilot")
@@ -75,16 +109,6 @@ def _app_link(record: dict) -> str:
     return f"[{label}]({quote(url, safe=':/?=&%#@+~-._')})"
 
 
-def _display_candidates(record: dict) -> str:
-    candidates = record["candidates"]
-    if not candidates:
-        return "—"
-    return "<br>".join(
-        f"**{_display(tag)} (recommended)**" if index == 0 else _display(tag)
-        for index, tag in enumerate(candidates)
-    )
-
-
 def _item_data(item: dict) -> dict:
     latest = item.get("latest_version")
     if isinstance(latest, dict):
@@ -98,6 +122,7 @@ def _item_data(item: dict) -> dict:
     ]
     return {
         "app": item.get("name", ""),
+        **({"dist": item["dist"]} if item.get("dist") else {}),
         "upstream_image": item.get("upstream_image"),
         "cadence": item.get("cadence"),
         "current": current,
@@ -107,6 +132,10 @@ def _item_data(item: dict) -> dict:
         "status": status or "planned",
         "error": item.get("error"),
         "update_policy": item.get("update_policy"),
+        "version_actions": item.get("version_actions"),
+        "recommendation_note": item.get("recommendation_note"),
+        "version_lines": [line["line"] for line in item.get("version_lines", [])],
+        "configured_versions": item.get("configured_versions", item.get("current_version") or []),
     }
 
 
@@ -138,68 +167,211 @@ def _parse_checklist(parent_body: str) -> list[tuple[bool, str, str | None]]:
     return parsed
 
 
+def _record_key(record: dict) -> tuple[str, str]:
+    return record["app"], record.get("dist", "")
+
+
+def _action_rows(records: list[dict], *, grouped: bool = False):
+    for record in records:
+        for index, action in enumerate(record.get("version_actions") or [], start=1):
+            app = record["app"]
+            dist = record.get("dist")
+            scope = f"{app}:{dist}" if dist else app
+            label = ACTION_LABELS[action["action"]]
+            current, target = _display(action.get("current")), _display(action.get("target"))
+            text = f"{app} | {label} | {current} to {target} [action:{app}:{index}]"
+            if grouped:
+                version = f"{current} to {target}" if action["action"] == "upgrade-line" else (
+                    current if action["action"] == "remove-option" else target
+                )
+                reason = f" ({_review_text(action['reason'])})" if action.get("reason") else ""
+                prefix = f"{_review_text(dist)}: " if dist else ""
+                text = f"{prefix}{label}: {version}{reason} <!-- action:{scope}:{index} -->"
+            selectable = not (action.get("blocked_by") or (grouped and record.get("error"))) and (
+                action["action"] == "remove-option" or action.get("image_status") == "verified"
+            )
+            yield record, action, text, selectable
+
+
+def _review_text(value: object) -> str:
+    return re.sub(r"([\\`*_\[\]~])", r"\\\1", _display(value)).replace("<br>", " ")
+
+
+def _app_sections(records: list[dict], *, legacy_default: bool = False) -> list[str]:
+    by_app = {_record_key(record): [] for record in records}
+    for record, action, text, selectable in _action_rows(records, grouped=True):
+        if selectable:
+            by_app[_record_key(record)].append(f"- [ ] {text}")
+        else:
+            reason = action.get("blocked_by") or record.get("error") or action.get("image_status") or "unverified"
+            by_app[_record_key(record)].append(f"- Not selectable: {text.split(' <!--', 1)[0]} ({_review_text(reason)})")
+
+    lines = []
+    ordered = {}
+    for record in records:
+        ordered.setdefault(record["app"], []).append(record)
+    for records_for_app in ordered.values():
+        lines.extend([f"### {_app_link(records_for_app[0])}", ""])
+        for record in records_for_app:
+            lines.extend(_record_lines(record, by_app[_record_key(record)], legacy_default))
+    return lines
+
+
+def _record_lines(record: dict, actions: list[str], legacy_default: bool) -> list[str]:
+    lines = []
+    configured = record["configured_versions"]
+    visible = [tag for tag in configured if str(tag).lower() != "latest"] or configured
+    current = [_review_text(tag) for tag in visible]
+    if legacy_default and not record.get("dist"):
+        current = [f"**{_review_text(tag)}** (default)" if tag == configured[0] else _review_text(tag)
+                   for tag in visible]
+        if visible and configured[0] not in visible:
+            current.append("floating default not shown")
+    candidates = record["candidates"] or record["version_lines"]
+    if dist := record.get("dist"):
+        lines.extend([f"#### {_review_text(dist)}", ""])
+    lines.extend([f"- Current: {', '.join(current) or 'Unknown'}",
+                  f"- Upstream: {', '.join(_review_text(tag) for tag in candidates) or 'None reported'}"])
+    if record["error"]:
+        lines.append(f"- Check failed: {_review_text(record['error'])}")
+    elif record["recommendation_note"]:
+        lines.append(f"- Recommendation: {_review_text(record['recommendation_note'])}")
+    elif not actions:
+        lines.append("- Recommendation: No action proposed")
+    lines.extend([*actions, ""])
+    return lines
+
+
+def selectable_apps(items: list[dict]) -> list[str]:
+    return list(dict.fromkeys(record["app"] for record, _, _, selectable in
+                              _action_rows([_item_data(item) for item in items], grouped=True) if selectable))
+
+
 def build_scan_review_issue(items: list[dict], run_id: str, run_url: str, scan_date: str) -> dict:
     records = [_item_data(item) for item in items]
-    payload = {"run_id": str(run_id), "scan_date": scan_date, "items": records}
+    payload = {"run_id": str(run_id), "scan_date": scan_date, "layout": CURRENT_APP_SECTIONS, "items": records}
     encoded = base64.urlsafe_b64encode(
         json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     ).decode("ascii").rstrip("=")
+    eligible = [record["app"] for record, _, _, selectable in _action_rows(records, grouped=True) if selectable]
+    failures = sum(bool(record["error"]) for record in records)
+    lines = [WORKFLOW_MARKER, f"<!-- libs:scan-run-id:{run_id} -->", f"<!-- libs:scan-review-data:{encoded} -->", "",
+             f"Scanned: {len(records)} | Apps with choices: {len(set(eligible))} | Actions: {len(eligible)} | "
+             f"No action: {len(records) - len(set(eligible)) - failures} | Checks failed: {failures}", ""]
+    if eligible:
+        lines.extend(["Check the actions to submit, then add `approve-updates` once. "
+                      "Selected actions for the same app form one task.", "", ACTION_START])
+    lines.extend(_app_sections(records))
+    if eligible:
+        lines.extend([ACTION_END, ""])
+    elif not records:
+        lines.extend(["No applications were due in this scan run.", ""])
+    lines.append(f"[Full scan report (run #{run_id})]({run_url})")
+    return {"title": f"Maintenance scan review: {scan_date} (run {run_id})", "body": "\n".join(lines),
+            "selectable_actions": len(eligible)}
 
-    lines = [
-        WORKFLOW_MARKER,
-        f"<!-- libs:scan-run-id:{run_id} -->",
-        f"<!-- libs:scan-review-data:{encoded} -->",
-        "",
-        f"## Maintenance scan review — {scan_date}",
-        "",
-        f"- Workflow run: [#{run_id}]({run_url})",
-        f"- Apps scanned: {len(records)}",
-        "",
-    ]
-    if records:
-        lines.extend([
-            "| App | Current | Latest candidates | Result | Details |",
-            "| --- | --- | --- | --- | --- |",
-        ])
-        for record in records:
-            lines.append(
-                "| " + " | ".join((
-                    _app_link(record),
-                    _display(record["current"]),
-                    _display_candidates(record),
-                    _display(record["status"]),
-                    _display(record["error"]),
-                )) + " |"
-            )
-    else:
-        lines.append("No applications were due in this scan run.")
 
-    lines.extend([
-        "",
-        "## Approval",
-        "",
-        APPROVAL_START,
-    ])
-    for record in records:
-        target = record["latest"] if record["latest"] not in (None, "") else "unknown"
-        lines.append(f"- [ ] {record['app']} | target: {target}")
-    lines.extend([
-        APPROVAL_END,
-        "",
-        "## How to start",
-        "",
-        "Check the apps to update, optionally edit each `target`, then comment:",
-        "",
-        "```text",
-        "/approve-updates",
-        "```",
-        "",
-        "You can also list apps explicitly with `/approve-updates app1, app2`. Only apps listed in this scan are accepted. Copilot starts only after you submit the comment.",
-    ])
-    return {
-        "title": f"Maintenance scan review: {scan_date} (run {run_id})",
-        "body": "\n".join(lines),
-    }
+def _snapshot(body: str) -> dict:
+    match = DATA_MARKER_RE.search(body)
+    if not match:
+        raise ValueError("Missing scan snapshot")
+    encoded = match.group(1)
+    return json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)))
+
+
+def _apply_actions(current: list[str], actions: list[dict]) -> list[str]:
+    replacements = {}
+    additions = []
+    for action in actions:
+        kind = action["action"]
+        previous, target = action.get("current"), action.get("target")
+        if kind == "add-option":
+            if target in current:
+                raise ValueError(f"Option already exists: {target}")
+            additions.append(target)
+        else:
+            if previous not in current or previous in replacements:
+                raise ValueError(f"Conflicting actions for option: {previous}")
+            if kind == "remove-option" and previous == current[0]:
+                raise ValueError("Cannot retire the default option without an approved replacement")
+            replacements[previous] = target if kind == "upgrade-line" else None
+        if kind != "remove-option" and (not isinstance(target, str) or not TAG_RE.fullmatch(target)):
+            raise ValueError("Invalid target tag")
+    result = [replacements.get(tag, tag) for tag in current] + additions
+    result = [tag for tag in result if tag is not None]
+    if not result or len(result) != len(set(result)):
+        raise ValueError("Resulting version options must be nonempty and unique")
+    return result
+
+
+def assert_action_baseline(item: dict) -> None:
+    app = item["app"]
+    variables = json.loads((Path("apps") / app / "variables.json").read_text(encoding="utf-8"))
+    if "distributions" in item:
+        for change in item["distributions"]:
+            dist = change["dist"]
+            indexed = [{"dist": dist, "version": change["current"]}]
+            child = Path("apps") / app / dist / "variables.json"
+            manifest = json.loads(child.read_text(encoding="utf-8"))
+            if (not manifest.get("release") or manifest.get("edition") != indexed
+                    or indexed[0] not in variables["edition"]):
+                raise ValueError(f"Version baseline changed for {app}/{dist}; scan again")
+        return
+    if any(edition.get("dist") != "community" and edition["version"] for edition in variables["edition"]):
+        raise ValueError(f"Version-action approval requires a community-only package: {app}")
+    current = [str(tag) for edition in variables["edition"] if edition.get("dist") == "community"
+               for tag in edition["version"]]
+    if not current or current != item["current"]:
+        raise ValueError(f"Version baseline changed for {app}; scan again")
+
+
+def parse_action_approval(parent_body: str, trusted_snapshot: str) -> dict:
+    payload = _snapshot(trusted_snapshot)
+    if _snapshot(parent_body) != payload:
+        raise ValueError("Issue does not match the scan snapshot")
+    if parent_body.count(ACTION_START) != 1 or parent_body.count(ACTION_END) != 1:
+        raise ValueError("Missing or duplicated version-action checklist")
+    section = parent_body.split(ACTION_START, 1)[1].split(ACTION_END, 1)[0]
+    layout = payload.get("layout")
+    grouped = layout in {APP_SECTIONS, CURRENT_APP_SECTIONS}
+    rows = section.splitlines()
+    if grouped:
+        normalized = [re.sub(r"^- \[[xX]\] ", "- [ ] ", row) for row in rows]
+        if normalized != ["", *_app_sections(payload["items"], legacy_default=layout == APP_SECTIONS)]:
+            raise ValueError("Invalid, edited or duplicate version-action choice or app section")
+        rows = [row for row in rows if row.startswith("- [")]
+    choices = {text: (record, action) for record, action, text, selectable in
+               _action_rows(payload["items"], grouped=grouped) if selectable}
+    selected = {}
+    seen = set()
+    for row in rows:
+        if not row.strip():
+            continue
+        match = re.fullmatch(r"- \[([ xX])\] (.*)", row.strip())
+        if not match or match[2] not in choices or match[2] in seen:
+            raise ValueError("Invalid, edited or duplicate version-action choice")
+        seen.add(match[2])
+        if match[1] != " ":
+            record, action = choices[match[2]]
+            selected.setdefault(_record_key(record), []).append(action)
+    if not selected:
+        raise ValueError("Select at least one version action")
+    approved = {}
+    records = {_record_key(record): record for record in payload["items"]}
+    for (app, dist), actions in sorted(selected.items()):
+        if not APP_NAME_RE.fullmatch(app) or (dist and not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", dist)):
+            raise ValueError("Invalid app or distribution name")
+        current = records[app, dist]["configured_versions"]
+        if not current:
+            raise ValueError(f"Missing version baseline for {app}")
+        actions = sorted(actions, key=lambda action: json.dumps(action, sort_keys=True))
+        change = {"current": current, "actions": actions, "resulting_versions": _apply_actions(current, actions)}
+        if dist:
+            entry = approved.setdefault(app, {"app": app, "distributions": []})
+            entry["distributions"].append({"dist": dist, **change})
+        else:
+            approved[app] = {"app": app, **change}
+    return {"run_id": payload["run_id"], "items": list(approved.values())}
 
 
 def parse_approval(parent_body: str, comment_body: str) -> dict:
@@ -215,6 +387,9 @@ def parse_approval(parent_body: str, comment_body: str) -> dict:
         payload = json.loads(base64.urlsafe_b64decode(encoded).decode("utf-8"))
     except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise ValueError("The scan-review data marker is invalid") from error
+
+    if payload.get("layout") in {APP_SECTIONS, CURRENT_APP_SECTIONS}:
+        raise ValueError("Use the approve-updates label for this issue")
 
     records = {}
     items = payload.get("items")
@@ -257,6 +432,8 @@ def parse_approval(parent_body: str, comment_body: str) -> dict:
         item = records.get(name)
         if not item:
             raise ValueError(f"App is not part of this scan: {name}")
+        if item.get("version_actions") is not None:
+            raise ValueError(f"Version actions are report only: {name}")
         if not (Path("apps") / name / "variables.json").is_file():
             raise ValueError(f"App is not an active repository app: {name}")
         approved.append(name)

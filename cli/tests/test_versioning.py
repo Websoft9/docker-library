@@ -3,7 +3,7 @@ from __future__ import annotations
 from packaging import version
 import pytest
 
-from libs.versioning import find_latest_version, get_current_versions, normalize_tag, update_status, select_candidates
+from libs.versioning import find_latest_version, get_current_versions, normalize_tag, plan_version_actions, update_status, select_candidates
 
 
 @pytest.mark.parametrize("current,names,expected", [
@@ -100,7 +100,7 @@ def test_get_current_versions_filters_non_community_and_invalid_versions():
     assert valid == [version.parse("1.2"), "latest"]
 
 
-def test_find_latest_version_prefers_minor_tags_over_patch_tags_when_available():
+def test_find_latest_version_prefers_newer_patch_over_minor_alias():
     tags = [
         {"name": "1.2.9", "last_updated": "2026-01-01"},
         {"name": "1.3", "last_updated": "2026-01-02"},
@@ -108,8 +108,8 @@ def test_find_latest_version_prefers_minor_tags_over_patch_tags_when_available()
     ]
 
     assert find_latest_version(tags, "1.2") == {
-        "version": "1.3",
-        "last_updated": "2026-01-02",
+        "version": "1.3.4",
+        "last_updated": "2026-01-03",
     }
 
 
@@ -135,8 +135,22 @@ def test_find_latest_version_uses_patch_candidates_when_no_minor_candidate_exist
     }
 
 
-def test_update_status_treats_same_minor_patch_as_covered_by_floating_tag():
-    assert update_status("13.2", {"version": "13.2.4"}) == "covered-by-current-minor-tag"
+def test_update_status_does_not_assume_a_floating_tag_covers_a_patch():
+    assert update_status("13.2", {"version": "13.2.4"}) == "update-available"
+
+
+def test_plan_version_actions_separates_add_upgrade_and_removal():
+    lines = [
+        {"line": name, "alias": name, "latest": latest, "supported": supported, "source": "index"}
+        for name, latest, supported in [("19", "19.0", True), ("18", "18.7", True), ("17", "17.12", True),
+                                        ("16", "16.9", None), ("14", "14.25", False)]
+    ]
+    assert plan_version_actions(["14", "18", "17.1", "16", "latest"], lines) == [
+        {"line": "19", "source": "index", "action": "add-option", "target": "19"},
+        {"line": "17", "source": "index", "action": "upgrade-line", "current": "17.1", "target": "17.12"},
+        {"line": "14", "source": "index", "action": "remove-option", "current": "14",
+         "blocked_by": "default-replacement-required"},
+    ]
     assert update_status("13.2", {"version": "13.3"}) == "update-available"
     assert update_status("13.2", None) == "up-to-date"
 

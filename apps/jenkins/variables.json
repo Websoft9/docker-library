@@ -1,22 +1,5 @@
 {
   "name": "jenkins",
-  "access": [
-    {
-      "id": "web",
-      "service": "jenkins",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Jenkins",
   "release": true,
   "upstream": {
@@ -38,19 +21,43 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "8"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 8
   },
-  "credentials": {
-    "password": {
-      "source": "container-file",
-      "path": "/var/jenkins_home/secrets/initialAdminPassword",
-      "format": "text"
+  "services": {
+    "jenkins": {
+      "scope": "public",
+      "purpose": "build-automation",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "password": {
+                    "source": "file",
+                    "value": "/var/jenkins_home/secrets/initialAdminPassword"
+                  },
+                  "note": "Unlock Jenkins with the initial password, then create the first administrator in the setup wizard."
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
-  },
-  "help": {
-    "init": "The initial administrator password is generated on first startup and stored at `/var/jenkins_home/secrets/initialAdminPassword` inside the container (`docker exec <container> cat /var/jenkins_home/secrets/initialAdminPassword`).",
-    "login": "Unlock Jenkins with that password, then create the first administrator account in the setup wizard."
   }
 }

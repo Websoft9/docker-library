@@ -1,25 +1,5 @@
 {
   "name": "langfuse",
-  "access": [
-    {
-      "id": "web",
-      "service": "langfuse-web",
-      "port": 3000,
-      "public": true,
-      "rootUrl": [
-        "NEXTAUTH_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Langfuse",
   "release": true,
   "upstream": {
@@ -43,62 +23,144 @@
     }
   ],
   "requirements": {
-    "cpu": "4",
-    "memory": "16",
-    "disk": "20"
+    "cpu": 4,
+    "memory": 16,
+    "disk": 20
   },
-  "database": [
-    {
-      "id": "postgres",
-      "providers": [
+  "services": {
+    "langfuse-web": {
+      "scope": "public",
+      "purpose": "llm-observability",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
         {
-          "type": "internal",
-          "service": "postgres",
-          "driver": "postgresql"
+          "port": 3000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "note": "Langfuse ships with no default account. Open the site, click Sign up to create the first user, then create your organization and project in the UI."
+            }
+          ],
+          "bindings": [
+            {
+              "name": "NEXTAUTH_URL",
+              "value": "{url}"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "NEXTAUTH_SECRET",
+          "generator": "base64"
+        },
+        {
+          "name": "SALT",
+          "generator": "base64"
+        },
+        {
+          "name": "ENCRYPTION_KEY",
+          "generator": "hex",
+          "bytes": 32
         }
       ]
     },
-    {
-      "id": "clickhouse",
+    "langfuse-worker": {
+      "scope": "internal",
+      "purpose": "background-job-processing",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "clickhouse": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "clickhouse",
           "driver": "clickhouse"
         }
+      ],
+      "bindings": [
+        {
+          "name": "CLICKHOUSE_MIGRATION_URL",
+          "value": "clickhouse://{host}:9000"
+        },
+        {
+          "name": "CLICKHOUSE_URL",
+          "value": "http://{host}:8123"
+        }
       ]
     },
-    {
-      "id": "redis",
+    "minio": {
+      "scope": "internal",
+      "purpose": "object-storage",
+      "bindings": [
+        {
+          "name": "LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT",
+          "value": "http://{service.minio}:9000"
+        },
+        {
+          "name": "LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT",
+          "value": "http://{service.minio}:9000"
+        }
+      ]
+    },
+    "redis": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "redis",
           "driver": "redis"
         }
       ],
       "users": [
         {
-          "user": "default",
-          "password": "${REDIS_AUTH}",
+          "user": {
+            "source": "literal",
+            "value": "default"
+          },
+          "password": {
+            "source": "env",
+            "value": "REDIS_AUTH"
+          },
           "usage": [
             "application"
           ]
         }
+      ],
+      "bindings": [
+        {
+          "name": "REDIS_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "REDIS_PORT",
+          "value": "{port}"
+        }
+      ]
+    },
+    "postgres": {
+      "scope": "internal",
+      "providers": [
+        {
+          "type": "internal",
+          "driver": "postgresql"
+        }
+      ],
+      "bindings": [
+        {
+          "name": "DATABASE_URL",
+          "value": "{url}"
+        }
       ]
     }
-  ],
-  "credentials": {},
-  "env": {
-    "first_startup_only": [],
-    "secrets": [
-      "NEXTAUTH_SECRET",
-      "SALT",
-      "ENCRYPTION_KEY"
-    ]
-  },
-  "help": {
-    "init": "Langfuse ships with no default account. Open the site, click Sign up to create the first user, then create your organization and project in the UI.",
-    "login": "Sign in with the first user you created."
   }
 }

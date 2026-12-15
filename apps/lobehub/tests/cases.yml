@@ -1,5 +1,6 @@
 skip:
   - id: web-access
+    reason: Check the sign-in endpoint rather than the root redirect.
 
 optional:
   - id: signin-page

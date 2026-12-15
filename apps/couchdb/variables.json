@@ -1,29 +1,5 @@
 {
   "name": "couchdb",
-  "access": [
-    {
-      "id": "admin",
-      "service": "couchdb",
-      "port": 5984,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/_utils/"
-        },
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "CouchDB",
   "release": true,
   "upstream": {
@@ -46,8 +22,59 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 4
+  },
+  "services": {
+    "couchdb": {
+      "scope": "public",
+      "purpose": "document-database",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 5984,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/_utils/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "COUCHDB_USER"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "COUCHDB_PASSWORD"
+                  }
+                }
+              ]
+            },
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "COUCHDB_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }

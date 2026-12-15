@@ -1,7 +1,6 @@
 services:
   app:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: ghcr.io/openhands/agent-canvas:1.26.0
     extra_hosts:
       host.docker.internal: host-gateway
     restart: unless-stopped
@@ -21,5 +20,5 @@ volumes:
     
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true

@@ -1,8 +1,7 @@
 services:
   mongo:
-    image: ${W9_REPO}:${W9_VERSION}
+    image: mongo:9.0
     restart: unless-stopped
-    container_name: ${W9_ID}
     ports:
       - "27017:27017" # MongoDB
     env_file: .env
@@ -10,11 +9,6 @@ services:
     volumes:
       - mongo_data:/data/db
       - ./src/mongod.conf:/etc/mongod.conf
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   mongo_data:

@@ -5,9 +5,27 @@ set -euo pipefail
 # a tiny WAR inside the Tomcat container, drops it into webapps/, waits for
 # Tomcat to auto-deploy it, and verifies the context serves the expected page.
 
-container="${W9_ID:?W9_ID is required}"
 base="${BASE_URL:?BASE_URL is required}"
 context="w9smoke"
+authority="${base#*://}"
+authority="${authority%%/*}"
+if [[ ! "$authority" =~ :([0-9]+)$ ]]; then
+  echo "BASE_URL must include the published Tomcat port" >&2
+  exit 1
+fi
+port="${BASH_REMATCH[1]}"
+candidates="$(docker ps --filter label=com.docker.compose.service=tomcat --format '{{.ID}}')"
+matches=()
+for candidate in $candidates; do
+  if docker port "$candidate" 8080/tcp 2>/dev/null | grep -E ":${port}$" >/dev/null; then
+    matches+=("$candidate")
+  fi
+done
+if [[ ${#matches[@]} -ne 1 ]]; then
+  echo "Expected one running Compose Tomcat service on host port $port" >&2
+  exit 1
+fi
+container="${matches[0]}"
 
 cleanup() {
   docker exec "${container}" rm -f "/usr/local/tomcat/webapps/${context}.war" >/dev/null 2>&1 || true

@@ -1,15 +1,15 @@
 # Vault
 
-Vault 是hashicorp旗下的密码管理方案，支出多用户户、API和LDAP等。 
+HashiCorp Vault manages secrets and supports multiple authentication methods, including LDAP.
 
-## 安装
+## Startup
 
-Vault 默认启动（cmd 不带任何参数）是以 Dev  模式运行。Dev 模式下只需要通过 Vault 容器日志查看启封后的结果 **Root Token**。
+This package starts Vault in dev mode. Vault initializes and unseals automatically, then prints the root token to the container logs. Dev mode keeps secrets in memory and is not suitable for production.
 
 ## GUI
 
-默认支持图形化界面（端口：8200），且图形化界面可以很方面的运行 CLI。
+The web UI is available on port `8200` and includes an interactive CLI.
 
-## 配置文件
+## Configuration
 
-支持通过环境变量导入配置文件的参数
+Use `VAULT_LOCAL_CONFIG` to supply JSON configuration through the environment.

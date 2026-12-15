@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import yaml
+from dotenv import dotenv_values
 
 from libs.http import get
 
@@ -31,6 +33,26 @@ def dependency_images(compose: dict) -> list[str]:
         if image:
             images.append(str(image))
     return sorted(set(images))
+
+
+_IMAGE_VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)(?:(:-|-)([^${}]*))?\}|([A-Za-z_][A-Za-z0-9_]*))")
+
+
+def package_images(images: list[dict], env_path: Path) -> list[dict]:
+    env = dotenv_values(env_path, interpolate=False)
+
+    def substitute(match: re.Match) -> str:
+        braced, operator, fallback, bare = match.groups()
+        value = env.get(braced or bare)
+        if operator and (value is None or (operator == ":-" and value == "")):
+            return fallback
+        return value or match.group()
+
+    result = []
+    for entry in images:
+        resolved = _IMAGE_VARIABLE.sub(substitute, entry["image"])
+        result.append({**entry, "resolved_image": resolved if resolved and "$" not in resolved else None})
+    return result
 
 
 def fetch_upstream_compose(url: str) -> tuple[dict | None, str | None]:

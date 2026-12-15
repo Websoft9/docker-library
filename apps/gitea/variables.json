@@ -19,57 +19,67 @@
       ]
     }
   ],
-  "access": [
-    {
-      "id": "web",
-      "service": "gitea",
-      "port": 3000,
-      "public": true,
-      "endpoints": [
+  "requirements": {
+    "cpu": 1,
+    "memory": 1,
+    "disk": 4
+  },
+  "services": {
+    "gitea": {
+      "scope": "public",
+      "purpose": "git-hosting",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
         {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
+          "port": 3000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            },
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/-/admin"
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/api/v1"
+            }
+          ]
         },
         {
-          "roles": [
-            "admin"
+          "port": 22,
+          "usage": "ssh-access",
+          "public": true,
+          "bindings": [
+            {
+              "name": "SSH_PORT",
+              "value": "{port}"
+            }
           ],
-          "scheme": "http",
-          "path": "/-/admin"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/api/v1"
-        }
-      ]
-    },
-    {
-      "id": "ssh",
-      "service": "gitea",
-      "port": 22,
-      "public": true,
-      "mappedPort": [
-        "SSH_PORT"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "ssh"
-          ],
-          "scheme": "ssh"
+          "endpoints": [
+            {
+              "roles": [
+                "ssh"
+              ],
+              "scheme": "ssh"
+            }
+          ]
         }
       ]
     }
-  ],
-  "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "4"
   }
 }

@@ -1,8 +1,7 @@
 services:
 
   app:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: sonarqube:26.9.0.129388-community
     restart: unless-stopped
     read_only: true
     depends_on:
@@ -20,8 +19,7 @@ services:
       - sonarqube_temp:/opt/sonarqube/temp
 
   db:
-    image: postgres:${W9_DB_VERSION}
-    container_name: ${W9_ID}-postgresql
+    image: postgres:17
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready"]
@@ -32,7 +30,7 @@ services:
       - postgresql_data:/var/lib/postgresql/data
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${W9_POWER_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: sonar
 
 volumes:
@@ -41,8 +39,3 @@ volumes:
   sonarqube_extensions:
   sonarqube_logs:
   postgresql_data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

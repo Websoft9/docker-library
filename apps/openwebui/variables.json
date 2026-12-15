@@ -1,25 +1,5 @@
 {
   "name": "openwebui",
-  "access": [
-    {
-      "id": "web",
-      "service": "app",
-      "port": 8080,
-      "public": true,
-      "rootUrl": [
-        "WEBUI_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Open WebUI",
   "release": true,
   "upstream": {
@@ -41,21 +21,58 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
   },
-  "database": [
-    {
-      "id": "chroma",
+  "services": {
+    "app": {
+      "scope": "public",
+      "purpose": "ai-chat",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ],
+          "bindings": [
+            {
+              "name": "WEBUI_URL",
+              "value": "{url}"
+            }
+          ]
+        }
+      ],
+      "bindings": [
+        {
+          "name": "OLLAMA_BASE_URL",
+          "value": "http://{service.ollama}:11434"
+        }
+      ]
+    },
+    "ollama": {
+      "scope": "internal",
+      "purpose": "model-inference"
+    },
+    "chroma": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "chroma",
           "driver": "chroma"
         }
-      ],
-      "users": []
+      ]
     }
-  ]
+  }
 }

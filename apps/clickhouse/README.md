@@ -17,8 +17,7 @@
 
 ### Change Password
 
-1. Update `CLICKHOUSE_PASSWORD` (or `W9_POWER_PASSWORD`) in `.env` and save.
-2. Rebuild the app so the user is recreated with the new password.
+`CLICKHOUSE_PASSWORD` supplies the initial password. Use ClickHouse account management to change credentials on an existing data volume.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference

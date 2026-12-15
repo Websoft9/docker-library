@@ -1,8 +1,7 @@
 services:
 
   springboot:
-    image: ${W9_REPO}:3.9-eclipse-temurin-21
-    container_name: ${W9_ID}
+    image: maven:3.9-eclipse-temurin-21
     restart: unless-stopped
     env_file: .env
     working_dir: /workspace
@@ -26,8 +25,3 @@ services:
 volumes:
   springboot_workspace:
   springboot_m2:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

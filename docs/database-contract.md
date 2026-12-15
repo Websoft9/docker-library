@@ -1,6 +1,6 @@
 # Database Contract
 
-The canonical contract is [应用数据库连接与声明规范](app-database-connection-spec.md).
+The canonical contract is the [App database connection and declaration specification](app-database-connection-spec.md).
 
 New and migrated packages declare `database[]` in `variables.json` and use
 `metadata/database-types.json`. Declarations describe facts only; they do not

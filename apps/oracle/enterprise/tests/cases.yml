@@ -1,0 +1,5 @@
+custom:
+  - id: oracle-enterprise-sql
+    type: script
+    level: core
+    script: check.sh

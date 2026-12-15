@@ -1,7 +1,6 @@
 services:
   jenkins:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: jenkins/jenkins:2.587
     restart: unless-stopped
     user: root
     ports:
@@ -12,8 +11,3 @@ services:
 
 volumes:
   jenkins:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

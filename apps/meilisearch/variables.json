@@ -1,22 +1,30 @@
 {
   "name": "meilisearch",
-  "access": [
-    {
-      "id": "api",
-      "service": "meilisearch",
-      "port": 7700,
-      "public": true,
-      "endpoints": [
+  "services": {
+    "meilisearch": {
+      "scope": "public",
+      "purpose": "search",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
         {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
+          "port": 7700,
+          "usage": "api-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
         }
       ]
     }
-  ],
+  },
   "trademark": "Meilisearch",
   "release": true,
   "edition": [
@@ -29,9 +37,9 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "8"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 8
   },
   "upstream": {
     "image": "https://hub.docker.com/r/getmeili/meilisearch"

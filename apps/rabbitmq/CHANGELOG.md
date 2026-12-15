@@ -1,8 +1,12 @@
 # CHANGELOG
 
+## 2026-12-07
+
+- Use a stable hostname for new Compose projects and preserve the original short node name when starting with an existing standalone data volume. Refuse ambiguous default node directories.
+
 ## 2026-11-20
 
-- Changed the Erlang distribution port `4369` (epmd) from default-published to on-demand via `public: false` per `docs/app-access-spec.md` section 4.2, so the platform no longer publishes it by default. The upstream compose port mappings are left unchanged.
+- Changed the Erlang distribution port `4369` (epmd) from default-published to on-demand via `public: false` per the V3 minimum-exposure policy in `docs/app-package-redesign-spec.md`, so the platform no longer publishes it by default. The upstream compose port mappings are left unchanged.
 
 ## 2026-11-17
 

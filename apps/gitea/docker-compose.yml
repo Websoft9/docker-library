@@ -1,7 +1,6 @@
 services:
   gitea:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: gitea/gitea:28.2
     environment:
       - USER_UID=1000
       - USER_GID=1000
@@ -21,11 +20,6 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   gitea:

@@ -198,17 +198,21 @@ def test_commit_check_only_unlocks_tested_head(tmp_path, result, head, detect, h
     assert f"conclusion={'success' if ready else 'failure'}" in calls
 
 
-@pytest.mark.parametrize("paths,run_tests", [
-    (["docs/runbook.md", "README.md"], False),
-    (["skills/new-app/SKILL.md"], True),
-    ([".github/skills/libs/SKILL.md"], True),
-    (["docs/app-database-connection-spec.md"], True),
-    ([".github/workflows/maintenance-scan.yml"], True),
-    (["apps/wordpress/.env"], True),
-    (["docs/runbook.md", "cli/libs/main.py"], True),
-    ([], True),
+@pytest.mark.parametrize("paths,run_tests,apps", [
+    (["docs/runbook.md", "README.md"], False, ""),
+    (["skills/new-app/SKILL.md"], True, ""),
+    ([".github/skills/libs/SKILL.md"], True, ""),
+    (["docs/app-database-connection-spec.md"], True, ""),
+    ([".github/workflows/maintenance-scan.yml"], True, ""),
+    (["apps/wordpress/.env", "apps/redis/variables.json", "apps/wordpress/src/a"], True, "redis wordpress"),
+    (["apps/removed/variables.json"], True, ""),
+    (["apps/wordpress/.env", "metadata/access-types.json"], True, ""),
+    (["docs/runbook.md", "cli/libs/main.py"], True, ""),
+    ([], True, ""),
 ])
-def test_validation_scope_skips_suites_only_for_plain_markdown(tmp_path, paths, run_tests):
+def test_validation_scope_selects_apps_only_for_app_changes(tmp_path, paths, run_tests, apps):
+    for app in ("redis", "wordpress"):
+        (tmp_path / "apps" / app).mkdir(parents=True)
     mock_bin = tmp_path / "bin"
     executable(mock_bin / "git", 'printf "%s" "$CHANGED_PATHS" | tr "\\n" "\\0"')
     env = os.environ | {
@@ -220,7 +224,7 @@ def test_validation_scope_skips_suites_only_for_plain_markdown(tmp_path, paths, 
     script = workflow_step(".github/workflows/pr-checks.yml", "pr-checks", "Select validation scope")
     result = subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
-    assert (tmp_path / "output").read_text() == f"run_tests={str(run_tests).lower()}\n"
+    assert (tmp_path / "output").read_text() == f"run_tests={str(run_tests).lower()}\napps={apps}\n"
 
 
 def test_ready_uses_user_token_in_separate_step(tmp_path):
@@ -263,7 +267,9 @@ def test_e2e_readiness_and_sync_retry_after_startup_failure(tmp_path):
         '[ "$count" -ge 2 ]',
     )
     (tmp_path / "apps/odoo").mkdir(parents=True)
-    (tmp_path / "apps/odoo/.env").write_text("W9_VERSION=18.0\n")
+    (tmp_path / "apps/odoo/variables.json").write_text(json.dumps({
+        "edition": [{"dist": "community", "version": ["18.0"]}],
+    }))
     env = os.environ | {
         "PATH": f"{mock_bin}:{os.environ['PATH']}",
         "HOST": "192.0.2.1",
@@ -288,7 +294,8 @@ def test_e2e_readiness_and_sync_retry_after_startup_failure(tmp_path):
     assert "5-minute post-SSH budget" in result.stderr
 
 
-def test_e2e_sync_reports_the_versions_deployed_to_the_server(tmp_path):
+@pytest.mark.parametrize("candidate_valid", [True, False])
+def test_e2e_sync_reports_only_verified_candidate_versions(tmp_path, candidate_valid):
     mock_bin = tmp_path / "bin"
     executable(mock_bin / "date", 'printf "1000\\n"')
     executable(mock_bin / "timeout", 'while [[ "$1" == --* ]]; do shift; done\nshift\nexec "$@"')
@@ -299,9 +306,13 @@ def test_e2e_sync_reports_the_versions_deployed_to_the_server(tmp_path):
         'printf "%s\\n" "$*" >> "$SYNC_CALLS"',
     )
     (tmp_path / "apps/mattermost").mkdir(parents=True)
-    (tmp_path / "apps/mattermost/.env").write_text("W9_VERSION=\"12.1\"\n")
+    (tmp_path / "apps/mattermost/variables.json").write_text(json.dumps({
+        "edition": [{"dist": "community", "version": ["12.1"]}],
+    }))
     (tmp_path / "apps/odoo").mkdir(parents=True)
-    (tmp_path / "apps/odoo/.env").write_text("W9_VERSION='18.0'\n")
+    (tmp_path / "apps/odoo/variables.json").write_text(json.dumps({
+        "edition": [{"dist": "community", "version": ["18.0", "17.0"]}],
+    }))
     candidate = tmp_path / "candidates/image-mattermost"
     candidate.mkdir(parents=True)
     (candidate / "candidate.json").write_text(json.dumps({
@@ -309,6 +320,9 @@ def test_e2e_sync_reports_the_versions_deployed_to_the_server(tmp_path):
         "image": "mattermost/mattermost-team-edition",
         "digest": "sha256:example",
     }))
+    verifier = ('[[ "$*" == *"--verify candidates/image-mattermost/candidate.json --app mattermost" ]] && printf "12.2\\n"'
+                if candidate_valid else "exit 1")
+    executable(tmp_path / ".venv/bin/python", verifier)
     output = tmp_path / "output"
     calls = tmp_path / "sync_calls"
     env = os.environ | {
@@ -323,8 +337,13 @@ def test_e2e_sync_reports_the_versions_deployed_to_the_server(tmp_path):
 
     result = subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env, text=True, capture_output=True, timeout=5)
 
+    if not candidate_valid:
+        assert result.returncode != 0
+        assert not calls.exists()
+        assert not output.exists()
+        return
     assert result.returncode == 0, result.stderr
-    assert output.read_text() == "display=mattermost: 12.2, odoo: 18.0\n"
+    assert output.read_text() == "display=mattermost: 12.2, odoo: package Compose\n"
     sync_calls = calls.read_text().splitlines()
     assert "--app mattermost" in sync_calls[0] and "--version 12.2" in sync_calls[0]
     assert "--app odoo" in sync_calls[1] and "--version" not in sync_calls[1]
@@ -359,6 +378,25 @@ def test_e2e_skips_superseded_commit_before_reading_applications(tmp_path):
     assert result.returncode == 0, result.stderr
     assert output.read_text() == "list=\n"
     assert "/files" not in (tmp_path / "calls").read_text()
+
+
+def test_e2e_routes_distribution_indexes_to_artifact_checks(tmp_path):
+    mock_bin = tmp_path / "bin"
+    executable(mock_bin / "gh", 'if [[ "$*" == *"/files?"* ]]; then\n'
+               '  printf "apps/oracle/community/docker-compose.yml\napps/odoo/docker-compose.yml\n"\n'
+               'else printf "true\ttrue\tchecked-commit\n"; fi')
+    (tmp_path / "apps/oracle").mkdir(parents=True)
+    (tmp_path / "apps/oracle/variables.json").write_text("{}")
+    (tmp_path / "apps/odoo").mkdir(parents=True)
+    (tmp_path / "apps/odoo/docker-compose.yml").touch()
+    output = tmp_path / "output"
+    env = os.environ | {"PATH": f"{mock_bin}:{os.environ['PATH']}", "REPOSITORY": "Websoft9/docker-library",
+                        "PR_NUMBER": "12", "HEAD_SHA": "checked-commit", "GITHUB_OUTPUT": str(output)}
+    script = workflow_step(".github/workflows/pr-checks.yml", "provision-e2e", "Detect changed applications")
+    result = subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env, text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+    assert output.read_text() == "list=odoo\n"
+    assert "oracle uses an edition index" in result.stdout
 
 
 def test_e2e_superseded_environment_is_not_announced(tmp_path):

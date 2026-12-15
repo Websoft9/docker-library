@@ -7,7 +7,8 @@ import json
 import os
 import urllib.request
 
-credentials = f"{os.environ['W9_LOGIN_USER']}:{os.environ['W9_LOGIN_PASSWORD']}".encode()
+user, password = os.environ['NEO4J_AUTH'].split('/', 1)
+credentials = f'{user}:{password}'.encode()
 request = urllib.request.Request(
     f"{os.environ['BASE_URL']}/db/neo4j/query/v2",
     data=json.dumps({"statement": "RETURN 1"}).encode(),

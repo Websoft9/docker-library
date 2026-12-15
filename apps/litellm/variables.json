@@ -1,29 +1,5 @@
 {
   "name": "litellm",
-  "access": [
-    {
-      "id": "admin",
-      "service": "litellm",
-      "port": 4000,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/ui/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "LiteLLM",
   "release": true,
   "upstream": {
@@ -35,6 +11,11 @@
       "https://github.com/BerriAI/litellm"
     ]
   },
+  "requirements": {
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
+  },
   "edition": [
     {
       "dist": "community",
@@ -43,26 +24,79 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
-  },
-  "env": {
-    "secrets": [
-      "W9_POWER_PASSWORD",
-      "LITELLM_MASTER_KEY",
-      "LITELLM_SALT_KEY",
-      "UI_PASSWORD"
-    ]
-  },
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "litellm": {
+      "scope": "public",
+      "purpose": "model-gateway",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 4000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/ui/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "UI_USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "UI_PASSWORD"
+                  }
+                }
+              ]
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "apiKey",
+                  "token": {
+                    "source": "env",
+                    "value": "LITELLM_MASTER_KEY"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "LITELLM_MASTER_KEY",
+          "generator": "hex",
+          "prefix": "sk-"
+        },
+        {
+          "name": "LITELLM_SALT_KEY",
+          "generator": "secretKey"
+        },
+        {
+          "name": "UI_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    },
+    "postgresql": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "postgresql",
           "driver": "postgresql"
         },
         {
@@ -72,9 +106,12 @@
           ]
         }
       ],
-      "datasource": {
-        "DATABASE_URL": "postgresql://${users[*].user}:${users[*].password}@${host}:${port}/${name}"
-      }
+      "bindings": [
+        {
+          "name": "DATABASE_URL",
+          "value": "postgresql://{user}:{password}@{host}:{port}/{database}"
+        }
+      ]
     }
-  ]
+  }
 }

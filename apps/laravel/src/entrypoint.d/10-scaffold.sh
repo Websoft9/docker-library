@@ -3,9 +3,9 @@ set -e
 
 APP_DIR=/var/www/html
 
-case "${W9_VERSION:-}" in
+case "${LARAVEL_VERSION:-}" in
   ""|latest|main|stable) FRAMEWORK_REQUIREMENT="" ;;
-  *) FRAMEWORK_REQUIREMENT="laravel/framework:${W9_VERSION}" ;;
+  *) FRAMEWORK_REQUIREMENT="laravel/framework:${LARAVEL_VERSION}" ;;
 esac
 
 if [ -f "$APP_DIR/artisan" ]; then

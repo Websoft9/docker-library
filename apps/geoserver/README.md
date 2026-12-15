@@ -17,9 +17,7 @@
 
 ### Change Password
 
-1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update the password in `.env` and save.
-3. Rebuild the app.
+Change the administrator password in GeoServer security settings after first sign-in.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference
@@ -34,9 +32,7 @@ Apps run as containers; rebuild after any configuration change.
 
 ### Version Support
 
-Supported versions: 3.0.x, latest.
-
-The `latest` tag is not guaranteed to remain valid; pin a specific version for production.
+Supported versions: 3.0.2.1.
 
 
 ### Ports

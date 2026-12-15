@@ -1,8 +1,7 @@
 services:
 
   trivy:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: aquasec/trivy:0.74.0
     restart: unless-stopped
     command: server --listen 0.0.0.0:4954
     env_file: .env
@@ -16,11 +15,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 120s
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   trivy_cache:

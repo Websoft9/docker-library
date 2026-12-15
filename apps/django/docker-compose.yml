@@ -1,7 +1,6 @@
 services:
   django:
-    image: ${W9_REPO}:3.13-slim
-    container_name: ${W9_ID}
+    build: ./src
     restart: unless-stopped
     user: "1000:1000"
     env_file: .env
@@ -28,7 +27,6 @@ services:
 
   permissions:
     image: alpine:3.21
-    container_name: ${W9_ID}-permissions
     restart: "no"
     user: root
     command:
@@ -40,8 +38,3 @@ services:
 
 volumes:
   django_app:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

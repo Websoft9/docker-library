@@ -1,7 +1,6 @@
 services:
   api:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: librechat/librechat:v0.8.7
     restart: unless-stopped
     ports:
       - "9001:3080" # Web Console
@@ -9,10 +8,10 @@ services:
     environment:
       - HOST=0.0.0.0
       - NODE_ENV=production
-      - MONGO_URI=mongodb://${W9_ID}-mongodb:27017/LibreChat
-      - MEILI_HOST=http://${W9_ID}-meilisearch:7700
+      - MONGO_URI=mongodb://mongodb:27017/LibreChat
+      - MEILI_HOST=http://meilisearch:7700
       - RAG_PORT=8000
-      - RAG_API_URL=http://${W9_ID}-rag:8000
+      - RAG_API_URL=http://rag_api:8000
       - LIBRECHAT_TEMP_CREDENTIALS_PATH=/app/data/.env.temp
     depends_on:
       mongodb:
@@ -37,7 +36,6 @@ services:
 
   admin-panel:
     image: registry.librechat.ai/clickhouse/librechat-admin-panel:latest
-    container_name: ${W9_ID}-admin-panel
     restart: unless-stopped
     ports:
       - "9002:3000" # Admin Panel
@@ -47,13 +45,12 @@ services:
     environment:
       - PORT=3000
       - SESSION_SECRET=${ADMIN_PANEL_SESSION_SECRET}
-      - API_SERVER_URL=http://${W9_ID}:3080
+      - API_SERVER_URL=http://api:3080
       - VITE_API_BASE_URL=${DOMAIN_CLIENT}
       - SESSION_COOKIE_SECURE=${ADMIN_PANEL_SESSION_COOKIE_SECURE}
 
   mongodb:
     image: mongo:7.0
-    container_name: ${W9_ID}-mongodb
     restart: unless-stopped
     command: mongod --noauth
     volumes:
@@ -61,24 +58,22 @@ services:
 
   meilisearch:
     image: getmeili/meilisearch:v1.35
-    container_name: ${W9_ID}-meilisearch
     restart: unless-stopped
     env_file: .env
     environment:
-      - MEILI_HOST=http://${W9_ID}-meilisearch:7700
+      - MEILI_HOST=http://meilisearch:7700
       - MEILI_NO_ANALYTICS=true
       - MEILI_MASTER_KEY=${MEILI_MASTER_KEY}
     volumes:
       - meilisearch:/meili_data
 
   vectordb:
-    image: pgvector/pgvector:${W9_DB_VERSION}
-    container_name: ${W9_ID}-postgresql
+    image: pgvector/pgvector:pg15
     restart: unless-stopped
     environment:
       POSTGRES_DB: librechat
       POSTGRES_USER: librechat
-      POSTGRES_PASSWORD: ${W9_POWER_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U librechat -d librechat"]
       interval: 10s
@@ -89,14 +84,13 @@ services:
 
   rag_api:
     image: ghcr.io/danny-avila/librechat-rag-api-dev-lite:v0.6.0
-    container_name: ${W9_ID}-rag
     restart: unless-stopped
     env_file: .env
     environment:
-      - DB_HOST=${W9_ID}-postgresql
+      - DB_HOST=${DB_HOST:-vectordb}
       - POSTGRES_DB=librechat
       - POSTGRES_USER=librechat
-      - POSTGRES_PASSWORD=${W9_POWER_PASSWORD}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
       - RAG_PORT=8000
     depends_on:
       vectordb:
@@ -113,5 +107,5 @@ volumes:
 
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true

@@ -18,7 +18,7 @@
 
 ### Change Password
 
-1. Change the Studio dashboard password by updating `W9_LOGIN_PASSWORD` / `DASHBOARD_PASSWORD` in `.env` and recreating the `api-gw` service.
+1. Change the Studio dashboard password by updating `DASHBOARD_PASSWORD` in `.env` and recreating the `api-gw` service.
 2. Do not rely on changing `POSTGRES_PASSWORD` after the first startup; the initialized roles require the upstream password rotation procedure, not just an environment edit.
 <!-- W9_GUIDE_END -->
 

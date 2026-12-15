@@ -1,29 +1,5 @@
 {
   "name": "pocketbase",
-  "access": [
-    {
-      "id": "admin",
-      "service": "pocketbase",
-      "port": 8090,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/_/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/api/"
-        }
-      ]
-    }
-  ],
   "trademark": "PocketBase",
   "release": true,
   "upstream": {
@@ -45,29 +21,60 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
   },
-  "credentials": {
-    "username": {
-      "source": "inline",
-      "value": "admin@example.com"
-    },
-    "password": {
-      "source": "container-env",
-      "name": "W9_LOGIN_PASSWORD",
-      "format": "text"
+  "services": {
+    "pocketbase": {
+      "scope": "public",
+      "purpose": "application-backend",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8090,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/_/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "POCKETBASE_ADMIN_EMAIL"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "POCKETBASE_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/api/"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "POCKETBASE_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ],
+      "note": "The first startup creates the configured superuser inside the empty `pb_data` directory. PocketBase is pre-1.0, so upgrades may require manual migration review. Sign in with that superuser account."
     }
-  },
-  "env": {
-    "first_startup_only": [
-      "W9_LOGIN_USER",
-      "W9_LOGIN_PASSWORD"
-    ]
-  },
-  "help": {
-    "init": "The first startup creates the configured superuser inside the empty `pb_data` directory. PocketBase is pre-1.0, so upgrades may require manual migration review.",
-    "login": "Sign in with that superuser account."
   }
 }

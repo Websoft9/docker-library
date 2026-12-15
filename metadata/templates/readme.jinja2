@@ -34,11 +34,13 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 
 ### Ports
 
+{% if ports -%}
 | Purpose | Port |
 | --- | --- |
-{% for row in (ports or []) -%}
+{% for row in ports -%}
 | {{ row.purpose }} | {{ row.port }} |
-{% endfor %}
+{% endfor %}{% else %}No ports are defined in the supplied Compose file.
+{% endif %}
 
 ### Data Directory
 

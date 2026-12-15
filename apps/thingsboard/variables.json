@@ -1,22 +1,5 @@
 {
   "name": "thingsboard",
-  "access": [
-    {
-      "id": "web",
-      "service": "thingsboard-ce",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "ThingsBoard",
   "release": true,
   "upstream": {
@@ -37,17 +20,39 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "2"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 2
   },
-  "database": [
-    {
-      "id": "postgres",
+  "services": {
+    "thingsboard-ce": {
+      "scope": "public",
+      "purpose": "iot-device-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    },
+    "postgres": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "postgres",
           "driver": "postgresql"
         },
         {
@@ -57,14 +62,33 @@
           ]
         }
       ],
-      "datasource": {
-        "SPRING_DATASOURCE_URL": "jdbc:postgresql://${host}:${port}/${name}",
-        "SPRING_DATASOURCE_USERNAME": "${users[*].user}",
-        "SPRING_DATASOURCE_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "SPRING_DATASOURCE_URL",
+          "value": "jdbc:postgresql://{host}:{port}/{database}"
+        },
+        {
+          "name": "SPRING_DATASOURCE_USERNAME",
+          "value": "{user}"
+        },
+        {
+          "name": "SPRING_DATASOURCE_PASSWORD",
+          "value": "{password}"
+        }
+      ]
+    },
+    "tb-web-report": {
+      "scope": "internal",
+      "purpose": "report-generation",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "bindings": [
+        {
+          "name": "REPORTS_SERVER_ENDPOINT_URL",
+          "value": "http://{service.tb-web-report}:8383"
+        }
+      ]
     }
-  ],
-  "credentials": {
-    "none": true
   }
 }

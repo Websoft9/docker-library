@@ -14,14 +14,14 @@
 
 The package runs TYPO3's non-interactive `setup` on first startup, so the database schema, a basic site, and the administrator account are created automatically:
 
-1. Open the app URL and sign in to the backend at `/typo3/` with `W9_LOGIN_USER` / `W9_LOGIN_PASSWORD` from `.env`.
+1. Open the app URL and sign in to the backend at `/typo3/` with `TYPO3_SETUP_ADMIN_USERNAME` and `TYPO3_SETUP_ADMIN_PASSWORD` from `.env`.
 2. Start building content under the auto-generated site.
 
-If `TYPO3_SETUP_ADMIN_PASSWORD` is left empty, first startup falls back to the browser install tool at `/typo3/install.php`; use the bundled MySQL service (host `typo3-mysql`, database/user `typo3`, password `W9_POWER_PASSWORD`).
+If `TYPO3_SETUP_ADMIN_PASSWORD` is left empty, use the browser install tool at `/typo3/install.php` with the `TYPO3_DB_*` settings from `.env`. For a direct Compose deployment, the bundled MySQL host is `mysql`.
 
 ### Change Password
 
-`W9_LOGIN_PASSWORD` is applied only during the first-run install. To change it later, sign in to the TYPO3 backend at `/typo3/` and update the administrator password under **User Settings**, or reset it from the install tool.
+`TYPO3_SETUP_ADMIN_PASSWORD` is applied only during the first-run install. To change it later, sign in to the TYPO3 backend at `/typo3/` and update the administrator password under **User Settings**, or reset it from the install tool.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference

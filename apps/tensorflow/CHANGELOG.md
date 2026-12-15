@@ -1,8 +1,12 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Use service-centric metadata, declare `JUPYTER_TOKEN`, and keep TensorBoard unpublished on platform installations.
+
 ## 2026-11-20
 
-- Set the `tensorboard` port group (`6006`) to `public: false` per `docs/app-access-spec.md` section 4.2, so JupyterLab remains the only default-published port. The upstream compose port mappings are left unchanged.
+- Set the `tensorboard` port group (`6006`) to `public: false` per the V3 minimum-exposure policy in `docs/app-package-redesign-spec.md`, so JupyterLab remains the only default-published port. The upstream compose port mappings are left unchanged.
 
 ## 2026-11-17
 

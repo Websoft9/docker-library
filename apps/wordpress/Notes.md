@@ -1,33 +1,31 @@
 # WordPress
 
-[Bedrock](https://docs.roots.io/bedrock) 是部署 WP 的一个重要开源工具
+[Bedrock](https://docs.roots.io/bedrock) is an open-source tool for deploying WordPress.
 
-## WordPress 连接 Salesforces
+## Salesforce Integration
 
-WordPress 连接  Salesforce 
+### WordPress Plugins
 
-### WordPress 安装插件
+- Gravity Forms for forms.
+- WP Gravity Forms Salesforce to connect forms to Salesforce.
 
--  表单插件 Gravity Forms 
--  连接 Salesforce 插件 WP Gravity Forms Salesforce
+### Connect Gravity Forms to Salesforce
 
-### 配置Gravity Forms 连接 Salesforce
-
-- 配置 Gravity Forms 插件
+- Configure the Gravity Forms plugin.
 
 ![salesforce1](https://user-images.githubusercontent.com/62225175/159213551-8267529b-87c3-40a9-83f0-481bbb27261d.png)
 
-- 配置表单
+- Configure the form.
 
 ![salesforce2](https://user-images.githubusercontent.com/62225175/159213567-9e9d0b57-bd22-4356-99c7-e4ad65f50e0e.png)
 
-### 获取 Salesforce 信息
+### Find Salesforce Settings
 
-- 获取组织信息
+- Find the organization ID.
 
 ![salesforce3-OrganizationID](https://user-images.githubusercontent.com/62225175/159213674-edfd03d0-cd69-474e-999d-1adc4e5c4bd9.png)
 
-- 获取 Domain  Url
+- Find the domain URL.
 
 ![salesforce3-domain](https://user-images.githubusercontent.com/62225175/159213658-5c9571a4-0bec-48e2-8b65-9d91cf3bd7c1.png)
 

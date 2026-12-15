@@ -1,29 +1,5 @@
 {
   "name": "consul",
-  "access": [
-    {
-      "id": "web",
-      "service": "consul-server",
-      "port": 8500,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/ui/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/v1/"
-        }
-      ]
-    }
-  ],
   "trademark": "Consul",
   "release": true,
   "upstream": {
@@ -44,8 +20,40 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
+  },
+  "services": {
+    "consul-server": {
+      "scope": "public",
+      "purpose": "service-discovery",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8500,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/ui/"
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/v1/"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

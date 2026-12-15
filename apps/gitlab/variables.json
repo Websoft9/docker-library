@@ -1,56 +1,5 @@
 {
   "name": "gitlab",
-  "access": [
-    {
-      "id": "http",
-      "service": "gitlab",
-      "port": 80,
-      "public": true,
-      "rootUrl": [
-        "GITLAB_EXTERNAL_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        },
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/admin"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/api/v4"
-        }
-      ]
-    },
-    {
-      "id": "ssh",
-      "service": "gitlab",
-      "port": 22,
-      "public": true,
-      "mappedPort": [
-        "GITLAB_SSH_PORT"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "ssh"
-          ],
-          "scheme": "ssh"
-        }
-      ]
-    }
-  ],
   "trademark": "Gitlab",
   "release": true,
   "edition": [
@@ -62,14 +11,6 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "8",
-    "disk": "10"
-  },
-  "help": {
-    "runner": "This package deploys GitLab only. GitLab Runner is not started by default because it requires separate registration and runner-specific configuration."
-  },
   "upstream": {
     "image": "https://hub.docker.com/r/gitlab/gitlab-ce",
     "releases": "https://github.com/gitlabhq/gitlabhq/tags",
@@ -80,9 +21,97 @@
       "https://docs.gitlab.com/update/versions/gitlab_19_changes"
     ]
   },
-  "env": {
-    "first_startup_only": [
-      "W9_LOGIN_PASSWORD"
-    ]
+  "requirements": {
+    "cpu": 2,
+    "memory": 8,
+    "disk": 10
+  },
+  "services": {
+    "gitlab": {
+      "scope": "public",
+      "purpose": "devops-platform",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            },
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/admin",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "literal",
+                    "value": "root"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "GITLAB_ROOT_PASSWORD"
+                  }
+                }
+              ]
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/api/v4"
+            }
+          ],
+          "bindings": [
+            {
+              "name": "GITLAB_EXTERNAL_URL",
+              "value": "{url}"
+            }
+          ]
+        },
+        {
+          "port": 22,
+          "usage": "ssh-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "ssh"
+              ],
+              "scheme": "ssh"
+            }
+          ],
+          "bindings": [
+            {
+              "name": "GITLAB_SSH_PORT",
+              "value": "{port}"
+            }
+          ]
+        }
+      ],
+      "note": "This package deploys GitLab only. GitLab Runner is not started by default because it requires separate registration and runner-specific configuration.",
+      "secrets": [
+        {
+          "name": "GITLAB_ROOT_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    },
+    "runner": {
+      "scope": "none",
+      "purpose": "ci-job-execution"
+    }
   }
 }

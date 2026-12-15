@@ -1,25 +1,5 @@
 {
   "name": "akeneo",
-  "access": [
-    {
-      "id": "web",
-      "service": "akeneo",
-      "port": 80,
-      "public": true,
-      "rootUrl": [
-        "AKENEO_PIM_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Akeneo",
   "release": true,
   "upstream": {
@@ -45,17 +25,78 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "5"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 5
   },
-  "database": [
-    {
-      "id": "mysql",
+  "services": {
+    "akeneo": {
+      "scope": "public",
+      "purpose": "product-information-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "AKENEO_ADMIN_USER"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "AKENEO_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ],
+          "bindings": [
+            {
+              "name": "AKENEO_PIM_URL",
+              "value": "{url}"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "AKENEO_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ],
+      "bindings": [
+        {
+          "name": "APP_INDEX_HOSTS",
+          "value": "{service.elasticsearch}:9200"
+        }
+      ],
+      "note": "Akeneo requires MySQL 8.4 and Elasticsearch 8.17 for this package. This package bundles MySQL 8.4 and Elasticsearch 8.17.0 for a single-node deployment."
+    },
+    "worker": {
+      "scope": "internal",
+      "purpose": "background-job-processing",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "mysql": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mysql",
           "driver": "mysql"
         },
         {
@@ -65,33 +106,37 @@
           ]
         }
       ],
-      "datasource": {
-        "APP_DATABASE_HOST": "${host}",
-        "APP_DATABASE_PORT": "${port}",
-        "APP_DATABASE_NAME": "${name}",
-        "APP_DATABASE_USER": "${users[*].user}",
-        "APP_DATABASE_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "APP_DATABASE_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "APP_DATABASE_PORT",
+          "value": "{port}"
+        },
+        {
+          "name": "APP_DATABASE_NAME",
+          "value": "{database}"
+        },
+        {
+          "name": "APP_DATABASE_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "APP_DATABASE_PASSWORD",
+          "value": "{password}"
+        }
+      ]
     },
-    {
-      "id": "elasticsearch",
+    "elasticsearch": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "elasticsearch",
           "driver": "elasticsearch"
         }
-      ],
-      "users": []
+      ]
     }
-  ],
-  "env": {
-    "first_startup_only": [
-      "AKENEO_ADMIN_USER",
-      "AKENEO_ADMIN_PASSWORD"
-    ]
-  },
-  "help": {
-    "db": "Akeneo requires MySQL 8.4 and Elasticsearch 8.17 for this package. This package bundles MySQL 8.4 and Elasticsearch 8.17.0 for a single-node deployment."
   }
 }

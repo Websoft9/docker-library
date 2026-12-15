@@ -1,22 +1,5 @@
 {
   "name": "redpandaconsole",
-  "access": [
-    {
-      "id": "web",
-      "service": "redpanda-console",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Redpanda Console",
   "release": true,
   "upstream": {
@@ -37,8 +20,33 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "2"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 2
+  },
+  "services": {
+    "redpanda-console": {
+      "scope": "public",
+      "purpose": "streaming-administration",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

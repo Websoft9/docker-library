@@ -1,22 +1,5 @@
 {
   "name": "chatwoot",
-  "access": [
-    {
-      "id": "web",
-      "service": "rails",
-      "port": 3000,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Chatwoot",
   "release": true,
   "upstream": {
@@ -37,17 +20,54 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "1"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 1
   },
-  "database": [
-    {
-      "id": "postgres",
+  "services": {
+    "rails": {
+      "scope": "public",
+      "purpose": "customer-support",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 3000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "note": "First run: open the site and create the administrator account in the Chatwoot setup flow, then sign in with those credentials."
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "SECRET_KEY_BASE",
+          "generator": "hex",
+          "bytes": 32
+        }
+      ]
+    },
+    "sidekiq": {
+      "scope": "internal",
+      "purpose": "background-job-processing",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "postgres": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "postgres",
           "driver": "postgresql"
         },
         {
@@ -57,37 +77,44 @@
           ]
         }
       ],
-      "datasource": {
-        "POSTGRES_HOST": "${host}",
-        "POSTGRES_DATABASE": "${name}",
-        "POSTGRES_USERNAME": "${users[*].user}",
-        "POSTGRES_PASSWORD": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "POSTGRES_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "POSTGRES_PORT",
+          "value": "{port}"
+        },
+        {
+          "name": "POSTGRES_DATABASE",
+          "value": "{database}"
+        },
+        {
+          "name": "POSTGRES_USERNAME",
+          "value": "{user}"
+        },
+        {
+          "name": "POSTGRES_PASSWORD",
+          "value": "{password}"
+        }
+      ]
     },
-    {
-      "id": "redis",
+    "redis": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "redis",
           "driver": "redis"
         }
       ],
-      "users": [],
-      "datasource": {
-        "REDIS_URL": "redis://${host}:${port}"
-      }
+      "bindings": [
+        {
+          "name": "REDIS_URL",
+          "value": "redis://{host}:{port}"
+        }
+      ],
+      "users": []
     }
-  ],
-  "credentials": {},
-  "env": {
-    "secrets": [
-      "SECRET_KEY_BASE"
-    ]
-  },
-  "help": {
-    "init": "First run: open the site and create the administrator account in the Chatwoot setup flow, then sign in with those credentials.",
-    "login": "Sign in with the administrator account you created in the setup flow.",
-    "db": "After each image upgrade, run `docker compose run --rm rails bundle exec rails db:chatwoot_prepare` before or immediately after restarting the stack so Chatwoot applies the required database migrations."
   }
 }

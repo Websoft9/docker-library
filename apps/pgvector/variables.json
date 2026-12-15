@@ -1,21 +1,5 @@
 {
   "name": "pgvector",
-  "access": [
-    {
-      "id": "db",
-      "service": "pgvector",
-      "port": 5432,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "db"
-          ],
-          "scheme": "postgresql"
-        }
-      ]
-    }
-  ],
   "trademark": "pgvector",
   "release": true,
   "upstream": {
@@ -35,18 +19,52 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 1
   },
-  "env": {
-    "first_startup_only": [
-      "POSTGRES_DB",
-      "POSTGRES_PASSWORD",
-      "POSTGRES_USER"
-    ]
-  },
-  "help": {
-    "db": "pgvector extends PostgreSQL 18 (Debian trixie) with vector similarity search. This package pins the image tag to pg18-trixie."
+  "services": {
+    "pgvector": {
+      "scope": "public",
+      "purpose": "relational-database",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 5432,
+          "usage": "database-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "db"
+              ],
+              "scheme": "postgresql",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "POSTGRES_USER"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "POSTGRES_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "POSTGRES_PASSWORD",
+          "generator": "password"
+        }
+      ],
+      "note": "The bundled init script enables vector in POSTGRES_DB. POSTGRES_DB, POSTGRES_USER and POSTGRES_PASSWORD initialize an empty data directory only."
+    }
   }
 }

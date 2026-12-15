@@ -1,33 +1,5 @@
 {
   "name": "supabase",
-  "access": [
-    {
-      "id": "studio",
-      "service": "api-gw",
-      "port": 8000,
-      "public": true,
-      "rootUrl": [
-        "SUPABASE_PUBLIC_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "admin",
-            "gateway"
-          ],
-          "scheme": "http",
-          "path": "/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/rest/v1/"
-        }
-      ]
-    }
-  ],
   "trademark": "Supabase",
   "release": true,
   "upstream": {
@@ -52,98 +24,239 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "40"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 40
   },
-  "database": [
-    {
-      "id": "postgres",
+  "services": {
+    "studio": {
+      "scope": "internal",
+      "purpose": "administration-console"
+    },
+    "api-gw": {
+      "scope": "public",
+      "purpose": "api-gateway",
+      "ports": [
+        {
+          "port": 8000,
+          "usage": "gateway-traffic",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin",
+                "gateway"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "DASHBOARD_USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "DASHBOARD_PASSWORD"
+                  }
+                }
+              ]
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/rest/v1/"
+            }
+          ],
+          "bindings": [
+            {
+              "name": "SUPABASE_PUBLIC_URL",
+              "value": "{url}"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "JWT_SECRET",
+          "generator": "secretKey"
+        },
+        {
+          "name": "ANON_KEY",
+          "generator": "jwt",
+          "from": "JWT_SECRET"
+        },
+        {
+          "name": "SERVICE_ROLE_KEY",
+          "generator": "jwt",
+          "from": "JWT_SECRET"
+        },
+        {
+          "name": "SECRET_KEY_BASE",
+          "generator": "base64"
+        },
+        {
+          "name": "REALTIME_DB_ENC_KEY",
+          "generator": "secretKey",
+          "length": 16
+        },
+        {
+          "name": "VAULT_ENC_KEY",
+          "generator": "secretKey"
+        },
+        {
+          "name": "PG_META_CRYPTO_KEY",
+          "generator": "secretKey"
+        },
+        {
+          "name": "S3_PROTOCOL_ACCESS_KEY_ID",
+          "generator": "secretKey"
+        },
+        {
+          "name": "S3_PROTOCOL_ACCESS_KEY_SECRET",
+          "generator": "secretKey"
+        },
+        {
+          "name": "DASHBOARD_PASSWORD",
+          "generator": "password"
+        }
+      ],
+      "note": "This package declares its bundled Supabase Postgres databases and known roles for information only; external databases are not offered. Keep the existing roles, shared password, extensions, and initialization scripts together. Kong, logs/analytics, PgBouncer, and TLS proxy overrides are not enabled in the base package."
+    },
+    "auth": {
+      "scope": "internal",
+      "purpose": "authentication"
+    },
+    "rest": {
+      "scope": "internal",
+      "purpose": "database-rest-api"
+    },
+    "realtime": {
+      "scope": "internal",
+      "purpose": "realtime-events"
+    },
+    "storage": {
+      "scope": "internal",
+      "purpose": "object-storage"
+    },
+    "imgproxy": {
+      "scope": "internal",
+      "purpose": "image-transformation"
+    },
+    "meta": {
+      "scope": "internal",
+      "purpose": "database-metadata-api"
+    },
+    "functions": {
+      "scope": "internal",
+      "purpose": "edge-function-execution"
+    },
+    "db": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "db",
           "driver": "postgresql"
         }
       ],
-      "name": [
-        "${POSTGRES_DB}",
-        "_supabase"
-      ],
       "users": [
         {
-          "user": "postgres",
-          "password": "${POSTGRES_PASSWORD}",
+          "user": {
+            "source": "literal",
+            "value": "postgres"
+          },
+          "password": {
+            "source": "env",
+            "value": "POSTGRES_PASSWORD"
+          },
           "usage": [
             "application",
             "administration"
           ]
         },
         {
-          "user": "supabase_admin",
-          "password": "${POSTGRES_PASSWORD}",
+          "user": {
+            "source": "literal",
+            "value": "supabase_admin"
+          },
+          "password": {
+            "source": "env",
+            "value": "POSTGRES_PASSWORD"
+          },
           "usage": [
             "application"
           ]
         },
         {
-          "user": "authenticator",
-          "password": "${POSTGRES_PASSWORD}",
+          "user": {
+            "source": "literal",
+            "value": "authenticator"
+          },
+          "password": {
+            "source": "env",
+            "value": "POSTGRES_PASSWORD"
+          },
           "usage": [
             "application"
           ]
         },
         {
-          "user": "pgbouncer",
-          "password": "${POSTGRES_PASSWORD}",
+          "user": {
+            "source": "literal",
+            "value": "pgbouncer"
+          },
+          "password": {
+            "source": "env",
+            "value": "POSTGRES_PASSWORD"
+          },
           "usage": [
             "application"
           ]
         },
         {
-          "user": "supabase_auth_admin",
-          "password": "${POSTGRES_PASSWORD}",
+          "user": {
+            "source": "literal",
+            "value": "supabase_auth_admin"
+          },
+          "password": {
+            "source": "env",
+            "value": "POSTGRES_PASSWORD"
+          },
           "usage": [
             "application"
           ]
         },
         {
-          "user": "supabase_functions_admin",
-          "password": "${POSTGRES_PASSWORD}"
+          "user": {
+            "source": "literal",
+            "value": "supabase_functions_admin"
+          },
+          "password": {
+            "source": "env",
+            "value": "POSTGRES_PASSWORD"
+          }
         },
         {
-          "user": "supabase_storage_admin",
-          "password": "${POSTGRES_PASSWORD}",
+          "user": {
+            "source": "literal",
+            "value": "supabase_storage_admin"
+          },
+          "password": {
+            "source": "env",
+            "value": "POSTGRES_PASSWORD"
+          },
           "usage": [
             "application"
           ]
         }
       ]
+    },
+    "supavisor": {
+      "scope": "internal",
+      "purpose": "database-connection-pooling"
     }
-  ],
-  "env": {
-    "first_startup_only": [
-      "POSTGRES_PASSWORD"
-    ],
-    "secrets": [
-      "JWT_SECRET",
-      {
-        "ANON_KEY": "jwt:JWT_SECRET"
-      },
-      {
-        "SERVICE_ROLE_KEY": "jwt:JWT_SECRET"
-      },
-      {
-        "SECRET_KEY_BASE": "base64"
-      },
-      "REALTIME_DB_ENC_KEY",
-      "VAULT_ENC_KEY",
-      "PG_META_CRYPTO_KEY",
-      "S3_PROTOCOL_ACCESS_KEY_ID",
-      "S3_PROTOCOL_ACCESS_KEY_SECRET"
-    ]
-  },
-  "help": {
-    "db": "This package declares its bundled Supabase Postgres databases and known roles for information only; external databases are not offered. Keep the existing roles, shared password, extensions, and initialization scripts together. Kong, logs/analytics, PgBouncer, and TLS proxy overrides are not enabled in the base package."
   }
 }

@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated the existing service topology and initialization settings to V3.
+
 ## 2026-11-26
 
 - Split installation guidance into `help.init` (default organization and owner account creation) and `help.login` (sign-in steps).

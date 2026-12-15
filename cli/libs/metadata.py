@@ -15,6 +15,7 @@ class AppMetadata:
     update_policy: str
     archive_reason: str | None = None
     contentful: dict | None = None
+    version_selection: dict | None = None
 
 
 def _load_yaml(path: Path) -> dict:
@@ -88,6 +89,7 @@ def resolve_app_metadata(app_name: str) -> AppMetadata:
         update_policy=update_policy,
         archive_reason=archive_reason,
         contentful=contentful,
+        version_selection=(maintenance.get("version_selection") or {}).get(app_name),
     )
 
 

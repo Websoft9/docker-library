@@ -1,29 +1,5 @@
 {
   "name": "xinference",
-  "access": [
-    {
-      "id": "web",
-      "service": "xinference",
-      "port": 9997,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/ui/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/v1"
-        }
-      ]
-    }
-  ],
   "trademark": "Xinference",
   "release": false,
   "upstream": {
@@ -50,12 +26,40 @@
     }
   ],
   "requirements": {
-    "cpu": "4",
-    "memory": "8",
-    "disk": "20"
+    "cpu": 4,
+    "memory": 8,
+    "disk": 20
   },
-  "credentials": {},
-  "env": {
-    "first_startup_only": []
+  "services": {
+    "xinference": {
+      "scope": "public",
+      "purpose": "model-inference",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 9997,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/ui/"
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/v1"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

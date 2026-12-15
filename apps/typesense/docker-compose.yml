@@ -1,7 +1,6 @@
 services:
   typesense:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: typesense/typesense:30.2
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -14,58 +13,7 @@ services:
       - typesense:/data
     env_file: .env
     environment:
-      - TYPESENSE_API_KEY=${W9_LOGIN_API_KEY}
-
-  docsearch-scraper:
-    image: typesense/docsearch-scraper:latest
-    container_name: ${W9_ID}-scraper
-    restart: unless-stopped
-    logging:
-      driver: "json-file"
-      options:
-        max-file: "5"
-        max-size: 10m
-    deploy:
-      resources:
-        limits:
-          memory: 1g
-          cpus: '0.5'
-    environment:
-      - TYPESENSE_API_KEY=${W9_LOGIN_API_KEY}
-      - TYPESENSE_HOST=${W9_ID}
-      - TYPESENSE_PORT=8108
-      - TYPESENSE_PROTOCOL=http
-      - CONFIG={
-          "index_name":"websoft9",
-          "start_urls":["https://support.websoft9.com/"],
-          "selectors":{
-            "lvl0":{              
-              "selector":"(//ul[contains(@class,'menu__list')]//a[contains(@class, 'menu__link menu__link--sublist menu__link--active')]/text() | //nav[contains(@class, 'navbar')]//a[contains(@class, 'navbar__link--active')]/text())[last()]",
-              "type":"xpath",
-              "global":true,
-              "default_value":"Documentation"},
-            "lvl1":"header h1",
-            "lvl2":"article h2",
-            "lvl3":"article h3",
-            "lvl4":"article h4",
-            "lvl5":"article h5,article td:first-child",
-            "lvl6":"article h6",
-            "text":"article p, article li, article td:last-child"},
-          "strip_chars":" .,;:#",
-          "custom_settings":{
-            "separatorsToIndex":"_",
-            "attributesForFaceting":["language","version","type","docusaurus_tag"],
-            "attributesToRetrieve":["hierarchy","content","anchor","url","url_without_anchor","type"]},          
-          "conversation_id":["833762294"],
-          "nb_hits":46250}
-    depends_on:
-      - typesense
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
-
+      - TYPESENSE_API_KEY=${TYPESENSE_API_KEY}
 
 volumes:
   typesense:

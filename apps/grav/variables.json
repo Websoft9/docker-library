@@ -1,22 +1,5 @@
 {
   "name": "grav",
-  "access": [
-    {
-      "id": "web",
-      "service": "grav",
-      "port": 80,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Grav CMS",
   "release": true,
   "upstream": {
@@ -37,12 +20,34 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "1",
-    "disk": "1"
+    "cpu": 1,
+    "memory": 1,
+    "disk": 1
   },
-  "help": {
-    "init": "First run: open /admin and create the administrator account in the browser, then log in with those credentials.",
-    "login": "Log in at /admin with the administrator account you created."
+  "services": {
+    "grav": {
+      "scope": "public",
+      "purpose": "content-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ],
+      "note": "Open /admin to create the first administrator account, then use that account to sign in."
+    }
   }
 }

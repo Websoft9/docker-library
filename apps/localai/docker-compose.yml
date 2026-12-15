@@ -1,7 +1,6 @@
 services:
   localai:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: localai/localai:v4.6.2
     restart: unless-stopped
     ports:
       - "9001:8080" # Web Console
@@ -23,8 +22,3 @@ volumes:
   backends:
   configuration:
   data:
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true

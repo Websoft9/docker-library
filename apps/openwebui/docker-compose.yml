@@ -1,8 +1,7 @@
 services:
 
   app:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: ghcr.io/open-webui/open-webui:0.11
     restart: unless-stopped
     ports:
       - "9001:8080" # Web UI
@@ -18,7 +17,6 @@ services:
 
   ollama:
     image: ollama/ollama:0.13.1
-    container_name: ${W9_ID}-ollama
     restart: unless-stopped
     profiles:
       - ollama
@@ -27,7 +25,6 @@ services:
 
   chroma:
     image: chromadb/chroma:1.5.9
-    container_name: ${W9_ID}-chroma
     restart: unless-stopped
     profiles:
       - chroma
@@ -41,5 +38,5 @@ volumes:
 
 networks:
   default:
-    name: ${W9_NETWORK}
+    name: ${APP_NETWORK:-websoft9}
     external: true

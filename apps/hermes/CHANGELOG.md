@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-08
+
+- Define the instance secret before expanding it into dashboard and API credentials.
+
+## 2026-12-04
+
+- Migrated to the V3 service schema while preserving the default image, initialization, and storage.
+
 ## 2026-11-26
 
 - Removed the empty `help.db` entry; the schema now rejects empty help values.

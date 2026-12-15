@@ -2,7 +2,7 @@
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/usr/src/app}"
-NEXTJS_VERSION="${W9_VERSION:-latest}"
+NEXTJS_VERSION="${NEXTJS_VERSION:-16.4.0}"
 NEXTJS_CREATE_FLAGS="${NEXTJS_CREATE_FLAGS:---yes --use-npm}"
 
 if [ -f "${APP_DIR}/package.json" ]; then

@@ -3,22 +3,16 @@
 version: '3.8'
 services:
   mariadb:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: mariadb:12.3
     restart: unless-stopped
     env_file: .env
     environment:
-     - MARIADB_ROOT_PASSWORD=${W9_LOGIN_PASSWORD}
+    - MARIADB_ROOT_PASSWORD=${MARIADB_ROOT_PASSWORD}
     ports:
      - "3306:3306" # MariaDB
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     volumes:
      - data:/var/lib/mysql
      - ./src/conf.d/:/etc/mysql/conf.d
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
-
 volumes:
   data:

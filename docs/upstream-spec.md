@@ -19,16 +19,17 @@ The full update pipeline follows five layers:
 1. Release index
    - read the upstream release page or git tags
    - collect known stable version numbers
-   - skip prerelease and versions at or below the current version
+  - compare against the default (first declared community version), not the highest alternate; skip prereleases and versions at or below that baseline
+  - a pinned GitHub release URL with a namespaced tag, such as `releases/tag/self-hosted/v0.8.1`, restricts discovery to that series. Keep the full upstream tag for locating its release and Compose assets.
 
 2. Image verification
    - for each candidate from the release index, verify the image registry has a matching tag
    - candidates are tried from highest to lowest, so a slightly lower image tag wins when the newest has no image yet
    - keep the configured tag literal for reports and discovery (`v`, `.x`, `-lts`, `-core`, etc.); normalization is only for numeric comparisons
-   - among newer stable tags, prefer the same variant tokens before version freshness, then partial token overlap, then other variants as fallback; plain tags prefer plain successors. Within the selected similarity tier, apply the minor-tag policy and choose the newest version
+  - among newer stable tags, prefer the same variant tokens before version freshness, then partial token overlap, then other variants as fallback; plain tags prefer plain successors. Within a similarity tier, sort by numeric version without preferring a lower `x.y` alias over a newer exact patch.
    - image-only channels such as `-lts`/`-core` are discovered from the registry rather than replaced by a plain release-index version; Docker Hub also queries the existing suffix so busy unrelated tags do not hide that channel
-   - scans return up to three distinct stable newer image tags in that order; unavailable release-index candidates are omitted. `latest_version` remains the first recommendation, while `latest_candidates` contains the list. Review tables show the list with the first marked recommended; approval defaults to that first tag and owner edits remain authoritative
-   - prefer stable `x.x` image tags over patch tags
+  - scans return up to three stable newer candidates, reserving slots for both the default minor line and other lines when available. Already-declared options are excluded from recommendations. `version_baseline` identifies the default used, `maintenance_candidate` and `cross_line_candidate` identify the two directions, and `latest_version` remains the first recommendation in `latest_candidates`.
+  - a newer patch under a current `x.y` image tag is still an update candidate. `current_tag_coverage: unverified` means the scan has not compared registry digests and cannot tell whether the current tag already resolves to that patch.
 
 3. Structure layer
    - list all dependency images from the local `docker-compose.yml`
@@ -66,6 +67,7 @@ Fallback rule:
 - if CLI cannot parse a declared source, return `source-error`
 - AI may then research and propose a corrected source
 - `github-releases` falls back to `github-tags` when the repo publishes no releases
+- `github-dirs` reads version directories from an upstream GitHub tree. Directory results are `unverified` and never selectable without separate image evidence; an empty result does not prove that the installed version is current.
 - GitHub release/tag URLs used as the primary version source are read directly; a separate registry verification is only possible when `upstream.image` points to a supported image registry
 
 ## Network Failure Diagnosis
@@ -76,6 +78,21 @@ Fallback rule:
 - HTTP responses such as `401` or `403` are not DNS failures. Preserve the status and registry authentication challenge so that authentication or authorization issues can be diagnosed separately.
 
 ## Scan Outputs
+
+The CLI keeps discovery (`latest_version`, `latest_candidates`) separate from recommendations (`version_actions`, `recommendation_note`). A newer tag is a candidate, not an approval option. The full `configured_versions` baseline is retained on non-plan scans; hiding `latest` in the review does not change it.
+
+Scan every comparable declared option within each released distribution. Identical source requests are shared within that scan. `option_checks` preserves each comparison; partial source or comparison failures do not mean the package is up to date. The automatic patch recommender for Docker Hub and GitHub Releases requires exact release notes identifying a qualifying fix and verification of the exact image tag. Floating aliases and cross-line discoveries are informational unless an explicit version-selection policy and supporting evidence allow an action.
+
+PostgreSQL uses `strategy: maintained-lines` and the official `postgresql-lifecycle` source. The policy can name one compatibility line (`17` at present). The scanner proposes adding it only if supported and no other non-floating option is already present after the default. Other supported lines remain visible without becoming add proposals. Explicit upstream end of support can produce a retirement; absent or failed source data cannot. Routine pinned patch releases from the lifecycle index are not enough evidence for a recommendation.
+
+The scan reports each proposed action with its evidence source and applicable current and target options:
+
+- `upgrade-line` updates an outdated pinned option within its own maintenance line. A floating line alias is not replaced merely because a new patch was published.
+- `add-option` adds an eligible install option without changing the default.
+- `remove-option` retires an explicitly unsupported option from future installs only. When it is the default, the action requires a replacement first.
+- Switching the install default is a separate explicit decision, never an implicit result of the scan. Existing instances and migrations are out of scope for all of these actions.
+
+Targets are checked against the exact image tag. `verified` means the tag exists, not that it can deploy; `unconfirmed` is not publishable evidence. A failed lifecycle lookup yields no retirement recommendations. Approve eligible actions through the [version action checklist](ai-sdlc/07-issue-contracts.md#maintenance-scan-review); the legacy approval command cannot dispatch them. Manual requests use the same action semantics without requiring a scheduled scan.
 
 CLI may emit:
 - `version-change`
@@ -202,7 +219,7 @@ templates must not rely on the consumer substituting legacy URL or port aliases.
 ## AI Fallback Boundary
 
 When `libs app-drift` runs:
-- always trust `dependency_images`
+- use `dependency_images` for raw Compose image references and `package_images` for per-service package defaults. `resolved_image: null` means the static resolver could not establish the default; do not guess a tag from the raw expression. Package defaults do not include deployment overrides, edition selection, or profile filtering.
 - trust `compose_drift` when status is `ok`
 - trust `config_drift` when status is `ok`
 
@@ -216,7 +233,7 @@ AI SHOULD NOT redo the local dependency inventory or local compose parsing that 
 
 Embedded database versions are decided from three layers:
 
-1. Official release notes or vendor documentation - the vendor-tested minimum and upper bound. `variables.json externalDB` remains user-facing verified help only and is never a computation input.
+1. Official release notes or vendor documentation - the vendor-tested minimum and upper bound. Service `providers` and `bindings` describe connection behavior, not version compatibility.
 2. `metadata/db-lifecycle.json` - engine-level lifecycle facts (track and EOL per version), shared by all apps. Refreshed by `libs db-refresh` from the endoflife.date API; the read path treats snapshots older than 45 days as stale. Data changes are reviewed by PR like any data change.
 3. Registry tags - tag availability, fetched by the CLI at assessment time (existing `dockerhub-tags` parser).
 
@@ -248,12 +265,12 @@ Decision rule:
 - candidates = available tags ∩ (>= vendor-tested minimum from official docs) ∩ alive in db-lifecycle
 - LTS/stabled tracks rank above innovation/short-term
 - untested majors above the vendor's documented/tested upper bound are not eligible (AI judgment from prose docs)
-- record the chosen version and official references in the assessment; any verified `externalDB` help update remains separate from computation
-- implementation rule: when the current bundled track is EOL and the vendor supports a newer alive LTS, update `W9_DB_VERSION` in the same app update; run `libs app-check --app <app> --gate database` and record the change in `CHANGELOG.md`
+- record the chosen version and official references in the assessment, independently of connection declarations
+- implementation rule: when the current bundled track is EOL and the vendor supports a newer alive LTS, update the Compose dependency image or its native tag input in the same app update; run `libs app-check --app <app> --gate database` and record the change in `CHANGELOG.md`
 
 Division of labor:
 
-- CLI: current `W9_DB_VERSION`, lifecycle table, registry tags
+- CLI: resolved bundled database images (`libs app-info` and `libs app-drift`), lifecycle table, registry tags
 - AI: vendor-tested minimum and upper bound from official docs, final pick, recording the verified result in the assessment
 
 ## Design Rule
@@ -263,6 +280,8 @@ Do not ask CLI to understand arbitrary webpages.
 Do not ask AI to perform routine deterministic scanning when a stable source type exists.
 
 ## Runtime Credential Metadata
+
+Active V3 packages declare credentials on port endpoints and use service-level `secrets` for generated inputs. See [the V3 package contract](app-package-redesign-spec.md). The examples below document historical formats for archive readers only.
 
 Some apps generate an initial username, password, or token at first startup instead of taking it from `.env`,
 or use separate credentials for first-time initialization (`initial`) and steady-state sign-in (`login`).
@@ -343,83 +362,53 @@ facts only: which entries exist, which Compose service and container port each t
 and which wire protocol it speaks. It does not record hosts, domains, certificates,
 reachability, or proxy capability.
 
-Existing access values are unused development placeholders, not an enabled runtime contract.
-They may be replaced or removed without preserving old keys or supporting both formats.
-The Schema and CLI require the port-group shape below. Undeclared access remains unknown and
-fails the access gate and publication; it must not be replaced with an unjustified empty array.
-The library does not infer port groups or implement the downstream instance resolver.
+For current packages, declare verified port groups under `services.<service>.ports[]` and
+run `libs app-check --app <app> --gate access`. Follow the [V3 access declaration](app-package-redesign-spec.md#v3-访问声明)
+for the exact structure, native bindings and publishing rules. The library does not infer port
+groups or implement the downstream instance resolver.
 
-### Supported Shape
+### V3 Consumer Fields
+
+| Package field | Consumer meaning |
+| --- | --- |
+| `services.<service>.purpose` | Optional primary responsibility of the Compose service, even if it declares no ports. An internal database `provider` can already identify that responsibility; consumers must allow `purpose` to be absent. |
+| `services.<service>.ports[].usage` | Required description of the whole listener, including ports without `endpoints`. It is not a protocol or an endpoint role. |
+| `services.<service>.ports[].endpoints[].roles` | Classification of each logical entry. Several entries on the same port can have different roles and share one `usage`. |
+
+For example, the Graylog package declares the following fields (excerpt):
 
 ```json
 {
-  "access": [
-    {
-      "id": "notebook",
-      "service": "tensorflow",
-      "port": 8888,
-      "public": true,
-      "endpoints": [
-        {"roles": ["notebook"], "scheme": "http", "path": "/"}
+  "services": {
+    "graylog": {
+      "purpose": "log-management",
+      "ports": [
+        {
+          "port": 9000,
+          "public": true,
+          "usage": "web-access",
+          "endpoints": [
+            {"roles": ["dashboard"], "scheme": "http", "path": "/"},
+            {"roles": ["api"], "scheme": "http", "path": "/api/"}
+          ]
+        }
       ]
     },
-    {
-      "id": "tensorboard",
-      "service": "tensorflow",
-      "port": 6006,
-      "public": true,
-      "endpoints": [
-        {"roles": ["dashboard"], "scheme": "http", "path": "/"}
-      ]
-    }
-  ]
+    "datanode": {"purpose": "search"}
+  }
 }
 ```
 
-- `access` is an ordered array of port groups (`[]` when the package exposes no network entry).
-  Order it so the browser-facing groups (`kind == ui`) come first and the main one leads: install
-  pre-fills a default domain for every group whose `endpoints[].roles` include a `ui` role, and the
-  first of them becomes the instance primary domain. When the app has no `ui` role at all, the first
-  URL-capable group is used instead. Pure `gateway`, `metrics` and internal `api` groups belong after
-  the `ui` groups because they are not default domain targets. See [app-access-spec.md](app-access-spec.md).
-- Each group requires `id`, `service`, `port`, `public`, and `endpoints`. `id` is the stable
-  reference used by instance port settings, domain bindings and per-group gateway configuration.
-- `port` is a container port and `protocol` (default `tcp`) is the transport; the same numeric
-  port on TCP and UDP is two groups. Only default-active long-running services belong here, not
-  one-shot `init` containers or disabled mutually exclusive profiles.
-- `public` is the default host-publishing switch and must agree with the repository default
-  `docker-compose.yml` mapping. `requireDomain` / `requireHttps` mark groups that cannot be
-  reached by bare IP or must always use TLS.
-- `rootUrl`, `host` and `mappedPort` list native environment variable names that receive the
-  group's effective public URL, public host form and host port. Each name must be declared in
-  `.env` and written by exactly one declaration. They are not platform aliases.
-- Each endpoint requires `roles` and `scheme`. `roles` (functional purpose) and `scheme` (wire
-  protocol) are orthogonal and validated against `metadata/access-types.json`; every role must
-  allow that `scheme`. Order roles by `kind` (`ui` → `api` → `infra`). Merge roles when the
-  service, resolved port, scheme, path and query describe the same endpoint.
-  Kinds are role-derived groups for display and filtering, not connection methods or proxy
-  capabilities.
-- `service` is a Compose service name. Consumers resolve targets from the configuration used by
-  the running instance, not unapplied `.env` changes. Compose-only mappings are expected
-  configuration, not proof of a live address. Runtime lookup is scoped to the app instance,
-  service, and enabled configuration. Inactive or absent containers are not ready; ambiguous
-  targets are errors, not first-match choices.
-- `path` and `query` are allowed only for path-capable schemes; `path` is an access path,
-  not a proxy routing or rewrite rule.
-- For reverse proxying, `http`, `https`, `ws` and `wss` endpoints are domain-binding candidates
-  regardless of role or UI. The platform confirms proxy and app support and chooses routing;
-  service/port equality does not prescribe how many domains to use.
-- Do not declare internal cluster ports or WebRTC media transports as app access endpoints.
-  Published media transports must be explicitly exempted in Compose per the access spec.
-  Optional collection inputs intended for operator use can be declared with empty `endpoints`.
-  Internal database dependencies belong to the `database` contract.
-- `defaultScheme` and legacy fixed surface keys are rejected.
-- Static checks compare target-service `ports` / `expose` evidence, per transport, from the
-  default `.env`; explicit conflicts fail, missing evidence is reported as unverified.
-  Deployment tests verify actual listeners, protocols, and access paths. Published mappings
-  alone do not prove them.
-- Endpoint paths follow the safety rules in the access spec.
-  Query credential-field checks supplement, but cannot replace, review of public static values.
+`purpose` and `usage` are descriptive only. Do not use them to identify a port group,
+decide host publishing or domain binding, configure proxies or probes, or infer reachability.
+The package service key, container port and transport identify a port group.
 
-Structure and validation rules: [app-access-spec.md](app-access-spec.md).
-Run `libs app-check --app <app> --gate access`; `app-info` and reports expose `access_metadata`.
+`libs app-info --app <app> --json` returns `usage` on the port entries in
+`access_metadata.entries` and declared `purpose` values in `service_purposes`, keyed by
+Compose service name. The `services` field remains a list of names. `service_purposes`
+includes declared purposes for services without ports and omits services with no declared
+purpose.
+
+`libs app-check --app <app> --gate access` checks the current package declaration;
+`app-info` and reports expose the resulting `access_metadata`. Static validation is not
+evidence of a live listener or a reachable endpoint.

@@ -28,7 +28,7 @@ Websoft9 packages this app from the official [Umami Docker image](https://ghcr.i
 
 <!-- W9_NOTE_START -->
 - The admin account is seeded on first start as `admin` / `umami`; change it after the first login.
-- `DATABASE_URL` points at the bundled PostgreSQL service `${W9_ID}-postgresql`.
+- `DATABASE_URL` points at the bundled Compose service `postgresql` by default.
 - `TWO_FACTOR_ENCRYPTION_KEY` (64 hex characters) must be set to use two-factor authentication.
 - Database migrations run automatically on container start.
 <!-- W9_NOTE_END -->
@@ -85,11 +85,11 @@ Configuration is overridden by mounting `./src/postgresql_init.sh` to `/docker-e
 ## Troubleshooting
 
 **Container stays unhealthy?**
-- The first start runs database migrations; wait a minute and check `docker compose logs ${W9_ID}`.
+- The first start runs database migrations; wait a minute and check `docker compose logs umami`.
 
 **Login fails with the default credentials?**
 - The `admin` / `umami` account exists only on a fresh database. If it was changed, reset it from the database or recreate the stack.
 
 **Database connection error?**
-- Confirm `${W9_ID}-postgresql` is healthy and that `DATABASE_URL` matches the bundled database.
+- Confirm the `postgresql` service is healthy and that `DATABASE_URL` matches the bundled database.
 <!-- W9_TROUBLESHOOT_END -->

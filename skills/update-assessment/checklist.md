@@ -15,10 +15,12 @@
 - [ ] Perform read-only conformance screening for app-local structure, policy, metadata, and generated README compatibility
 - [ ] Classify conformance finding: ok | minor-fixes | blocking-fixes
 - [ ] Identify DB dependency images from `.venv/bin/libs app-drift` output
-- [ ] Verify the vendor-tested DB minimum in official docs; keep `externalDB` as help only, never a computation input
+- [ ] Verify vendor-tested DB version bounds in official docs, not service connection declarations
 - [ ] Read `metadata/db-lifecycle.json`; run `.venv/bin/libs db-refresh` if engine missing or snapshot stale (>45 days)
 - [ ] Compute DB candidates: alive, >= min, LTS preferred over innovation
 - [ ] Judge vendor-tested DB upper bound from release notes or docs
 - [ ] Report DB finding: recommendation + reason, or `no change`
 - [ ] Apply `x.x` vs `x.x.x` tag policy
 - [ ] Produce final decision: auto-update | review-first | defer | skip
+- [ ] For `auto-update` or `review-first`, include the intended configuration, expected images by service with sources, and required checks with mode, observable pass condition, and evidence to capture
+- [ ] Identify unresolved prerequisites and how to confirm them; explain when runtime checks are not required or when validation is not scheduled

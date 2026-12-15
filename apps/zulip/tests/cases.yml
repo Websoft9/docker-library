@@ -1,5 +1,6 @@
 skip:
   - id: web-access
+    reason: The dedicated HTTPS login case verifies the public entry.
 
 custom:
   - id: login-page

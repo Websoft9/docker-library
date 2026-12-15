@@ -1,8 +1,12 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to service-centric metadata and retained the PostgreSQL connection options and opt-in TCP and UDP Calls ports.
+
 ## 2026-11-20
 
-- Set the `calls-tcp` and `calls-udp` port groups (`8443`) to `public: false` per `docs/app-access-spec.md` section 4.2, so the Calls ports are enabled on demand after Calls is turned on in the app. The upstream compose port mappings are left unchanged.
+- Set the `calls-tcp` and `calls-udp` port groups (`8443`) to `public: false` per the V3 minimum-exposure policy in `docs/app-package-redesign-spec.md`, so the Calls ports are enabled on demand after Calls is turned on in the app. The upstream compose port mappings are left unchanged.
 
 ## 2026-11-17
 

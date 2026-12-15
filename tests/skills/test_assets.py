@@ -86,6 +86,22 @@ def test_access_workflows_use_the_single_supported_contract():
         for filename in ("SKILL.md", "checklist.md", "prompt-fragments.md"):
             path = REPO_ROOT / "skills" / name / filename
             text = path.read_text(encoding="utf-8")
-            assert "docs/app-access-spec.md" in text, path
+            assert "docs/app-package-redesign-spec.md" in text, path
+            assert "docs/app-access-spec.md" not in text, path
             assert "--gate access" in text, path
             assert "defaultScheme" not in text, path
+
+
+def test_active_runtime_restore_and_assessment_use_native_v3_inputs():
+    paths = [REPO_ROOT / "docs/runtime-app-spec.md"]
+    paths.extend(REPO_ROOT / "skills" / skill / filename
+                 for skill in ("restore-app", "update-assessment")
+                 for filename in ("SKILL.md", "checklist.md", "prompt-fragments.md", "facts-to-collect.md")
+                 if (REPO_ROOT / "skills" / skill / filename).is_file())
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        for legacy in ("W9_VERSION", "W9_DB_VERSION", "externalDB", "access[].port"):
+            assert legacy not in text, path
+    for filename in ("SKILL.md", "checklist.md", "prompt-fragments.md"):
+        path = REPO_ROOT / "skills/restore-app" / filename
+        assert "restore_ready" in path.read_text(encoding="utf-8"), path

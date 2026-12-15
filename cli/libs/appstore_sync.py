@@ -3,6 +3,7 @@ from __future__ import annotations
 import shlex
 import hashlib
 import json
+import re
 import shutil
 import tempfile
 from collections.abc import Callable
@@ -10,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import jsonschema
+import yaml
 
 from libs import catalog
 from libs import remote
@@ -63,17 +65,24 @@ def _run(command: list[str], *, progress: ProgressWriter | None = None, verbose:
 def _stage_app_dir(app_name: str, version: str | None) -> tuple[Path, Path | None]:
     """Return the app directory to upload and an optional temp root to clean up.
 
-    A version override is applied only to a temporary copy so the repository
-    .env and the app's supported-version metadata stay untouched.
+    A version override is applied only to a temporary copy.
     """
     source = repo_path("apps", app_name)
-    if not version:
-        return source, None
     if not source.is_dir():
         raise FileNotFoundError(f"repo app directory not found: apps/{app_name}")
     temp_root = Path(tempfile.mkdtemp(prefix=f"libs-appstore-sync-{app_name}-"))
     staged = temp_root / app_name
-    shutil.copytree(source, staged)
+    try:
+        instance_files = shutil.ignore_patterns(".libs-instance.json", "v3-instances", ".secrets")
+        shutil.copytree(source, staged, ignore=lambda directory, names: set(instance_files(directory, names))
+                        | ({"tests"} if Path(directory) == source else set()))
+        if version and _stage_services_version(staged, version):
+            return staged, temp_root
+    except Exception:
+        shutil.rmtree(temp_root, ignore_errors=True)
+        raise
+    if not version:
+        return staged, temp_root
     env_path = staged / ".env"
     if not env_path.is_file():
         shutil.rmtree(temp_root, ignore_errors=True)
@@ -91,6 +100,39 @@ def _stage_app_dir(app_name: str, version: str | None) -> tuple[Path, Path | Non
         updated.append(f"W9_VERSION={version}")
     env_path.write_text("\n".join(updated) + "\n", encoding="utf-8")
     return staged, temp_root
+
+
+def _stage_services_version(staged: Path, version: str) -> bool:
+    variables_path = staged / "variables.json"
+    if not variables_path.is_file():
+        return False
+    variables = json.loads(variables_path.read_text(encoding="utf-8"))
+    if "services" not in variables:
+        return False
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}", version):
+        raise ValueError(f"invalid image tag for --version: {version!r}")
+    compose_path = staged / "docker-compose.yml"
+    compose = yaml.safe_load(compose_path.read_text(encoding="utf-8"))
+    updated = False
+    for service, spec in variables["services"].items():
+        image_spec = spec.get("image", {})
+        if image_spec.get("tagFrom") != "edition":
+            continue
+        config = compose["services"][service]
+        image = config.get("image", "").split("@", 1)[0]
+        repo, separator, _ = image.rpartition(":")
+        if not separator or ":" not in image.rsplit("/", 1)[-1] or "${" in image:
+            raise ValueError(f"{service}: candidate sync requires a fixed Compose image tag")
+        tag = image_spec.get("template", "{version}").replace("{version}", version)
+        config["image"] = f"{repo}:{tag}"
+        updated = True
+    if not updated or not variables.get("edition"):
+        raise ValueError("V3 candidate sync requires an edition and an edition-driven Compose image")
+    supported = variables["edition"][0]["version"]
+    variables["edition"][0]["version"] = [version, *(tag for tag in supported if tag != version)]
+    compose_path.write_text(yaml.safe_dump(compose, sort_keys=False), encoding="utf-8")
+    variables_path.write_text(json.dumps(variables, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return True
 
 
 def _sync_app_dir(
@@ -364,9 +406,12 @@ def prepare_preview(
 
     from libs.secret_audit import check_secret_templates
     from libs.access import access_metadata, load_access_types
+    from libs.package_layout import distribution_packages
     from libs.validate import _database_metadata_result
 
     app_target_dir = repo_path("apps", app_name)
+    if (app_target_dir / "variables.json").is_file() and distribution_packages(app_target_dir):
+        raise ValueError("Direct appstore-sync does not support distribution indexes; validate the filtered library artifact first.")
     metadata_check = _database_metadata_result(app_target_dir)
     if not metadata_check["ok"]:
         raise ValueError("Invalid database declaration; run libs app-check before appstore-sync.")

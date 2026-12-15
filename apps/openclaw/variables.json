@@ -1,40 +1,5 @@
 {
   "name": "openclaw",
-  "access": [
-    {
-      "id": "web",
-      "service": "openclaw-gateway",
-      "port": 18789,
-      "public": true,
-      "rootUrl": [
-        "OPENCLAW_PUBLIC_ORIGIN"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web",
-            "gateway"
-          ],
-          "scheme": "http",
-          "path": "/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "ws",
-          "path": "/"
-        }
-      ]
-    },
-    {
-      "id": "bridge",
-      "service": "openclaw-gateway",
-      "port": 18790,
-      "public": false,
-      "endpoints": []
-    }
-  ],
   "trademark": "OpenClaw",
   "release": true,
   "upstream": {
@@ -53,15 +18,83 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "2",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 2,
+    "disk": 10
   },
-  "credentials": {},
-  "env": {
-    "first_startup_only": []
-  },
-  "help": {
-    "db": "No bundled database. The Gateway token is seeded from W9_LOGIN_PASSWORD. The package reads OPENCLAW_PUBLIC_ORIGIN and OPENCLAW_TRUSTED_PROXIES for reverse-proxy access on each recreate."
+  "services": {
+    "openclaw-gateway": {
+      "scope": "public",
+      "purpose": "agent-gateway",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 18789,
+          "usage": "gateway-traffic",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web",
+                "gateway"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "token",
+                  "token": {
+                    "source": "env",
+                    "value": "OPENCLAW_GATEWAY_TOKEN"
+                  }
+                }
+              ]
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "ws",
+              "path": "/"
+            }
+          ],
+          "bindings": [
+            {
+              "name": "OPENCLAW_PUBLIC_ORIGIN",
+              "value": "{url}"
+            }
+          ]
+        },
+        {
+          "port": 18790,
+          "usage": "browser-control",
+          "public": false,
+          "endpoints": []
+        }
+      ],
+      "note": "No bundled database. The Gateway token is seeded from OPENCLAW_GATEWAY_TOKEN. The package reads OPENCLAW_PUBLIC_ORIGIN and OPENCLAW_TRUSTED_PROXIES for reverse-proxy access on each recreate.",
+      "secrets": [
+        {
+          "name": "OPENCLAW_GATEWAY_TOKEN",
+          "generator": "secretKey"
+        }
+      ]
+    },
+    "openclaw-init": {
+      "scope": "none",
+      "purpose": "filesystem-permissions",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "openclaw-cli": {
+      "scope": "none",
+      "purpose": "command-line-management",
+      "image": {
+        "tagFrom": "edition"
+      }
+    }
   }
 }

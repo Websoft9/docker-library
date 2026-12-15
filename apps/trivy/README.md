@@ -5,9 +5,9 @@
 ### Deploy Verification
 
 1. In the [Websoft9](https://www.websoft9.com) console, open **My Apps** and select **Trivy**.
-2. In the **Access** tab, get the login URL and credentials.
+2. In the **Access** tab, get the server address and API token.
 
-3. Open the login URL in a browser and sign in to confirm the app works.
+3. Check the server's `/healthz` endpoint, then use a Trivy client to verify an authenticated scan.
 
 <!-- W9_GUIDE_START -->
 ### Usage
@@ -21,7 +21,7 @@ Trivy is deployed in server mode and exposes an HTTP API on port 4954.
 ### Change Token
 
 1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update `W9_LOGIN_PASSWORD` (or `W9_POWER_PASSWORD`) in `.env` and save.
+2. Update `TRIVY_TOKEN` in `.env` and save.
 3. Rebuild the app; clients must use the new token.
 <!-- W9_GUIDE_END -->
 

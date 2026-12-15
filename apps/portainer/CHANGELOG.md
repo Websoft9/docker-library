@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Use service-centric package metadata while retaining the existing HTTP port, data volume, Docker socket mount, and interactive administrator setup.
+
 ## 2026-11-26
 
 - Split installation guidance into `help.init` (first-start prerequisites) and `help.login` (sign-in steps).

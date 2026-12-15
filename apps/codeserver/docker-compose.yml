@@ -1,7 +1,6 @@
 services:
   code-server:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: linuxserver/code-server:4.141.0
     env_file: .env
     cpu_percent: 50
     mem_limit: 4g
@@ -11,11 +10,6 @@ services:
       - "9001:8443" # Web Console
       #- "9003:3000" # App preview during development
     restart: unless-stopped
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   code:

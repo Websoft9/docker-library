@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to the V3 service schema without changing the default deployment.
+
 ## 2026-11-17
 
 - Migrated `access` to the V2 port-group array (`http` on port `80` with `rootUrl: ["GITLAB_EXTERNAL_URL"]`, and `ssh` on port `22` with `mappedPort: ["GITLAB_SSH_PORT"]`).

@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-07
+
+- Pin new scaffolds to Laravel 13.44.1 so Composer can install them without bypassing security advisories. Existing projects are not upgraded by the scaffold.
+
+## 2026-12-04
+
+- Migrated to the V3 service schema. Framework selection uses `LARAVEL_VERSION`; the PHP image and SQLite defaults are unchanged.
+
 ## 2026-11-17
 
 - Migrated `access` to the V2 port-group array and removed deprecated `W9_*` port/URL aliases in `.env` and `docker-compose.yml`.

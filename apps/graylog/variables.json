@@ -1,98 +1,5 @@
 {
   "name": "graylog",
-  "access": [
-    {
-      "id": "http",
-      "service": "graylog",
-      "port": 9000,
-      "public": true,
-      "rootUrl": [
-        "GRAYLOG_EXTERNAL_URL"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/api/"
-        }
-      ]
-    },
-    {
-      "id": "beats",
-      "service": "graylog",
-      "port": 5044,
-      "public": false,
-      "endpoints": []
-    },
-    {
-      "id": "syslog-tcp",
-      "service": "graylog",
-      "port": 5140,
-      "public": false,
-      "endpoints": []
-    },
-    {
-      "id": "syslog-udp",
-      "service": "graylog",
-      "port": 5140,
-      "protocol": "udp",
-      "public": false,
-      "endpoints": []
-    },
-    {
-      "id": "raw-tcp",
-      "service": "graylog",
-      "port": 5555,
-      "public": false,
-      "endpoints": []
-    },
-    {
-      "id": "raw-udp",
-      "service": "graylog",
-      "port": 5555,
-      "protocol": "udp",
-      "public": false,
-      "endpoints": []
-    },
-    {
-      "id": "gelf-tcp",
-      "service": "graylog",
-      "port": 12201,
-      "public": false,
-      "endpoints": []
-    },
-    {
-      "id": "gelf-udp",
-      "service": "graylog",
-      "port": 12201,
-      "protocol": "udp",
-      "public": false,
-      "endpoints": []
-    },
-    {
-      "id": "forwarder-data",
-      "service": "graylog",
-      "port": 13301,
-      "public": false,
-      "endpoints": []
-    },
-    {
-      "id": "forwarder-config",
-      "service": "graylog",
-      "port": 13302,
-      "public": false,
-      "endpoints": []
-    }
-  ],
   "trademark": "Graylog",
   "release": true,
   "upstream": {
@@ -102,6 +9,11 @@
       "https://go2docs.graylog.org/current/upgrading_graylog/upgrading_graylog_in_docker.htm"
     ]
   },
+  "requirements": {
+    "cpu": 2,
+    "memory": 4,
+    "disk": 1
+  },
   "edition": [
     {
       "dist": "community",
@@ -110,59 +22,168 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "1"
-  },
-  "database": [
-    {
-      "id": "mongodb",
+  "services": {
+    "graylog": {
+      "scope": "public",
+      "purpose": "log-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 9000,
+          "public": true,
+          "usage": "web-access",
+          "bindings": [
+            {
+              "name": "GRAYLOG_EXTERNAL_URL",
+              "value": "{url}"
+            }
+          ],
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "literal",
+                    "value": "admin"
+                  },
+                  "password": {
+                    "source": "log",
+                    "value": "username 'admin' and password '([^']+)'"
+                  },
+                  "note": "Read the temporary admin password from the container logs (`docker logs <container>`) to complete initialization."
+                },
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "literal",
+                    "value": "admin"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "GRAYLOG_ROOT_PASSWORD"
+                  },
+                  "note": "Sign in with the root account once the temporary password has been used to complete initialization."
+                }
+              ]
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/api/"
+            }
+          ]
+        },
+        {
+          "port": 5044,
+          "protocol": "tcp",
+          "public": false,
+          "usage": "beats"
+        },
+        {
+          "port": 5140,
+          "protocol": "tcp",
+          "public": false,
+          "usage": "syslog"
+        },
+        {
+          "port": 5140,
+          "protocol": "udp",
+          "public": false,
+          "usage": "syslog"
+        },
+        {
+          "port": 5555,
+          "protocol": "tcp",
+          "public": false,
+          "usage": "raw-log"
+        },
+        {
+          "port": 5555,
+          "protocol": "udp",
+          "public": false,
+          "usage": "raw-log"
+        },
+        {
+          "port": 12201,
+          "protocol": "tcp",
+          "public": false,
+          "usage": "gelf"
+        },
+        {
+          "port": 12201,
+          "protocol": "udp",
+          "public": false,
+          "usage": "gelf"
+        },
+        {
+          "port": 13301,
+          "protocol": "tcp",
+          "public": false,
+          "usage": "graylog-forwarder-data"
+        },
+        {
+          "port": 13302,
+          "protocol": "tcp",
+          "public": false,
+          "usage": "graylog-forwarder-config"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "GRAYLOG_PASSWORD_SECRET",
+          "generator": "secretKey"
+        },
+        {
+          "name": "GRAYLOG_ROOT_PASSWORD",
+          "generator": "password"
+        },
+        {
+          "name": "GRAYLOG_ROOT_PASSWORD_SHA2",
+          "generator": "sha256",
+          "from": "GRAYLOG_ROOT_PASSWORD"
+        }
+      ]
+    },
+    "datanode": {
+      "scope": "none",
+      "purpose": "search",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "note": "Managed OpenSearch Data Node paired with Graylog; search TLS and credentials are managed internally by Graylog."
+    },
+    "mongodb": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mongodb",
           "driver": "mongodb"
         }
       ],
-      "name": [
-        "graylog"
+      "databases": [
+        {
+          "source": "literal",
+          "value": "graylog"
+        }
       ],
-      "users": []
+      "users": [],
+      "bindings": [
+        {
+          "name": "GRAYLOG_MONGODB_URI",
+          "value": "mongodb://{host}:{port}/{database}"
+        }
+      ],
+      "note": "This package does not offer external databases. Metadata declares the known internal MongoDB connection only; the managed Data Node search endpoint, TLS, and credentials are not inferred from commented ports or Graylog login credentials."
     }
-  ],
-  "credentials": {
-    "initial": {
-      "username": {
-        "source": "inline",
-        "value": "admin"
-      },
-      "password": {
-        "source": "container-log",
-        "match": "regex",
-        "pattern": "username 'admin' and password '([^']+)'",
-        "group": 1
-      }
-    },
-    "login": {
-      "username": {
-        "source": "inline",
-        "value": "admin"
-      },
-      "password": {
-        "source": "container-env",
-        "name": "W9_LOGIN_PASSWORD"
-      }
-    }
-  },
-  "env": {
-    "secrets": [
-      "GRAYLOG_PASSWORD_SECRET"
-    ]
-  },
-  "help": {
-    "db": "This package does not offer external databases. Metadata declares the known internal MongoDB connection only; the managed Data Node search endpoint, TLS, and credentials are not inferred from commented ports or Graylog login credentials.",
-    "init": "Read the temporary admin password from the container logs (`docker logs graylog`) to complete initialization.",
-    "login": "Sign in with the account and password shown below once the temporary password has been used to complete initialization."
   }
 }

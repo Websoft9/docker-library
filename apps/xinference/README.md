@@ -33,7 +33,7 @@ Websoft9 packages this app from the official [Xinference Docker image](https://h
 <!-- W9_NOTE_START -->
 The package does not preset credentials: the first visit to the Web UI creates the initial administrator account.
 
-The package ships the GPU image variant (`xprobe/xinference:v4.0.0`) and reserves all NVIDIA GPUs, so the host must have an NVIDIA GPU with CUDA 13.0 and driver 580+. On a CPU-only host, set `W9_VERSION=v4.0.0-cpu` in `.env` and remove the `deploy.resources.reservations.devices` block from `docker-compose.yml`.
+The package ships the GPU image variant (`xprobe/xinference:v4.0.0`) and reserves all NVIDIA GPUs, so the host must have an NVIDIA GPU with CUDA 13.0 and driver 580+. On a CPU-only host, change the image to `xprobe/xinference:v4.0.0-cpu` and remove the `deploy.resources.reservations.devices` block in your deployed Compose file.
 <!-- W9_NOTE_END -->
 
 Apps run as containers; rebuild after any configuration change.

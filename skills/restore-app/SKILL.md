@@ -19,9 +19,9 @@ Supporting files in this skill:
 
 Access declarations are required. Missing access blocks restore before movement as well as checks and publishing. Repair the archived metadata from verified facts first; an empty array is not an unknown-state fallback.
 
-Access follows `docs/app-access-spec.md`. The restore preview returns `access_metadata`; missing access, unused legacy access or invalid declarations block before files move. Migrate the archived package to the `access` port-group array from verified upstream/Compose facts, never automatically translate old keys or use an empty array without confirming no network entry. Preserve valid group IDs, remove deprecated `W9_*` port/URL aliases when migrating to `access[]`, and review unverified evidence before delivery. Run `libs app-check --app <app> --gate access` after restore; the command does not implement instance opening or domain binding.
+For V3 access, follow `docs/app-package-redesign-spec.md`. Review the restore preview's `access_metadata`; for a legacy package, do not treat missing or invalid declarations as confirmed no-entry. Verify upstream and Compose facts before migrating to `services.<service>.ports[]` and native `bindings`; do not translate old keys mechanically. Run `libs app-check --app <app> --gate access` after restore; the command does not implement instance opening or domain binding.
 
-Follow `docs/app-database-connection-spec.md` for archived database declarations. Inspect the restore preview's `database_metadata` and `todo`: legacy objects may be restored unchanged, but must be migrated from verified Compose/native sources and checked with `libs app-check --app <app> --gate database-metadata` before publishing. Do not automatically translate legacy fields or mass-rewrite archives. An invalid new declaration blocks restore before files are moved.
+Inspect the restore preview's `database_metadata`, `restore_ready`, `blocking_gates`, and `todo`. Migrate the selected archive to V3 before movement. Use verified Compose and native settings for service-scoped `providers` and `bindings`; see `docs/app-database-connection-spec.md`. Do not automatically translate legacy fields or mass-rewrite archives.
 
 - app name (required)
 - cadence (optional, default monthly)
@@ -31,10 +31,10 @@ Follow `docs/app-database-connection-spec.md` for archived database declarations
 
 1. Confirm the app is archived: run `make install` if `.venv/` does not exist, then `.venv/bin/libs list --include-archived --json`. The app must appear with `status: archived`. If it is active or missing, stop and route: active → `app-update` skill; missing → `new-app` skill.
 2. Confirm cadence and update policy with the user (defaults: monthly / patch-minor).
-3. Preview with `.venv/bin/libs app-restore --app <app> --cadence <c> --update-policy <p> --dry-run --json` and show the actions.
-4. Run the real restore with the same command without `--dry-run`.
+3. Preview with `.venv/bin/libs app-restore --app <app> --cadence <c> --update-policy <p> --dry-run --json`. If `restore_ready` is false, resolve the listed gates in the archived copy and preview again.
+4. Run the real restore without `--dry-run` only when `restore_ready` is true. The command checks the package again before moving files.
 5. Restore Contentful listing flags: for the restored app, preview `.venv/bin/libs catalog-update --app <app> --fields '{"app_store": true, "production": true}'` and hand the `--apply` run to the owner.
-6. Run a stale-version assessment: check `W9_VERSION` in `apps/<app>/.env` against the upstream image; if outdated, hand over to the `app-update` skill.
+6. Run `libs app-info --app <app> --json`. Compare the first declared edition version and the effective Compose image against upstream; if outdated, hand over to `app-update`.
 7. Run the `deploy-validation` skill and produce a short test report.
 8. Recommend running `release-readiness-check` before publishing; owner E2E decides.
 

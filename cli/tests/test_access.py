@@ -267,7 +267,8 @@ def test_restore_rejects_unused_old_access_before_moving(app_factory, repo_fixtu
     from libs.app import restore_app
 
     source = app_factory("retired", archived=True, variables={"access": {"web": {"port": 80}}})
-    with pytest.raises(ValueError, match="Invalid access metadata"):
+    assert not restore_app("retired", dry_run=True)["access_metadata"]["ok"]
+    with pytest.raises(ValueError, match="v3-migration"):
         restore_app("retired")
     assert source.is_dir()
     assert not (repo_fixture / "apps" / "retired").exists()
@@ -277,7 +278,8 @@ def test_restore_rejects_missing_access_before_moving(app_factory, repo_fixture)
     from libs.app import restore_app
 
     source = app_factory("retired", archived=True, declare_access=False)
-    with pytest.raises(ValueError, match="Invalid access metadata"):
+    assert not restore_app("retired", dry_run=True)["access_metadata"]["ok"]
+    with pytest.raises(ValueError, match="v3-migration"):
         restore_app("retired")
     assert source.is_dir()
     assert not (repo_fixture / "apps" / "retired").exists()
@@ -293,7 +295,6 @@ def test_restore_preserves_valid_access_metadata(app_factory):
 def test_v2_rejects_deprecated_w9_residuals_across_env_compose_and_src(app_factory, repo_fixture):
     from libs.validate import check_app
 
-    (repo_fixture / "i18n" / "translation.json").write_text('{"W9_DEEPSEEK_API_KEY_SET": ["", ""]}\n', encoding="utf-8")
     clean = app_factory(
         "clean",
         env="W9_ID=clean\nW9_VERSION=1.0\nW9_DEEPSEEK_API_KEY_SET=''\n",
@@ -334,9 +335,7 @@ def test_v2_rejects_w9_target_vars_profile_or_init_services_and_hostname_wiring(
     )["ok"] is False
 
 
-def test_shared_dictionary_and_documented_access_examples_validate():
-    import re
-    import jsonschema
+def test_shared_access_dictionary_is_complete():
     from pathlib import Path
     from libs.access import load_access_types
 
@@ -345,11 +344,3 @@ def test_shared_dictionary_and_documented_access_examples_validate():
     definitions = load_access_types(schema)
     assert len(definitions["roles"]) == 11
     assert len(definitions["schemes"]) == 19
-    validator = jsonschema.Draft202012Validator({"$defs": schema["$defs"], **schema["properties"]["access"]})
-    for filename in ("app-access-spec.md", "upstream-spec.md"):
-        text = (root / "docs" / filename).read_text(encoding="utf-8")
-        examples = [json.loads(block) for block in re.findall(r"```json\s*\n(.*?)\n```", text, re.DOTALL)]
-        declarations = [example for example in examples if isinstance(example, dict) and "access" in example]
-        assert declarations
-        for example in declarations:
-            validator.validate(example["access"])

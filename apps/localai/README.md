@@ -16,10 +16,10 @@
 2. Add or download at least one model before trying inference.
 3. Verify `GET /v1/models` returns your loaded models.
 
-### Change Password
+### Rotate the API Key
 
 1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update the password in `.env` and save.
+2. Update `LOCALAI_API_KEY` in `.env` and save.
 3. Rebuild the app.
 <!-- W9_GUIDE_END -->
 

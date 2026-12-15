@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to the V3 service schema, preserving the three MariaDB databases, bundled Redis, and first-run administrator setup.
+
 ## 2026-11-26
 
 - Split installation guidance into `help.init` (initial administrator creation) and `help.login` (sign-in steps).

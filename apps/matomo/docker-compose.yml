@@ -6,8 +6,7 @@ version: '3.8'
 
 services:
   matomo:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: matomo:5.6.1
     ports:
       - '9001:80' # Web Console
     env_file: .env
@@ -23,22 +22,17 @@ services:
       - mysql
 
   mysql:
-    image: mysql:${W9_DB_VERSION}
-    container_name: ${W9_ID}-mysql
-    command: --default-authentication-plugin=mysql_native_password    
+    image: mysql:5.7
+    command: --default-authentication-plugin=mysql_native_password
     environment:
-      MYSQL_ROOT_PASSWORD: ${W9_POWER_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: matomo
       MYSQL_USER: matomo
-      MYSQL_PASSWORD: ${W9_POWER_PASSWORD}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     volumes:
       - mysql:/var/lib/mysql
     restart: unless-stopped
 
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   mysql:

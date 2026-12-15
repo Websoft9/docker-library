@@ -1,22 +1,5 @@
 {
   "name": "zammad",
-  "access": [
-    {
-      "id": "web",
-      "service": "zammad-nginx",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Zammad",
   "release": true,
   "upstream": {
@@ -41,17 +24,114 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "8"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 8
   },
-  "database": [
-    {
-      "id": "postgres",
+  "services": {
+    "zammad-nginx": {
+      "scope": "public",
+      "purpose": "reverse-proxy",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ],
+      "bindings": [
+        {
+          "name": "ELASTICSEARCH_NAMESPACE",
+          "value": "{instanceId}"
+        },
+        {
+          "name": "MEMCACHE_SERVERS",
+          "value": "{service.zammad-memcached}:11211"
+        },
+        {
+          "name": "REDIS_URL",
+          "value": "redis://{service.zammad-redis}:6379"
+        },
+        {
+          "name": "ELASTICSEARCH_HOST",
+          "value": "{service.zammad-elasticsearch}"
+        }
+      ],
+      "note": "Bundled PostgreSQL 17 stores Zammad data; bundled Elasticsearch 9 powers search and reports."
+    },
+    "zammad-init": {
+      "scope": "none",
+      "purpose": "platform-initialization",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "zammad-elasticsearch": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "zammad-postgresql",
+          "driver": "elasticsearch"
+        }
+      ]
+    },
+    "zammad-railsserver": {
+      "scope": "internal",
+      "purpose": "customer-support",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "zammad-scheduler": {
+      "scope": "internal",
+      "purpose": "job-scheduling",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "zammad-websocket": {
+      "scope": "internal",
+      "purpose": "realtime-events",
+      "image": {
+        "tagFrom": "edition"
+      }
+    },
+    "zammad-memcached": {
+      "scope": "internal",
+      "purpose": "caching"
+    },
+    "zammad-redis": {
+      "scope": "internal",
+      "providers": [
+        {
+          "type": "internal",
+          "driver": "redis"
+        }
+      ]
+    },
+    "zammad-postgresql": {
+      "scope": "internal",
+      "databases": [
+        {
+          "source": "env",
+          "value": "ZAMMAD_DB"
+        }
+      ],
+      "providers": [
+        {
+          "type": "internal",
           "driver": "postgresql"
         },
         {
@@ -61,72 +141,57 @@
           ]
         }
       ],
-      "name": [
-        "${ZAMMAD_DB}"
-      ],
       "users": [
         {
-          "user": "${POSTGRES_USER}",
-          "password": "${POSTGRES_PASSWORD}",
+          "user": {
+            "source": "env",
+            "value": "POSTGRES_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "POSTGRES_PASSWORD"
+          },
           "usage": [
             "initialization",
             "administration"
           ]
         },
         {
-          "user": "${ZAMMAD_DB_USER}",
-          "password": "${ZAMMAD_DB_PASS}",
+          "user": {
+            "source": "env",
+            "value": "ZAMMAD_DB_USER"
+          },
+          "password": {
+            "source": "env",
+            "value": "ZAMMAD_DB_PASS"
+          },
           "usage": [
             "application"
           ]
         }
       ],
-      "datasource": {
-        "POSTGRESQL_HOST": "${host}",
-        "POSTGRESQL_PORT": "${port}",
-        "POSTGRESQL_DB": "${name}",
-        "POSTGRESQL_USER": "${users[*].user}",
-        "POSTGRESQL_PASS": "${users[*].password}"
-      }
-    },
-    {
-      "id": "elasticsearch",
-      "providers": [
+      "bindings": [
         {
-          "type": "internal",
-          "service": "zammad-elasticsearch",
-          "driver": "elasticsearch"
-        }
-      ],
-      "users": [],
-      "datasource": {
-        "ELASTICSEARCH_HOST": "${host}",
-        "ELASTICSEARCH_PORT": "${port}"
-      }
-    },
-    {
-      "id": "redis",
-      "providers": [
+          "name": "POSTGRESQL_HOST",
+          "value": "{host}"
+        },
         {
-          "type": "internal",
-          "service": "zammad-redis",
-          "driver": "redis"
+          "name": "POSTGRESQL_PORT",
+          "value": "{port}"
+        },
+        {
+          "name": "POSTGRESQL_DB",
+          "value": "{database}"
+        },
+        {
+          "name": "POSTGRESQL_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "POSTGRESQL_PASS",
+          "value": "{password}"
         }
-      ],
-      "users": [],
-      "datasource": {
-        "REDIS_URL": "redis://${host}:${port}"
-      }
+      ]
     }
-  ],
-  "credentials": {},
-  "env": {
-    "first_startup_only": [
-      "W9_POWER_PASSWORD",
-      "W9_RCODE"
-    ]
-  },
-  "help": {
-    "db": "Bundled PostgreSQL 17 stores Zammad data; bundled Elasticsearch 9 powers search and reports."
   }
 }

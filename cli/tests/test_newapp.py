@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from jinja2 import Environment, FileSystemLoader
 
 from libs import newapp
@@ -75,15 +76,24 @@ def test_scaffold_dry_run_and_write(repo_fixture, monkeypatch):
     assert "run libs app-gen-readme --app <app> after editing variables.json" in written["todo"]
 
 
-def test_real_scaffold_passes_v2_gates_without_deprecated_w9_vars(repo_fixture):
-    written = newapp.scaffold("demoapp", "Demo App", version="1.0", repo="nginx/nginx", dry_run=False)
+@pytest.mark.parametrize("compose_url, guidance", [
+    ("https://example.com/v1/compose.yml", "use the declared upstream Compose as the baseline"),
+    (None, "if none is available, use verified upstream deployment docs as the baseline"),
+])
+def test_real_scaffold_passes_v3_gates_without_w9_vars(repo_fixture, compose_url, guidance):
+    written = newapp.scaffold(
+        "demoapp", "Demo App", version="1.0", repo="nginx/nginx",
+        upstream={"compose": compose_url} if compose_url else None, dry_run=False,
+    )
 
-    assert written["check"]["ok"] is True
+    assert written["check"]["ok"] is True, written["check"]
+    assert any(guidance in item for item in written["todo"])
     assert written["check"]["access_metadata"]["status"] == "ok"
     assert written["check"]["access_metadata"]["migration"] == []
-    env_text = (repo_fixture / "apps" / "demoapp" / ".env").read_text(encoding="utf-8")
-    compose_text = (repo_fixture / "apps" / "demoapp" / "docker-compose.yml").read_text(encoding="utf-8")
-    assert "W9_HTTP_PORT" not in env_text
-    assert "W9_URL" not in env_text
-    assert "W9_HTTP_PORT_SET" not in compose_text
+    package = repo_fixture / "apps" / "demoapp"
+    variables = json.loads((package / "variables.json").read_text(encoding="utf-8"))
+    assert variables["upstream"].get("compose") == ({"compose": compose_url} if compose_url else None)
+    env_text = (package / ".env").read_text(encoding="utf-8")
+    compose_text = (package / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "W9_" not in env_text + compose_text
     assert '"9001:80"' in compose_text

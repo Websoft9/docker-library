@@ -26,10 +26,14 @@ Choose one result only:
 
 A major version jump alone is not enough to choose `review-first`. For this repository, prefer `auto-update` when the package-side changes are clear. Reserve `review-first` for `manual-major` policy, ambiguous upstream packaging facts, or materially risky package changes.
 
+## Validation Handoff
+
+For `auto-update` and `review-first`, identify the intended configuration and expected image by service for the exact candidate. Cite sources, mark unresolved expectations, and give each required check a mode, observable pass condition, and evidence to capture. Plans are not runtime evidence or owner approval. For `defer` and `skip`, state why validation is not scheduled.
+
 ## DB Decision Rule
 
 Candidates = alive tracks from `metadata/db-lifecycle.json` with version >= the vendor-tested minimum from official release notes or docs. LTS/stable tracks outrank innovation/short-term tracks. A DB major above the vendor-tested upper bound is not eligible.
 
-`externalDB` is user-facing help only, never a computation source. Read the current `W9_DB_VERSION` from `.env`, lifecycle facts from `db-lifecycle.json`, vendor bounds from official docs, and availability from live registry tags; never invent requirements from memory. Connection declarations in `database[]` are separate from version selection.
+Read the effective bundled Compose image, lifecycle facts from `metadata/db-lifecycle.json`, vendor bounds from official docs, and availability from live registry tags. Service `providers` and `bindings` describe connections, not version compatibility.
 
-An EOL'd current `W9_DB_VERSION` is a P1 finding: report the best LTS candidate with a reason, but do not block the main version decision on it.
+An EOL bundled DB track is a P1 finding: report the best LTS candidate with a reason, but do not block the main version decision on it.

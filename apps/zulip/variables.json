@@ -1,25 +1,5 @@
 {
   "name": "zulip",
-  "access": [
-    {
-      "id": "web",
-      "service": "zulip",
-      "port": 443,
-      "public": true,
-      "host": [
-        "SETTING_EXTERNAL_HOST"
-      ],
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "https",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Zulip",
   "release": true,
   "edition": [
@@ -30,51 +10,6 @@
       ]
     }
   ],
-  "requirements": {
-    "cpu": "2",
-    "memory": "2",
-    "disk": "10"
-  },
-  "database": [
-    {
-      "id": "postgres",
-      "providers": [
-        {
-          "type": "internal",
-          "service": "database",
-          "driver": "postgresql"
-        }
-      ]
-    },
-    {
-      "id": "redis",
-      "providers": [
-        {
-          "type": "internal",
-          "service": "redis",
-          "driver": "redis"
-        }
-      ]
-    }
-  ],
-  "credentials": {},
-  "env": {
-    "first_startup_only": [
-      "W9_LOGIN_USER",
-      "W9_LOGIN_PASSWORD",
-      "W9_ZULIP_REALM_NAME",
-      "W9_ZULIP_REALM_STRING_ID",
-      "W9_ZULIP_ADMIN_FULL_NAME"
-    ],
-    "secrets": [
-      "SECRETS_secret_key"
-    ]
-  },
-  "help": {
-    "db": "Bundled PostgreSQL, RabbitMQ, Redis, and Memcached credentials are initialized from the first-start settings on the initial deployment.",
-    "init": "On first startup the package creates a default Zulip organization and owner account from W9_ZULIP_REALM_* and W9_LOGIN_*; later edits do not backfill existing data.",
-    "login": "Sign in with the owner account created from W9_LOGIN_*."
-  },
   "upstream": {
     "image": "https://ghcr.io/zulip/zulip-server",
     "releases": "https://github.com/zulip/docker-zulip/releases",
@@ -84,5 +19,140 @@
       "https://zulip.readthedocs.io/projects/docker/en/latest/reference/environment-vars.html",
       "https://zulip.readthedocs.io/en/latest/production/management-commands.html"
     ]
+  },
+  "requirements": {
+    "cpu": 2,
+    "memory": 2,
+    "disk": 10
+  },
+  "services": {
+    "database": {
+      "scope": "internal",
+      "providers": [
+        {
+          "type": "internal",
+          "driver": "postgresql"
+        }
+      ],
+      "users": [
+        {
+          "user": {
+            "source": "literal",
+            "value": "zulip"
+          },
+          "password": {
+            "source": "env",
+            "value": "SECRETS_postgres_password"
+          },
+          "usage": [
+            "initialization",
+            "application"
+          ]
+        }
+      ]
+    },
+    "memcached": {
+      "scope": "internal",
+      "purpose": "caching"
+    },
+    "rabbitmq": {
+      "scope": "internal",
+      "purpose": "message-broker"
+    },
+    "redis": {
+      "scope": "internal",
+      "providers": [
+        {
+          "type": "internal",
+          "driver": "redis"
+        }
+      ],
+      "users": [
+        {
+          "user": {
+            "source": "literal",
+            "value": "default"
+          },
+          "password": {
+            "source": "env",
+            "value": "SECRETS_postgres_password"
+          },
+          "usage": [
+            "application"
+          ]
+        }
+      ]
+    },
+    "zulip": {
+      "scope": "public",
+      "purpose": "team-messaging",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 443,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "https",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "ZULIP_ADMIN_EMAIL"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "ZULIP_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ],
+          "bindings": [
+            {
+              "name": "SETTING_EXTERNAL_HOST",
+              "value": "{host}"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "SECRETS_secret_key",
+          "generator": "secretKey"
+        },
+        {
+          "name": "ZULIP_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ],
+      "bindings": [
+        {
+          "name": "SETTING_REMOTE_POSTGRES_HOST",
+          "value": "{service.database}"
+        },
+        {
+          "name": "SETTING_MEMCACHED_LOCATION",
+          "value": "{service.memcached}:11211"
+        },
+        {
+          "name": "SETTING_RABBITMQ_HOST",
+          "value": "{service.rabbitmq}"
+        },
+        {
+          "name": "SETTING_REDIS_HOST",
+          "value": "{service.redis}"
+        }
+      ],
+      "note": "Bundled PostgreSQL, RabbitMQ, Redis, and Memcached credentials are initialized from the first-start settings on the initial deployment. On first startup the package creates a default Zulip organization and owner account from ZULIP_REALM_* and ZULIP_ADMIN_*; later edits do not backfill existing data. Sign in with the owner account created from ZULIP_ADMIN_*."
+    }
   }
 }

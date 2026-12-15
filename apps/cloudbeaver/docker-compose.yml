@@ -1,18 +1,12 @@
 services:
   cloudbeaver:
-    image: ${W9_REPO}:${W9_VERSION}
-    container_name: ${W9_ID}
+    image: dbeaver/cloudbeaver:26.2.0
     restart: unless-stopped
     env_file: .env
     ports:
       - "9090:8978" # Web Console
     volumes:
       - cloudbeaver:/opt/cloudbeaver/workspace
-
-networks:
-  default:
-    name: ${W9_NETWORK}
-    external: true
 
 volumes:
   cloudbeaver:

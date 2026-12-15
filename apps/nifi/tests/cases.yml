@@ -1,5 +1,6 @@
 skip:
   - id: web-access
+    reason: NiFi uses a self-signed certificate by default; the package has a dedicated HTTPS probe.
 
 custom:
   - id: https-login-page

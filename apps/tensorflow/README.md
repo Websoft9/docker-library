@@ -13,7 +13,7 @@
 ### Usage
 
 1. Open JupyterLab from the **Access** tab (default `http://<host>:8888/lab`).
-2. Paste the token from the **Access** tab (`W9_LOGIN_PASSWORD`) into the JupyterLab login page. `W9_LOGIN_USER` is a display label only.
+2. Paste the token from the **Access** tab (`JUPYTER_TOKEN`) into the JupyterLab login page.
 3. Open TensorBoard from the **Access** tab (default `http://<host>:6006`). It starts automatically and reads logs from `/tf/notebooks/logs`.
 4. On first start the package seeds a small `demo` run, so TensorBoard shows an `accuracy`/`loss` chart immediately even before you run any training.
 5. For real data, open the seeded `tensorboard_demo.py` in `/tf/notebooks`, run it, then refresh TensorBoard. To also embed it in a notebook, use `%load_ext tensorboard` and `%tensorboard --logdir /tf/notebooks/logs --bind_all`.
@@ -21,7 +21,7 @@
 ### Change Password
 
 1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update `W9_LOGIN_PASSWORD` (or `W9_POWER_PASSWORD`) in `.env` and save.
+2. Update `JUPYTER_TOKEN` in `.env` and save.
 3. Recreate the app so JupyterLab restarts with the new token.
 <!-- W9_GUIDE_END -->
 
@@ -32,7 +32,7 @@ Websoft9 packages this app from the official [Tensorflow Docker image](https://h
 <!-- W9_NOTE_START -->
 - The package uses the upstream Jupyter-enabled Tensorflow image and persists notebooks under `/tf/notebooks`.
 - JupyterLab runs from `/tf/notebooks`, so new notebooks and TensorBoard logs stay on the persisted volume by default.
-- The login token is fixed through `W9_LOGIN_PASSWORD`, which makes the Access tab usable without reading container logs.
+- The login token comes from `JUPYTER_TOKEN`, so it is available without reading container logs.
 - TensorBoard is published on port `6006` by default and starts automatically with logdir `/tf/notebooks/logs` unless you override `TENSORBOARD_LOGDIR`.
 - On first start the package seeds a `demo` run (scalars, histogram, text) so TensorBoard is not empty. Set `TENSORBOARD_DEMO=false` in `.env` and recreate to skip it.
 - A sample training script is copied to `/tf/notebooks/tensorboard_demo.py` so you can generate real charts with the TensorBoard Keras callback.
@@ -88,7 +88,7 @@ Environment variables are defined in the app's `.env` file; see the reference se
 ## Troubleshooting
 
 **Notebook page asks for a token?**
-- Use the token shown in the **Access** tab (`W9_LOGIN_PASSWORD`). If you changed it in `.env`, recreate the app so JupyterLab picks up the new value.
+- Use the token shown in the **Access** tab (`JUPYTER_TOKEN`). If you changed it in `.env`, recreate the app so JupyterLab picks up the new value.
 
 **TensorBoard is blank?**
 - `No dashboards are active for the current data set` means TensorBoard is up but no event files exist under `/tf/notebooks/logs`. Seed data is written to `/tf/notebooks/logs/demo` unless `TENSORBOARD_DEMO=false`; run `tensorboard_demo.py` in `/tf/notebooks`, or update `TENSORBOARD_LOGDIR` and recreate the app.

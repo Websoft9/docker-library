@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-14
+
+- Replace the fixed fresh-install version with Strapi 5.66.0. Its Admin dependencies include the design system's `./next` export required by the admin panel build. Keep the existing Node.js 22 image and database configuration.
+
+## 2026-12-04
+
+- Migrated to the V3 service schema while preserving the default image, initialization, and storage.
+
 ## 2026-11-17
 
 - Migrated `access` to the V2 port-group array and removed deprecated `W9_*` port/URL aliases in `.env` and `docker-compose.yml`.

@@ -1,22 +1,5 @@
 {
   "name": "semaphoreui",
-  "access": [
-    {
-      "id": "web",
-      "service": "semaphoreui",
-      "port": 3000,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "web"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Semaphore UI",
   "release": true,
   "upstream": {
@@ -36,17 +19,62 @@
     }
   ],
   "requirements": {
-    "cpu": "1",
-    "memory": "2",
-    "disk": "4"
+    "cpu": 1,
+    "memory": 2,
+    "disk": 4
   },
-  "database": [
-    {
-      "id": "rds",
+  "services": {
+    "semaphoreui": {
+      "scope": "public",
+      "purpose": "automation-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 3000,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "web"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "SEMAPHORE_ADMIN"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "SEMAPHORE_ADMIN_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "SEMAPHORE_ACCESS_KEY_ENCRYPTION",
+          "generator": "base64"
+        },
+        {
+          "name": "SEMAPHORE_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    },
+    "mysql": {
+      "scope": "internal",
       "providers": [
         {
           "type": "internal",
-          "service": "mysql",
           "driver": "mysql"
         },
         {
@@ -56,26 +84,28 @@
           ]
         }
       ],
-      "datasource": {
-        "SEMAPHORE_DB_HOST": "${host}",
-        "SEMAPHORE_DB_PORT": "${port}",
-        "SEMAPHORE_DB": "${name}",
-        "SEMAPHORE_DB_USER": "${users[*].user}",
-        "SEMAPHORE_DB_PASS": "${users[*].password}"
-      }
+      "bindings": [
+        {
+          "name": "SEMAPHORE_DB_HOST",
+          "value": "{host}"
+        },
+        {
+          "name": "SEMAPHORE_DB_PORT",
+          "value": "{port}"
+        },
+        {
+          "name": "SEMAPHORE_DB",
+          "value": "{database}"
+        },
+        {
+          "name": "SEMAPHORE_DB_USER",
+          "value": "{user}"
+        },
+        {
+          "name": "SEMAPHORE_DB_PASS",
+          "value": "{password}"
+        }
+      ]
     }
-  ],
-  "env": {
-    "first_startup_only": [
-      "SEMAPHORE_ADMIN",
-      "SEMAPHORE_ADMIN_NAME",
-      "SEMAPHORE_ADMIN_EMAIL",
-      "SEMAPHORE_ADMIN_PASSWORD"
-    ],
-    "secrets": [
-      {
-        "SEMAPHORE_ACCESS_KEY_ENCRYPTION": "base64"
-      }
-    ]
   }
 }

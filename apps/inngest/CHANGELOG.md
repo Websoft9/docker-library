@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Migrated to service-centric metadata and retained both the dashboard and Connect ports, with native event and signing keys.
+
 ## 2026-11-26
 
 - Removed the empty `help.db` entry; the schema now rejects empty help values.

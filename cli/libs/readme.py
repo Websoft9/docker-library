@@ -147,7 +147,9 @@ def _first_startup_only_note(variables: dict) -> str:
     )
 
 
-def render_readme(app_name: str) -> dict:
+def render_readme(app_name: str, dist: str | None = None) -> dict:
+    from libs.package_layout import resolve_package
+
     target = app_dir(app_name)
     if not target:
         raise FileNotFoundError(app_name)
@@ -155,6 +157,8 @@ def render_readme(app_name: str) -> dict:
     variables_path = target / "variables.json"
     if not variables_path.exists():
         raise FileNotFoundError(f"{app_name}/variables.json")
+    target = resolve_package(target, dist)
+    variables_path = target / "variables.json"
 
     variables = json.loads(variables_path.read_text(encoding="utf-8"))
     readme_path = target / "README.md"

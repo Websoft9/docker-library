@@ -2,6 +2,7 @@
 # adaptive HTTP web-access check does not apply.
 skip:
   - id: web-access
+    reason: The console uses HTTPS with a self-signed certificate.
 
 optional:
   - id: rancher-https

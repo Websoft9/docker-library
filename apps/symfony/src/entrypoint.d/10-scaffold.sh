@@ -8,18 +8,18 @@ if [ -f "${APP_DIR}/bin/console" ]; then
 else
   echo "[symfony-runtime] No Symfony application found; creating a starter project..."
   TMP_ROOT="$(mktemp -d)"
-  composer create-project symfony/skeleton "${TMP_ROOT}/app" \
-    --no-interaction --prefer-dist
-
-  case "${W9_VERSION:-}" in
-    ""|latest|stable) FRAMEWORK_REQUIREMENT="" ;;
-    *) FRAMEWORK_REQUIREMENT="symfony/framework-bundle:${W9_VERSION}" ;;
+  case "${SYMFONY_VERSION:-}" in
+    ""|latest|stable)
+      composer create-project symfony/skeleton "${TMP_ROOT}/app" \
+        --no-interaction --prefer-dist
+      ;;
+    *)
+      composer create-project symfony/skeleton "${TMP_ROOT}/app" \
+        "${SYMFONY_VERSION%.*}.*" --no-interaction --prefer-dist
+      composer require "symfony/framework-bundle:${SYMFONY_VERSION}" \
+        --working-dir="${TMP_ROOT}/app" --with-all-dependencies --no-interaction --no-progress
+      ;;
   esac
-
-  if [ -n "${FRAMEWORK_REQUIREMENT}" ]; then
-    composer require "${FRAMEWORK_REQUIREMENT}" \
-      --working-dir="${TMP_ROOT}/app" --no-interaction --no-progress
-  fi
 
   cp -a "${TMP_ROOT}/app/." "${APP_DIR}/"
   rm -rf "${TMP_ROOT}"

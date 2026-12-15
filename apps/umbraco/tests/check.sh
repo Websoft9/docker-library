@@ -2,8 +2,8 @@
 set -uo pipefail
 
 base="${BASE_URL:-https://localhost:9001}"
-user="${W9_LOGIN_USER:-admin@example.com}"
-password="${W9_LOGIN_PASSWORD:-}"
+user="${Umbraco__CMS__Unattended__UnattendedUserEmail:?Missing Umbraco administrator email}"
+password="${Umbraco__CMS__Unattended__UnattendedUserPassword:?Missing Umbraco administrator password}"
 deadline=$((SECONDS + 300))
 code="000"
 
@@ -23,29 +23,22 @@ if [ "$code" != "200" ] && [ "$code" != "301" ] && [ "$code" != "302" ]; then
 fi
 echo "umbraco backoffice ${base}/umbraco/ -> ${code}"
 
-if [ -z "$password" ]; then
-  echo "W9_LOGIN_PASSWORD is empty; skipping admin login check"
-  exit 0
-fi
-
 headers_file="$(mktemp)"
-body_file="$(mktemp)"
-trap 'rm -f "$headers_file" "$body_file"' EXIT
+trap 'rm -f "$headers_file"' EXIT
 
-login_code=$(curl -k -s -o "$body_file" -D "$headers_file" -w "%{http_code}" --max-time 15 \
+login_code=$(python3 -c 'import json, sys; print(json.dumps({"username": sys.argv[1], "password": sys.argv[2]}))' "$user" "$password" | \
+  curl -k -s -o /dev/null -D "$headers_file" -w "%{http_code}" --max-time 2 \
   -X POST "${base}/umbraco/management/api/v1/security/back-office/login" \
   -H 'Content-Type: application/json' \
-  --data "{\"username\":\"${user}\",\"password\":\"${password}\"}" || true)
+  --data-binary @- || true)
 
 if [ "$login_code" != "200" ]; then
   echo "umbraco admin login -> ${login_code}"
-  sed -n '1,80p' "$body_file"
   exit 1
 fi
 
 if ! grep -qi '^Set-Cookie: UMB_UCONTEXT=' "$headers_file"; then
   echo "umbraco admin login -> 200 but UMB_UCONTEXT cookie missing"
-  sed -n '1,80p' "$headers_file"
   exit 1
 fi
 

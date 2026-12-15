@@ -1,29 +1,5 @@
 {
   "name": "keycloak",
-  "access": [
-    {
-      "id": "admin",
-      "service": "keycloak",
-      "port": 8080,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "admin"
-          ],
-          "scheme": "http",
-          "path": "/admin/"
-        },
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    }
-  ],
   "trademark": "Keycloak",
   "release": true,
   "upstream": {
@@ -39,8 +15,60 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "10"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 10
+  },
+  "services": {
+    "keycloak": {
+      "scope": "public",
+      "purpose": "identity-management",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 8080,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "admin"
+              ],
+              "scheme": "http",
+              "path": "/admin/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "KC_BOOTSTRAP_ADMIN_USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "KC_BOOTSTRAP_ADMIN_PASSWORD"
+                  },
+                  "note": "These variables bootstrap the administrator on first startup only."
+                }
+              ]
+            },
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/"
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "KC_BOOTSTRAP_ADMIN_PASSWORD",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }

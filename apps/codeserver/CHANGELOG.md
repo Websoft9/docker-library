@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-04
+
+- Use service-centric metadata and keep the browser and sudo passwords linked through native image environment variables.
+
 ## 2026-11-17
 
 - Migrated `access` to the V2 port-group array and removed deprecated `W9_*` port/URL aliases in `.env` and `docker-compose.yml`.

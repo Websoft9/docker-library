@@ -1,5 +1,6 @@
 skip:
   - id: web-access
+    reason: Check the backend and installer paths rather than the site root.
 
 optional:
   - id: backend-login

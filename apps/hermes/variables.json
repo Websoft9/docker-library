@@ -1,37 +1,5 @@
 {
   "name": "hermes",
-  "access": [
-    {
-      "id": "web",
-      "service": "hermes",
-      "port": 9119,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "dashboard"
-          ],
-          "scheme": "http",
-          "path": "/"
-        }
-      ]
-    },
-    {
-      "id": "api",
-      "service": "hermes",
-      "port": 8642,
-      "public": true,
-      "endpoints": [
-        {
-          "roles": [
-            "api"
-          ],
-          "scheme": "http",
-          "path": "/v1"
-        }
-      ]
-    }
-  ],
   "trademark": "Hermes Agent",
   "release": true,
   "upstream": {
@@ -56,12 +24,75 @@
     }
   ],
   "requirements": {
-    "cpu": "2",
-    "memory": "4",
-    "disk": "15"
+    "cpu": 2,
+    "memory": 4,
+    "disk": 15
   },
-  "credentials": {},
-  "env": {
-    "first_startup_only": []
+  "services": {
+    "hermes": {
+      "scope": "public",
+      "purpose": "ai-agent",
+      "image": {
+        "tagFrom": "edition"
+      },
+      "ports": [
+        {
+          "port": 9119,
+          "usage": "web-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "dashboard"
+              ],
+              "scheme": "http",
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "login",
+                  "username": {
+                    "source": "env",
+                    "value": "HERMES_DASHBOARD_BASIC_AUTH_USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "port": 8642,
+          "usage": "api-access",
+          "public": true,
+          "endpoints": [
+            {
+              "roles": [
+                "api"
+              ],
+              "scheme": "http",
+              "path": "/v1",
+              "credentials": [
+                {
+                  "type": "token",
+                  "token": {
+                    "source": "env",
+                    "value": "API_SERVER_KEY"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "HERMES_DASHBOARD_BASIC_AUTH_SECRET",
+          "generator": "password"
+        }
+      ]
+    }
   }
 }
