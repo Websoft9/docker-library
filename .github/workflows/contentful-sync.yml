@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - "apps/*/variables.json"
+      - "apps/*/*/variables.json"
 
 permissions:
   contents: read
@@ -40,11 +41,7 @@ jobs:
           apps=$(printf '%s\n' apps/*/ archive/apps/*/ | awk -F/ '{print $2 == "apps" ? $3 : $2}' | sed '/^$/d' | sort -u)
         else
           files=$(git diff --name-only "$BEFORE_SHA" "$AFTER_SHA" -- 'apps/*/variables.json')
-          apps=$(printf '%s\n' "$files" | while IFS= read -r file; do
-            case "$file" in
-              apps/*/variables.json) basename "$(dirname "$file")" ;;
-            esac
-          done | sed '/^$/d' | sort -u)
+          apps=$(printf '%s\n' "$files" | awk -F/ '$1 == "apps" && (NF == 3 || NF == 4) && $NF == "variables.json" {print $2}' | sort -u)
         fi
         echo "list=$(printf '%s\n' "$apps" | paste -sd, -)" >> "$GITHUB_OUTPUT"
 

@@ -211,6 +211,15 @@ def test_distribution_publication_excludes_withheld_versions_and_files(build_fix
     assert library_publish.load_variables_json(published)["edition"] == editions[:1]
     assert library_publish.build_distribution_map()["demo"] == [{"key": "community", "value": ["1.0"]}]
     assert library_publish.build_apps_index("release", "2026-12-14")["apps"][0]["versions"] == ["1.0"]
+    enterprise = app_dir / "enterprise" / "variables.json"
+    enterprise_vars = json.loads(enterprise.read_text())
+    enterprise_vars["release"] = True
+    enterprise_vars["services"] = {"db": {"image": {"tagFrom": "edition", "pullAuth": True}}}
+    enterprise.write_text(json.dumps(enterprise_vars))
+    released = build_fixture / "released"
+    library_publish.copy_app_package(app_dir, released)
+    assert library_publish.load_variables_json(released / "enterprise")["services"]["db"]["image"]["pullAuth"] is True
+    assert "services" not in library_publish.load_variables_json(released)
 
 
 @pytest.mark.parametrize("channel", ["dev", "rc", "release"])

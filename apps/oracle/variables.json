@@ -12,7 +12,9 @@
     },
     {
       "dist": "enterprise",
-      "version": ["latest"]
+      "version": [
+        "23.26.1.0"
+      ]
     }
   ]
 }

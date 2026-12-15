@@ -371,6 +371,22 @@ def test_variables_schema_rejects_unconsumed_setup_field():
         jsonschema.Draft202012Validator(schema).validate(sample)
 
 
+def test_variables_schema_accepts_only_opt_in_pull_auth():
+    schema = json.loads((REPO_ROOT / "metadata" / "variables.schema.json").read_text(encoding="utf-8"))
+    sample = json.loads((REPO_ROOT / "apps/oracle/enterprise/variables.json").read_text(encoding="utf-8"))
+    sample["release"] = False
+    validator = jsonschema.Draft202012Validator(schema)
+    image = sample["services"]["oracle"]["image"]
+    assert image.pop("pullAuth") is True
+    validator.validate(sample)
+    image["pullAuth"] = True
+    validator.validate(sample)
+    for invalid in (False, "token", {"password": "example"}):
+        image["pullAuth"] = invalid
+        with pytest.raises(jsonschema.ValidationError, match="True was expected"):
+            validator.validate(sample)
+
+
 def test_variables_schema_accepts_staged_credentials():
     schema = json.loads((REPO_ROOT / "metadata" / "variables.schema.json").read_text(encoding="utf-8"))
     sample = {

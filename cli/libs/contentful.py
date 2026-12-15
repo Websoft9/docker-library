@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation, ROUND_CEILING
 
 from libs import catalog
 from libs.credentials import resolve_secret
+from libs.package_layout import distribution_packages
 from libs.repo import repo_path
 
 CONTENTFUL_TOKEN_ENV = "CONTENTFUL_ACCESS_TOKEN"
@@ -165,7 +166,21 @@ def sync_app(
         raise ValueError("--overwrite cannot be combined with --update-machine")
     variables = load_variables(app_name)
     draft = load_draft(app_name, drafts_dir)
-    machine_fields = build_machine_fields(variables, active=repo_path("apps", app_name).exists())
+    app_dir = repo_path("apps", app_name)
+    packages = distribution_packages(app_dir) if app_dir.is_dir() else {}
+    if packages:
+        children = {
+            dist: json.loads((path / "variables.json").read_text(encoding="utf-8"))
+            for dist, path in packages.items()
+        }
+        released = [edition for edition in variables["edition"] if children[edition["dist"]].get("release") is True]
+        variables = {**variables, "edition": released, "release": bool(released)}
+        child_fields = [build_machine_fields(children[edition["dist"]]) for edition in released]
+    machine_fields = build_machine_fields(variables, active=app_dir.exists())
+    if packages:
+        for field in ("vcpu", "memory", "storage"):
+            if child_fields:
+                machine_fields[field] = max(fields[field] for fields in child_fields)
     draft_fields = build_draft_fields(draft)
     catalog_bindings = catalog.validate_catalog_bindings(draft, catalog.load_taxonomy()) if draft.get("catalogBindings") else []
 
@@ -191,6 +206,8 @@ def sync_app(
             existing = find_existing_entry(client, environment, app_name)
             if existing:
                 payload["action"] = "update" if overwrite else "update-machine"
+                if packages:
+                    payload["machine_fields"] = {"distribution": machine_fields["distribution"]}
             else:
                 payload["action"] = "create"
             payload["exists"] = bool(existing)
@@ -199,6 +216,9 @@ def sync_app(
     client = _load_client(token, env_file)
     existing = find_existing_entry(client, environment, app_name)
     if existing:
+        if packages:
+            machine_fields = {"distribution": machine_fields["distribution"]}
+            payload["machine_fields"] = machine_fields
         if overwrite:
             catalog_links = build_catalog_links(client, environment, catalog_bindings) if catalog_bindings else None
             update_entry_fields(existing, machine_fields, draft_fields, catalog_links)

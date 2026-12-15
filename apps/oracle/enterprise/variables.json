@@ -1,21 +1,21 @@
 {
     "name": "oracle",
     "trademark": "Oracle Database",
-    "release": false,
+    "release": true,
     "upstream": {
-        "image": "https://container-registry.oracle.com/database/enterprise_ru",
+        "image": "https://container-registry.oracle.com/database/enterprise",
         "releases": "https://github.com/oracle/docker-images/tree/main/OracleDatabase/SingleInstance/dockerfiles"
     },
     "edition": [
         {
             "dist": "enterprise",
             "version": [
-                "latest"
+                "23.26.1.0"
             ]
         }
     ],
     "requirements": {
-        "cpu": "unverified",
+        "cpu": 1,
         "memory": 4,
         "disk": 25
     },
@@ -24,7 +24,8 @@
             "scope": "public",
             "purpose": "relational-database",
             "image": {
-                "tagFrom": "edition"
+                "tagFrom": "edition",
+                "pullAuth": true
             },
             "ports": [
                 {
@@ -51,33 +52,6 @@
                                 }
                             ],
                             "note": "Default SID ORCLCDB and pluggable database ORCLPDB1. Connect as SYSDBA when signing in as sys."
-                        }
-                    ]
-                },
-                {
-                    "port": 5500,
-                    "usage": "web-access",
-                    "public": true,
-                    "endpoints": [
-                        {
-                            "roles": [
-                                "admin"
-                            ],
-                            "scheme": "https",
-                            "path": "/em/",
-                            "credentials": [
-                                {
-                                    "type": "initial",
-                                    "username": {
-                                        "source": "literal",
-                                        "value": "sys"
-                                    },
-                                    "password": {
-                                        "source": "env",
-                                        "value": "ORACLE_PWD"
-                                    }
-                                }
-                            ]
                         }
                     ]
                 }

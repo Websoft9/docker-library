@@ -1,6 +1,7 @@
 services:
   oracle:
-    image: container-registry.oracle.com/database/enterprise_ru:latest
+    image: container-registry.oracle.com/database/enterprise:23.26.1.0
+    hostname: oracle
     env_file: .env
     volumes:
       - data:/opt/oracle/oradata
@@ -8,7 +9,6 @@ services:
       - setup:/opt/oracle/scripts/setup
     ports:
       - "1521:1521" # Oracle SQL*Net listener
-      - "5500:5500" # Enterprise Manager Express
     restart: unless-stopped
 
 volumes:

@@ -1808,6 +1808,10 @@
             "tagFrom": {
               "const": "edition"
             },
+            "pullAuth": {
+              "const": true,
+              "description": "The rendered image requires registry credentials before pulling. Omit when no credentials are required."
+            },
             "template": {
               "type": "string",
               "minLength": 1

@@ -282,6 +282,12 @@ A multi-distribution package carries complete packages in its immediate distribu
 4. Resolve the selected version's Compose, environment, assets and complete effective service declaration before evaluating ports, database bindings, secrets and endpoints. `versionServices[version]` replaces, rather than merges into, root `services`; shared `requirements` still apply. Do not fetch a missing child or version from a different channel or an unfiltered source tree.
 5. Persist the selected distribution, app version and source snapshot or package identity with the instance. Restart and recreate use the saved selection and configuration, including bindings, ports, secrets and data volumes. A catalog refresh, reordered list, newly added option or retired option is not a request to change an existing instance. Upgrade and data migration are separate, explicit operations.
 
+#### Registry Authentication
+
+For each effective service with `image.pullAuth: true`, derive the registry authority from the final rendered Compose image reference, not from an editable address or upstream documentation URL. Before starting Compose, prompt for a username and a masked credential (password, token, or access key as required by that registry), then authenticate and pull the selected image on the deployment node. A successful registry login alone does not verify repository access. If the pull fails, stop before starting the installation. Do not pass these credentials into the application environment, publish them with the package, or log them. Accepting registry terms is the user's responsibility outside the installation flow.
+
+An omitted marker preserves the existing installation flow. Consumers without pull authentication support must not offer the affected package for installation; do not publish it to those consumers as an ordinary installable option. The marker does not implement credential collection or authentication by itself.
+
 These are consumer requirements, not evidence that a specific Websoft9 build implements them. A library manifest version identifies the delivery contract; it does not by itself prove support for a package format or installation capability. Evaluate incompatible delivery changes under the schema upgrade rules below. The producer's offline PR check validates its artifacts using fixture catalog data; it neither installs a consumer nor substitutes for consumer acceptance.
 
 Release tags identify the source release, not consumer compatibility. Content fingerprints are generated; compatibility changes require an explicit maintainer decision. Once distributed, including to dev consumers, a contract must not gain incompatible requirements without a new version.
@@ -355,7 +361,9 @@ For consistency with the legacy system, `dev` and `release` **do not have identi
 
 - `release`: Includes only Contentful product entries with `production=true`.
 - `dev`: Does not filter `production`, so it includes more product entries for development, integration, and testing.
-- All channels supplement `product_*.json` with `edition -> distribution` information from repository `apps/*/variables.json`, ensuring that version values use arrays.
+- All channels overlay `distribution` in `product_*.json` from the released library view of `edition`. The catalog-only refresh uses the already published library, not the working tree. This overlay cannot add a product excluded by the Contentful query.
+
+For a distribution index, Contentful sync groups root and child manifest changes under one app key and refreshes `distribution` from released children only. Existing product-level visibility and resource fields are left unchanged. A flat package with version-specific deployment files still publishes its version list from the root `edition`.
 
 Thus `dev` is a broader, richer dataset, while `release` is narrower and production-oriented; both use the same `distribution` structure.
 

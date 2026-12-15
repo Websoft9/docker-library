@@ -874,6 +874,8 @@ WORDPRESS_DB_NAME=wordpress
 ```
 - `sqlserver` 服务版本声明示例：`"sqlserver": { "scope": "public", "image": { "tagFrom": "edition", "template": "{version}-latest" }, ... }`。
 
+An image that requires registry credentials declares `"image": { "tagFrom": "edition", "pullAuth": true }` on its effective service. Omit `pullAuth` for images that do not need credentials. This marker does not store a registry address or credentials; see [Registry Authentication](appstore-release-spec.md#registry-authentication).
+
 ---
 
 ### 示例 L6：多服务复杂拓扑（`graylog` / `erpnext`）
