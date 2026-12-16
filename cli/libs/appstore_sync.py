@@ -109,6 +109,11 @@ def _stage_services_version(staged: Path, version: str) -> bool:
     variables = json.loads(variables_path.read_text(encoding="utf-8"))
     if "services" not in variables:
         return False
+    if version in (variables.get("versionServices") or {}):
+        raise ValueError(
+            f"--version {version!r} selects a versionServices install version; "
+            "direct appstore-sync --version only overrides an image tag"
+        )
     if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}", version):
         raise ValueError(f"invalid image tag for --version: {version!r}")
     compose_path = staged / "docker-compose.yml"

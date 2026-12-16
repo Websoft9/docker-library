@@ -50,7 +50,7 @@ Apps run as containers; rebuild after any configuration change.
 
 ### Version Support
 
-Supported versions: 2.9, latest.
+Supported versions: 2.9, latest, 3-core.
 
 The `latest` tag is not guaranteed to remain valid; pin a specific version for production.
 
@@ -60,6 +60,12 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 | Purpose | Port |
 | --- | --- |
 | InfluxDB HTTP API and UI | 8086 |
+
+Version-specific Compose:
+
+| Version | Purpose | Port |
+| --- | --- | --- |
+| 3-core | InfluxDB 3 Core HTTP API | 8181 |
 
 
 ### Data Directory
