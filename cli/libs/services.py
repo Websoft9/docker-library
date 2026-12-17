@@ -251,9 +251,6 @@ def validate_services_app(target: Path, *, version: str | None = None) -> dict:
     parameter_fields: list[str] = []
 
     variables_path = target / "variables.json"
-    package_dir = target if version is None else target / "versions" / version
-    compose_path = package_dir / "docker-compose.yml"
-    env_path = package_dir / ".env"
 
     try:
         variables = json.loads(variables_path.read_text(encoding="utf-8"))
@@ -262,11 +259,13 @@ def validate_services_app(target: Path, *, version: str | None = None) -> dict:
     except (OSError, ValueError) as exc:
         return {"ok": False, "errors": [f"variables.json: {exc}"], "warnings": [], "access_entries": [], "secret_fields": [], "parameter_fields": []}
 
+    package_dir = target if version is None else version_layout_dir(target, variables, version)
+    compose_path = package_dir / "docker-compose.yml"
+    env_path = package_dir / ".env"
+
     try:
         schema = load_schema()
-        if version is not None:
-            if version_services(variables, version) is None:
-                raise ValueError(f"versionServices has no entry for {version!r}")
+        if version is not None and version_services(variables, version) is not None:
             variables["services"] = effective_services(target, variables, version, schema=schema)
         validator = jsonschema.Draft202012Validator(schema)
         for err in sorted(validator.iter_errors(variables), key=lambda e: list(e.path)):
@@ -275,6 +274,8 @@ def validate_services_app(target: Path, *, version: str | None = None) -> dict:
         access_dict = load_access_types(schema)
         db_types = load_database_types(schema)
         secret_rules = load_secret_rules(schema)
+        if not errors:
+            errors.extend(validate_version_dirs(target, variables))
     except (OSError, ValueError, KeyError, jsonschema.ValidationError, jsonschema.SchemaError) as exc:
         return {"ok": False, "errors": [f"metadata schema/dictionary error: {exc}"], "warnings": [], "access_entries": [], "secret_fields": [], "parameter_fields": []}
 
@@ -314,7 +315,10 @@ def validate_services_app(target: Path, *, version: str | None = None) -> dict:
         for v in ed.get("version", [])
     ]
     if version is not None:
-        edition_versions = [version]
+        current_dir = version_layout_dir(target, variables, version)
+        edition_versions = [
+            v for v in edition_versions if version_layout_dir(target, variables, v) == current_dir
+        ] or [version]
     if not edition_versions:
         errors.append("edition: at least one version is required")
 
@@ -335,6 +339,14 @@ def validate_services_app(target: Path, *, version: str | None = None) -> dict:
         providers = svc_spec.get("providers") or []
         internal_providers = [p for p in providers if p["type"] == "internal"]
         external_providers = [p for p in providers if p["type"] == "external"]
+
+        if scope == "internal":
+            for p_idx, port_item in enumerate(svc_spec.get("ports") or []):
+                p_prefix = f"services/{svc_name}/ports/{p_idx}"
+                if port_item.get("public"):
+                    errors.append(f"{p_prefix}: internal service ports must declare public false")
+                if port_item.get("requireDomain") or port_item.get("requireHttps"):
+                    errors.append(f"{p_prefix}: internal service ports cannot require a domain or HTTPS")
 
         if len(internal_providers) > 1:
             errors.append(f"services/{svc_name}/providers: at most one internal provider is allowed per service")
@@ -398,7 +410,7 @@ def validate_services_app(target: Path, *, version: str | None = None) -> dict:
                 errors.append(f"{p_prefix}: duplicate port declaration {svc_name}:{c_port}/{protocol}")
             seen_port_keys.add(key)
 
-            if (c_port, protocol) not in resolved_ports and not internal_providers:
+            if (c_port, protocol) not in resolved_ports and not internal_providers and scope != "internal":
                 errors.append(f"{p_prefix}: {svc_name} has no listener evidence for {c_port}/{protocol} in Compose ports/expose")
 
             endpoints = port_item.get("endpoints") or []
@@ -662,12 +674,124 @@ def version_services(variables: dict, version: str) -> dict | None:
     return entry if isinstance(entry, dict) else None
 
 
+def version_directory(variables: dict, version: str) -> str:
+    """Return the `versions/<directory>` name used by `version`.
+
+    A version listed in a `versionDirs` entry shares the entry's directory.
+    The directory version itself resolves to the same name. Unlisted versions
+    use their own name so existing `versions/<version>/` assets still apply.
+    """
+    entries = variables.get("versionDirs")
+    if not isinstance(entries, list):
+        return version
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        directory = entry.get("directory")
+        versions = entry.get("versions")
+        if not isinstance(directory, str) or not directory or not isinstance(versions, list):
+            continue
+        if version == directory or version in versions:
+            return directory
+    return version
+
+
+def version_layout_dir(target: Path, variables: dict, version: str) -> Path:
+    """Return the directory supplying Compose/env assets, or `target` for root layout."""
+    candidate = target / "versions" / version_directory(variables, version)
+    if any((candidate / name).is_file() for name in ("docker-compose.yml", "compose.override.yml", ".env")):
+        return candidate
+    return target
+
+
+def validate_version_dirs(target: Path, variables: dict) -> list[str]:
+    """Validate the `versionDirs` shared-layout mapping and its assets."""
+    entries = variables.get("versionDirs")
+    if entries is None:
+        return []
+    if not isinstance(entries, list) or not entries:
+        return ["variables.json/versionDirs: must be a non-empty array"]
+    declared = set(declared_versions(variables))
+    errors: list[str] = []
+    directories: set[str] = set()
+    aliases: dict[str, str] = {}
+    for index, entry in enumerate(entries):
+        prefix = f"variables.json/versionDirs/{index}"
+        if not isinstance(entry, dict):
+            errors.append(f"{prefix}: must be an object")
+            continue
+        if set(entry) != {"directory", "versions"}:
+            errors.append(f"{prefix}: must contain only directory and versions")
+            continue
+        directory = entry.get("directory")
+        versions = entry.get("versions")
+        if not isinstance(directory, str) or not directory:
+            errors.append(f"{prefix}/directory: must be a non-empty string")
+            continue
+        if directory not in declared:
+            errors.append(f"{prefix}/directory: {directory!r} is not declared in edition")
+        if directory in directories:
+            errors.append(f"{prefix}/directory: duplicate directory {directory!r}")
+        directories.add(directory)
+        if not isinstance(versions, list) or not versions:
+            errors.append(f"{prefix}/versions: must be a non-empty array")
+            continue
+        seen: set[str] = set()
+        for version in versions:
+            if not isinstance(version, str) or not version:
+                errors.append(f"{prefix}/versions: every version must be a non-empty string")
+                continue
+            if version not in declared:
+                errors.append(f"{prefix}/versions: version {version!r} is not declared in edition")
+            if version == directory:
+                errors.append(f"{prefix}/versions: must not include directory version {directory!r}")
+            if version in seen:
+                errors.append(f"{prefix}/versions: duplicate version {version!r}")
+            seen.add(version)
+            if version in aliases:
+                errors.append(f"{prefix}/versions: version {version!r} is already mapped to directory {aliases[version]!r}")
+            else:
+                aliases[version] = directory
+    for version, directory in aliases.items():
+        if version in directories:
+            errors.append(f"variables.json/versionDirs: version {version!r} is both a directory and mapped to {directory!r}")
+        if directory in aliases:
+            errors.append(f"variables.json/versionDirs: chained mapping for {version!r}: directory {directory!r} is also mapped")
+    for directory in directories:
+        version_dir = target / "versions" / directory
+        group_versions = [directory] + [version for version, target_dir in aliases.items() if target_dir == directory]
+        numeric_keys = []
+        for version in group_versions:
+            match = re.match(r"^(\d+(?:\.\d+)*)", version)
+            numeric_keys.append(tuple(int(part) for part in match.group(1).split(".")) if match else None)
+        numeric_group = [
+            (key, version) for key, version in zip(numeric_keys, group_versions) if key is not None
+        ]
+        if numeric_keys[0] is not None and numeric_group:
+            directory_key = numeric_keys[0]
+            highest_key = max(key for key, _ in numeric_group)
+            if directory_key < highest_key:
+                highest_version = next(version for key, version in numeric_group if key == highest_key)
+                errors.append(
+                    f"variables.json/versionDirs: directory {directory!r} must be the highest version in its group "
+                    f"(found {highest_version!r})"
+                )
+        if not (version_dir / "docker-compose.yml").is_file():
+            errors.append(f"variables.json/versionDirs: directory {directory!r} requires versions/{directory}/docker-compose.yml")
+            continue
+        if any(version_services(variables, version) is not None for version in group_versions):
+            if not (version_dir / ".env").is_file():
+                errors.append(f"variables.json/versionDirs: directory {directory!r} requires versions/{directory}/.env for versionServices")
+    return errors
+
+
 def effective_services(target: Path, variables: dict, version: str, *, schema: dict | None = None) -> dict:
     """Resolve the service declarations that describe `version`.
 
     The root `services` describe the root Compose. A declared version may supply
-    its own complete map in `versionServices[<version>]`; it must then ship `versions/<version>/`
-    with `docker-compose.yml` and `.env`. Declarations replace the root map
+    its own complete map in `versionServices[<version>]`; it must then ship the
+    Compose and `.env` in its resolved version directory (`versionDirs` shared
+    directory or `versions/<version>/`). Declarations replace the root map
     wholesale; there is no merge or fallback.
     """
     versions = declared_versions(variables)
@@ -676,10 +800,11 @@ def effective_services(target: Path, variables: dict, version: str, *, schema: d
     declared = version_services(variables, version)
     if declared is None:
         return variables["services"]
-    version_dir = target / "versions" / version
+    directory = version_directory(variables, version)
+    version_dir = target / "versions" / directory
     missing = [name for name in ("docker-compose.yml", ".env") if not (version_dir / name).is_file()]
     if missing:
-        raise ValueError(f"versionServices[{version!r}] requires versions/{version}/ with "
+        raise ValueError(f"versionServices[{version!r}] requires versions/{directory}/ with "
                          + " and ".join(missing))
     schema = schema or load_schema()
     try:
@@ -729,8 +854,12 @@ def render_instance(
     if edition_versions and selected_version not in edition_versions:
         raise ValueError(f"Unsupported version {selected_version!r}; allowed: {edition_versions}")
 
+    version_dir_errors = validate_version_dirs(target, variables)
+    if version_dir_errors:
+        raise ValueError("; ".join(version_dir_errors))
+
     # 1. Load base compose & optional version-specific override / replacement
-    version_dir = target / "versions" / selected_version
+    version_dir = version_layout_dir(target, variables, selected_version)
     if (version_dir / "docker-compose.yml").is_file():
         compose = yaml.safe_load((version_dir / "docker-compose.yml").read_text(encoding="utf-8")) or {}
     else:
@@ -745,7 +874,7 @@ def render_instance(
     all_env = _all_template_env(env_map, compose)
 
     services_spec = effective_services(target, variables, selected_version, schema=schema)
-    package_dir = version_dir if version_services(variables, selected_version) is not None else target
+    package_dir = version_dir
     compose_services: dict[str, dict] = compose.setdefault("services", {})
     external_db = external_db or {}
     port_domains = dict(port_domains or {})
@@ -1196,16 +1325,17 @@ def stage_instance(
     rendered = render_instance(source, instance_id=instance_id, version=version, host_ip=host_ip,
                                port_overrides=port_overrides, existing_secrets=existing_secrets,
                                network_name=network_name, output_dir=destination)
-    version_dir = source / "versions" / version if version is not None else None
-    if version_dir is not None and version_services(
-        json.loads((destination / "variables.json").read_text(encoding="utf-8")), version
-    ) is not None:
-        metadata_path = destination / "variables.json"
-        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    metadata_path = destination / "variables.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    version_dir = (source / "versions" / version_directory(metadata, version)
+                   if version is not None else None)
+    has_version_metadata = version is not None and version_services(metadata, version) is not None
+    if has_version_metadata:
         metadata["services"] = effective_services(source, metadata, version)
         metadata.pop("versionServices", None)
         metadata_path.unlink()
         metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if has_version_metadata or (version_dir is not None and (version_dir / "src").is_dir()):
         instance_src = destination / "src"
         if instance_src.is_symlink():
             instance_src.unlink()

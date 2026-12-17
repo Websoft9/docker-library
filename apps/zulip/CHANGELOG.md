@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-17
+
+- Declared an optional internal port mapping for RabbitMQ AMQP (`5672`), disabled by default and without domain support.
+
 ## 2026-12-04
 
 - Migrated the existing service topology and initialization settings to V3.

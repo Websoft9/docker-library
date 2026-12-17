@@ -4,7 +4,7 @@
 
 Missing access blocks validation and publishing. Every package requires verified entries or confirmed no network entry; never use an empty array to disguise missing research.
 
-Use the V3 access section of `docs/app-package-redesign-spec.md` and run `libs app-check --app <app> --gate access`. Replace the scaffold's legacy sample with verified service port groups, transports, default publishing and endpoints. Confirm no network entry before omitting groups. Validate safe paths and query values; use native port bindings and least-exposure defaults. Do not infer groups from URL helpers or claim proxy support based on metadata alone.
+Use the V3 access section of `docs/app-package-redesign-spec.md` and run `libs app-check --app <app> --gate access`. Replace the scaffold's legacy sample with verified service port groups, transports, default publishing and endpoints. Optional internal service ports declare `public: false` without domain/HTTPS and do not require Compose `ports`/`expose` changes. Confirm no network entry before omitting groups. Validate safe paths and query values; use native port bindings and least-exposure defaults. Do not infer groups from URL helpers or claim proxy support based on metadata alone.
 
 ## Exists Check Rule
 

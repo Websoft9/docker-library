@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-17
+
+- Declared an optional internal port mapping for the bundled MinIO S3 API (`9000`), disabled by default and without domain support.
+
 ## 2026-12-08
 
 - Fix the web health check to use the container hostname instead of a loopback address that the image does not listen on.

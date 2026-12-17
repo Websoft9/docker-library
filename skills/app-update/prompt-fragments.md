@@ -4,7 +4,7 @@
 
 Missing access blocks validation and publishing. Preserve declaration completeness and review entries against the current default version/configuration.
 
-Follow the V3 access section of `docs/app-package-redesign-spec.md` and run `libs app-check --app <app> --gate access`. Preserve service/port/transport identity unless the runtime target must change, verify listeners, and report unverified facts. Use service-level port groups and port-level bindings, not legacy access or environment aliases. Metadata validity does not prove reachability or domain binding.
+Follow the V3 access section of `docs/app-package-redesign-spec.md` and run `libs app-check --app <app> --gate access`. Preserve service/port/transport identity unless the runtime target must change, verify listeners, and report unverified facts. Internal service ports use `public: false` without domain/HTTPS and need no Compose `ports`/`expose` change. Use service-level port groups and port-level bindings, not legacy access or environment aliases. Metadata validity does not prove reachability or domain binding.
 
 ## Braced Reference Rule
 

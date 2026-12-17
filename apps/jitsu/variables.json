@@ -162,6 +162,13 @@
     "bulker": {
       "scope": "internal",
       "purpose": "batch-data-loading",
+      "ports": [
+        {
+          "port": 3042,
+          "public": false,
+          "usage": "api-access"
+        }
+      ],
       "image": {
         "tagFrom": "edition"
       }
@@ -169,6 +176,13 @@
     "rotor": {
       "scope": "internal",
       "purpose": "event-processing",
+      "ports": [
+        {
+          "port": 3401,
+          "public": false,
+          "usage": "api-access"
+        }
+      ],
       "image": {
         "tagFrom": "edition"
       }

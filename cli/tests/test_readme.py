@@ -52,6 +52,84 @@ def test_render_readme_raises_for_missing_app():
         readme.render_readme("missing")
 
 
+def test_render_readme_reports_version_services_versions_and_ports(app_factory, monkeypatch):
+    compose = (
+        "services:\n"
+        "  demo:\n"
+        "    image: example/demo:2.9\n"
+        "    ports:\n"
+        '      - "8086:8086" # InfluxDB HTTP API and UI\n'
+    )
+    package = app_factory("demo", env="", compose=compose, declare_access=False, variables={
+        "name": "demo",
+        "trademark": "Demo App",
+        "release": True,
+        "upstream": {"image": "https://hub.docker.com/_/demo"},
+        "edition": [{"dist": "community", "version": ["2.9", "latest", "3-core"]}],
+        "services": {"demo": {"scope": "public"}},
+        "versionServices": {"3-core": {"demo": {"scope": "public"}}},
+    })
+    version_dir = package / "versions" / "3-core"
+    version_dir.mkdir(parents=True)
+    (version_dir / "docker-compose.yml").write_text(
+        "services:\n"
+        "  demo:\n"
+        "    image: example/demo:3-core\n"
+        "    ports:\n"
+        '      - "8181:8181" # InfluxDB 3 Core HTTP API\n',
+        encoding="utf-8",
+    )
+    (version_dir / ".env").write_text("", encoding="utf-8")
+    monkeypatch.setattr(readme, "TEMPLATE_ROOT", Path(__file__).resolve().parents[2] / "metadata" / "templates")
+
+    readme.render_readme("demo")
+
+    text = (package / "README.md").read_text(encoding="utf-8")
+    assert "Supported versions: 2.9, latest, 3-core." in text
+    port_section = text.split("### Ports\n", 1)[1].split("### Data Directory", 1)[0]
+    assert "| InfluxDB HTTP API and UI | 8086 |" in port_section
+    assert "| 3-core | InfluxDB 3 Core HTTP API | 8181 |" in port_section
+
+
+def test_render_readme_reports_version_dirs_shared_versions_and_ports(app_factory, monkeypatch):
+    compose = (
+        "services:\n"
+        "  demo:\n"
+        "    image: example/demo:2.9\n"
+        "    ports:\n"
+        '      - "8086:8086" # Root HTTP API\n'
+    )
+    package = app_factory("demo", env="", compose=compose, declare_access=False, variables={
+        "name": "demo",
+        "trademark": "Demo App",
+        "release": True,
+        "upstream": {"image": "https://hub.docker.com/_/demo"},
+        "edition": [{"dist": "community", "version": ["19", "18", "17"]}],
+        "versionDirs": [{"directory": "19", "versions": ["18"]}],
+        "services": {"demo": {"scope": "public"}},
+    })
+    version_dir = package / "versions" / "19"
+    version_dir.mkdir(parents=True)
+    (version_dir / "docker-compose.yml").write_text(
+        "services:\n"
+        "  demo:\n"
+        "    image: example/demo:19\n"
+        "    ports:\n"
+        '      - "8181:8181" # Shared version HTTP API\n',
+        encoding="utf-8",
+    )
+    (version_dir / ".env").write_text("", encoding="utf-8")
+    monkeypatch.setattr(readme, "TEMPLATE_ROOT", Path(__file__).resolve().parents[2] / "metadata" / "templates")
+
+    readme.render_readme("demo")
+
+    text = (package / "README.md").read_text(encoding="utf-8")
+    port_section = text.split("### Ports\n", 1)[1].split("### Data Directory", 1)[0]
+    assert "| 19 | Shared version HTTP API | 8181 |" in port_section
+    assert "| 18 | Shared version HTTP API | 8181 |" in port_section
+    assert "| 17 | Shared version HTTP API |" not in port_section
+
+
 def test_first_startup_only_note_renders_when_env_listed(repo_fixture, app_factory, monkeypatch):
     app_factory("demo", variables={
         "name": "demo",

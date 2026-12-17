@@ -3,9 +3,11 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from types import ModuleType, SimpleNamespace
+from zipfile import ZipFile
 
 import pytest
 import yaml
@@ -867,3 +869,288 @@ def test_dictionary_only_increment_delivers_shared_file_without_rebuilding_apps(
     (output / "library" / entry["path"]).write_text("corrupted")
     with pytest.raises(SystemExit, match="mismatched shared"):
         library_publish.validate_library_artifacts(output / "library", manifest, set())
+
+
+def _copy_repo_app(build_fixture: Path, app_name: str) -> Path:
+    source = REPO_ROOT / "apps" / app_name
+    destination = build_fixture / "apps" / app_name
+    if destination.exists():
+        shutil.rmtree(destination)
+    shutil.copytree(source, destination)
+    return destination
+
+
+def _catalog_source(build_fixture: Path, app_name: str, title: str = "Example") -> Path:
+    catalog = build_fixture / "catalog-source"
+    if catalog.exists():
+        shutil.rmtree(catalog)
+    catalog.mkdir(parents=True)
+    for filename in library_publish.CATALOG_FILE_NAMES:
+        path = catalog / filename
+        if filename.startswith("product_"):
+            path.write_text(json.dumps([{"key": app_name, "title": title}]) + "\n", encoding="utf-8")
+        else:
+            path.write_text("[]\n", encoding="utf-8")
+    return catalog
+
+
+def _zip_members(path: Path) -> dict[str, bytes]:
+    with ZipFile(path) as archive:
+        return {
+            member.filename: archive.read(member)
+            for member in archive.infolist()
+            if not member.is_dir()
+        }
+
+
+@pytest.mark.parametrize("case", ["undeclared", "missing-compose", "missing-env", "invalid-declaration", "non-object"])
+def test_publication_rejects_invalid_version_services(build_fixture, monkeypatch, case):
+    app_dir = build_fixture / "apps" / "demo"
+    versions = ["2.9"] if case == "undeclared" else ["2.9", "3-core"]
+    variables = {
+        "name": "demo",
+        "trademark": "Demo App",
+        "release": True,
+        "edition": [{"dist": "community", "version": versions}],
+        "requirements": {"cpu": 1, "memory": 1, "disk": 1},
+        "services": {"demo": {"scope": "public"}},
+        "versionServices": {"3-core": {"demo": {"scope": "public"}}},
+    }
+    if case == "invalid-declaration":
+        variables["versionServices"]["3-core"] = {"demo": {"scope": "public", "ports": "invalid"}}
+    if case == "non-object":
+        variables["versionServices"] = []
+    (app_dir / "variables.json").write_text(json.dumps(variables) + "\n", encoding="utf-8")
+    version_dir = app_dir / "versions" / "3-core"
+    version_dir.mkdir(parents=True)
+    if case != "missing-compose":
+        (version_dir / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
+    if case != "missing-env":
+        (version_dir / ".env").write_text("", encoding="utf-8")
+    monkeypatch.setattr(library_publish, "ROOT", build_fixture)
+    monkeypatch.setattr(library_publish, "APPS_DIR", build_fixture / "apps")
+
+    with pytest.raises(SystemExit, match="versionServices"):
+        library_publish.build_apps_index("release", "2026-01-01T00:00:00Z")
+
+
+@pytest.mark.parametrize("case", [
+    "undeclared-version", "missing-compose", "duplicate-alias", "not-highest", "self-list",
+])
+def test_publication_rejects_invalid_version_dirs(build_fixture, monkeypatch, case):
+    app_dir = build_fixture / "apps" / "demo"
+    versions = ["2.9"] if case == "undeclared-version" else ["19", "18"]
+    variables = {
+        "name": "demo",
+        "trademark": "Demo App",
+        "release": True,
+        "edition": [{"dist": "community", "version": versions}],
+        "requirements": {"cpu": 1, "memory": 1, "disk": 1},
+        "services": {"demo": {"scope": "public"}},
+        "versionDirs": [{"directory": "19", "versions": ["18"]}],
+    }
+    if case == "duplicate-alias":
+        variables["edition"][0]["version"] = ["19", "18", "17"]
+        variables["versionDirs"] = [
+            {"directory": "19", "versions": ["18"]},
+            {"directory": "17", "versions": ["18"]},
+        ]
+    elif case == "not-highest":
+        variables["versionDirs"] = [{"directory": "18", "versions": ["19"]}]
+    elif case == "self-list":
+        variables["versionDirs"] = [{"directory": "19", "versions": ["19"]}]
+    (app_dir / "variables.json").write_text(json.dumps(variables) + "\n", encoding="utf-8")
+    version_dir = app_dir / "versions" / "19"
+    version_dir.mkdir(parents=True)
+    if case != "missing-compose":
+        (version_dir / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
+    monkeypatch.setattr(library_publish, "ROOT", build_fixture)
+    monkeypatch.setattr(library_publish, "APPS_DIR", build_fixture / "apps")
+
+    with pytest.raises(SystemExit, match="versionDirs"):
+        library_publish.build_apps_index("release", "2026-01-01T00:00:00Z")
+
+
+def test_postgresql_publication_preserves_version_dirs_shared_assets(build_fixture, monkeypatch):
+    app_dir = _copy_repo_app(build_fixture, "postgresql")
+    monkeypatch.setattr(library_publish, "ROOT", build_fixture)
+    monkeypatch.setattr(library_publish, "APPS_DIR", build_fixture / "apps")
+    destination = build_fixture / "published" / "postgresql"
+
+    library_publish.copy_app_package(app_dir, destination)
+
+    published = json.loads((destination / "variables.json").read_text(encoding="utf-8"))
+    assert published["versionDirs"] == [{"directory": "19", "versions": ["18"]}]
+    assert "versionServices" not in published
+    assert (destination / "versions" / "19" / "docker-compose.yml").is_file()
+    assert (destination / "versions" / "19" / ".env").is_file()
+    assert not (destination / "versions" / "18").exists()
+
+
+def test_influxdb_publication_preserves_version_services_assets_and_catalog_distribution(build_fixture, monkeypatch):
+    _copy_repo_app(build_fixture, "influxdb")
+    catalog = _catalog_source(build_fixture, "influxdb")
+    monkeypatch.setattr(library_publish, "ROOT", build_fixture)
+    monkeypatch.setattr(library_publish, "APPS_DIR", build_fixture / "apps")
+    monkeypatch.setattr(library_publish, "run_git", lambda *args: "")
+    output = build_fixture / "appstore" / "release"
+
+    library_publish.build_v2_appstore_artifacts(
+        output_dir=output,
+        catalog_source_dir=catalog,
+        package_name="library-latest.zip",
+        packaged_library_json={"Version": "2.0.0", "schemaVersion": LIBRARY_SCHEMA},
+        dataset_version="20260101000000",
+        from_ref="unused",
+        from_version="initial",
+        channel="release",
+        generated_at="2026-01-01T00:00:00Z",
+    )
+
+    index_path, = (output / "library").glob("apps-index-*.json")
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    entry = next(entry for entry in index["apps"] if entry["app"] == "influxdb")
+    assert entry["versions"] == ["2.9", "latest", "3-core"]
+    assert "edition" not in entry
+    product = json.loads((output / "catalog" / "product_en.json").read_text(encoding="utf-8"))
+    assert product == [{
+        "key": "influxdb", "title": "Example",
+        "distribution": [{"key": "community", "value": ["2.9", "latest", "3-core"]}],
+    }]
+
+    full_members = _zip_members(output / "library" / "full" / "latest.zip")
+    full_variables = json.loads(full_members["library/apps/influxdb/variables.json"])
+    assert "versionServices" in full_variables
+    assert "library/apps/influxdb/versions/3-core/docker-compose.yml" in full_members
+    assert "library/apps/influxdb/versions/3-core/.env" in full_members
+    assert not any("/tests/" in name for name in full_members if name.startswith("library/apps/influxdb/"))
+
+    app_members = _zip_members(output / "library" / "apps" / "influxdb" / "latest.zip")
+    app_variables = json.loads(app_members["influxdb/variables.json"])
+    assert "versionServices" in app_variables
+    assert "influxdb/versions/3-core/docker-compose.yml" in app_members
+    assert "influxdb/versions/3-core/.env" in app_members
+    assert not any("/tests/" in name for name in app_members)
+
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "ci" / "scripts"))
+    import appstore_catalog_publish as refresh
+
+    working_tree = build_fixture / "apps" / "influxdb" / "variables.json"
+    working_variables = json.loads(working_tree.read_text(encoding="utf-8"))
+    working_variables["edition"][0]["version"] = ["2.9"]
+    working_variables.pop("versionServices", None)
+    working_tree.write_text(json.dumps(working_variables) + "\n", encoding="utf-8")
+    changed_source = _catalog_source(build_fixture, "influxdb", "Updated")
+    (changed_source / "product_en.json").write_text(json.dumps([{
+        "key": "influxdb", "title": "Updated", "distribution": ["wrong"],
+    }]) + "\n", encoding="utf-8")
+    refreshed = build_fixture / "refresh" / "appstore" / "release"
+    assert refresh.build_catalog_refresh(output, changed_source, refreshed, "2026-01-02T00:00:00Z")
+    refreshed_product = json.loads((refreshed / "catalog" / "product_en.json").read_text(encoding="utf-8"))
+    assert refreshed_product[0]["distribution"] == [{"key": "community", "value": ["2.9", "latest", "3-core"]}]
+    assert not (refreshed / "library").exists()
+
+
+def test_oracle_publication_publishes_both_distributions_with_pull_auth(build_fixture, monkeypatch):
+    _copy_repo_app(build_fixture, "oracle")
+    catalog = _catalog_source(build_fixture, "oracle")
+    monkeypatch.setattr(library_publish, "ROOT", build_fixture)
+    monkeypatch.setattr(library_publish, "APPS_DIR", build_fixture / "apps")
+    monkeypatch.setattr(library_publish, "run_git", lambda *args: "")
+    output = build_fixture / "appstore" / "release"
+
+    library_publish.build_v2_appstore_artifacts(
+        output_dir=output,
+        catalog_source_dir=catalog,
+        package_name="library-latest.zip",
+        packaged_library_json={"Version": "2.0.0", "schemaVersion": LIBRARY_SCHEMA},
+        dataset_version="20260101000000",
+        from_ref="unused",
+        from_version="initial",
+        channel="release",
+        generated_at="2026-01-01T00:00:00Z",
+    )
+
+    index_path, = (output / "library").glob("apps-index-*.json")
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    entry = next(entry for entry in index["apps"] if entry["app"] == "oracle")
+    expected_edition = [
+        {"dist": "community", "version": ["latest", "21.3.0-xe", "18.4.0-xe"]},
+        {"dist": "enterprise", "version": ["23.26.1.0"]},
+    ]
+    assert entry["edition"] == expected_edition
+    assert entry["versions"] == ["latest", "21.3.0-xe", "18.4.0-xe", "23.26.1.0"]
+    product = json.loads((output / "catalog" / "product_en.json").read_text(encoding="utf-8"))
+    assert product == [{
+        "key": "oracle", "title": "Example",
+        "distribution": [
+            {"key": "community", "value": ["latest", "21.3.0-xe", "18.4.0-xe"]},
+            {"key": "enterprise", "value": ["23.26.1.0"]},
+        ],
+    }]
+
+    full_members = _zip_members(output / "library" / "full" / "latest.zip")
+    assert json.loads(full_members["library/apps/oracle/variables.json"])["edition"] == expected_edition
+    enterprise = json.loads(full_members["library/apps/oracle/enterprise/variables.json"])
+    assert enterprise["services"]["oracle"]["image"]["pullAuth"] is True
+    assert [port["port"] for port in enterprise["services"]["oracle"]["ports"]] == [1521]
+    assert "library/apps/oracle/enterprise/docker-compose.yml" in full_members
+    assert b"5500" not in full_members["library/apps/oracle/enterprise/docker-compose.yml"]
+    community = json.loads(full_members["library/apps/oracle/community/variables.json"])
+    assert sorted(port["port"] for port in community["services"]["oracleex"]["ports"]) == [1521, 5500]
+
+    app_members = _zip_members(output / "library" / "apps" / "oracle" / "latest.zip")
+    expected_app = {
+        name.removeprefix("library/apps/"): content
+        for name, content in full_members.items()
+        if name.startswith("library/apps/oracle/")
+    }
+    assert app_members == expected_app
+
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "ci" / "scripts"))
+    import appstore_catalog_publish as refresh
+
+    working_tree = build_fixture / "apps" / "oracle" / "variables.json"
+    working_variables = json.loads(working_tree.read_text(encoding="utf-8"))
+    working_variables["edition"] = [{"dist": "community", "version": ["latest"]}]
+    working_tree.write_text(json.dumps(working_variables) + "\n", encoding="utf-8")
+    changed_source = _catalog_source(build_fixture, "oracle", "Updated")
+    (changed_source / "product_en.json").write_text(json.dumps([{
+        "key": "oracle", "title": "Updated", "distribution": ["wrong"],
+    }]) + "\n", encoding="utf-8")
+    refreshed = build_fixture / "refresh" / "appstore" / "release"
+    assert refresh.build_catalog_refresh(output, changed_source, refreshed, "2026-01-02T00:00:00Z")
+    refreshed_product = json.loads((refreshed / "catalog" / "product_en.json").read_text(encoding="utf-8"))
+    assert refreshed_product[0]["distribution"] == [
+        {"key": "community", "value": ["latest", "21.3.0-xe", "18.4.0-xe"]},
+        {"key": "enterprise", "value": ["23.26.1.0"]},
+    ]
+    assert not (refreshed / "library").exists()
+
+
+def test_oracle_unreleased_distribution_is_filtered_from_publication(build_fixture, monkeypatch):
+    app_dir = _copy_repo_app(build_fixture, "oracle")
+    enterprise = app_dir / "enterprise" / "variables.json"
+    enterprise_vars = json.loads(enterprise.read_text(encoding="utf-8"))
+    enterprise_vars["release"] = False
+    enterprise.write_text(json.dumps(enterprise_vars) + "\n", encoding="utf-8")
+    monkeypatch.setattr(library_publish, "ROOT", build_fixture)
+    monkeypatch.setattr(library_publish, "APPS_DIR", build_fixture / "apps")
+
+    variables, withheld = library_publish.publication_view(app_dir)
+    expected_edition = [{"dist": "community", "version": ["latest", "21.3.0-xe", "18.4.0-xe"]}]
+    assert variables["edition"] == expected_edition
+    assert {"enterprise", "docker-compose-enterprise.yml"} <= withheld
+    destination = build_fixture / "published-oracle"
+    library_publish.copy_app_package(app_dir, destination)
+    assert (destination / "community" / "docker-compose.yml").is_file()
+    assert not (destination / "enterprise").exists()
+    assert json.loads((destination / "variables.json").read_text(encoding="utf-8"))["edition"] == expected_edition
+    distribution = library_publish.build_distribution_map()
+    assert distribution["oracle"] == [{"key": "community", "value": ["latest", "21.3.0-xe", "18.4.0-xe"]}]
+    merged = library_publish.merge_product_distribution([{"key": "oracle"}], distribution)
+    assert merged[0]["distribution"] == distribution["oracle"]
+    index = library_publish.build_apps_index("release", "2026-01-01T00:00:00Z")
+    entry = next(entry for entry in index["apps"] if entry["app"] == "oracle")
+    assert entry["edition"] == expected_edition
+    assert entry["versions"] == ["latest", "21.3.0-xe", "18.4.0-xe"]

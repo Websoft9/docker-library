@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-17
+
+- Declared an optional internal port mapping for the RustFS S3 API (`9000`), disabled by default and without domain support.
+
 ## 2026-12-04
 
 - Migrated to the V3 service schema with native database and object storage bindings, preserving the RustFS bucket initialization service.

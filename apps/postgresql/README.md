@@ -29,18 +29,16 @@ Websoft9 packages this app from the official [PostgreSQL Docker image](https://h
 <!-- W9_NOTE_START -->
 ### Data Path and Version Notes
 
-This package ships PostgreSQL 18. Data lives under `/var/lib/postgresql/18/docker` and the volume is mounted at `/var/lib/postgresql`. PostgreSQL 17 and below use `/var/lib/postgresql/data`; mounting an older major at `/var/lib/postgresql` loses data.
+This package supports PostgreSQL 11 through 19. The root Compose and `.env` serve PostgreSQL 11-17 with the `postgres` volume mounted at `/var/lib/postgresql/data`. PostgreSQL 18 and 19 share `versions/19/` through `versionDirs`, using its Compose and `.env` mounted at `/var/lib/postgresql`.
 
-Each major keeps its own `/var/lib/postgresql/<major>/docker` directory, so upgrading leaves the old data in place. To upgrade: back up, stop the stack, run `pg_upgrade` with an image that bundles both majors (`--link` works because both directories share the volume), then start the new major. Coming from a pre-18 package (data at `/var/lib/postgresql/data`), first move the files into `/var/lib/postgresql/<old-major>/docker/`.
+Do not mount an 11-17 data volume at `/var/lib/postgresql`, and do not switch an existing instance between major versions by changing only the image tag. To upgrade: back up, stop the stack, and use `pg_upgrade` with an image that bundles both majors or a dump/restore.
 <!-- W9_NOTE_END -->
 
 Apps run as containers; rebuild after any configuration change.
 
 ### Version Support
 
-Supported versions: 18, latest.
-
-The `latest` tag is not guaranteed to remain valid; pin a specific version for production.
+Supported versions: 19, 18, 17, 16, 15, 14, 13, 12, 11.
 
 
 ### Ports
@@ -49,11 +47,18 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 | --- | --- |
 | PostgreSQL | 5432 |
 
+Version-specific Compose:
+
+| Version | Purpose | Port |
+| --- | --- | --- |
+| 19 | PostgreSQL | 5432 |
+| 18 | PostgreSQL | 5432 |
+
 
 ### Data Directory
 
 
-- `postgres` → `/var/lib/postgresql`
+- `postgres` → `/var/lib/postgresql/data`
 - `backup` → `/backup`
 
 
@@ -61,9 +66,6 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 ### Environment Variables
 
 Environment variables are defined in the app's `.env` file; see the reference section at the end of `.env` for supported variables.
-
-
-Note: `POSTGRES_DB`, `POSTGRES_PASSWORD`, `POSTGRES_USER` take effect on first startup only; changing them after deployment may not take effect until the app is re-initialized.
 
 
 ### Configuration Files

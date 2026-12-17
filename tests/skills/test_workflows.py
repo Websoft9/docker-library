@@ -118,6 +118,88 @@ def test_update_assessment_style_workflow_smoke(skill_repo_fixture, skill_app_fa
     assert _json_output(db_refresh_result)["refreshed"] == {"mysql": 1}
 
 
+def test_new_and_update_workflow_uses_shared_version_dirs(skill_repo_fixture, monkeypatch):
+    from libs import package_checks, services
+
+    created = runner.invoke(
+        main.app,
+        [
+            "app-new",
+            "--name",
+            "shared-demo",
+            "--trademark",
+            "Shared Demo",
+            "--version",
+            "1.0",
+            "--repo",
+            "example/shared-demo",
+            "--json",
+        ],
+    )
+    assert created.exit_code == 0, created.output
+    payload = _json_output(created)
+    assert payload["check"]["ok"] is True
+    assert any("versionDirs" in item for item in payload["todo"])
+
+    app_dir = skill_repo_fixture / "apps" / "shared-demo"
+    variables_path = app_dir / "variables.json"
+    variables = json.loads(variables_path.read_text(encoding="utf-8"))
+    variables["edition"][0]["version"] = ["3.1", "3.0", "2.0", "1.0"]
+    variables["versionDirs"] = [{"directory": "3.1", "versions": ["3.0"]}]
+    variables_path.write_text(json.dumps(variables, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    shared_dir = app_dir / "versions" / "3.1"
+    shared_dir.mkdir(parents=True)
+    (shared_dir / "docker-compose.yml").write_text(
+        "services:\n"
+        "  shared-demo:\n"
+        "    image: example/shared-demo:3.1\n"
+        "    restart: unless-stopped\n"
+        "    env_file: .env\n"
+        "    ports:\n"
+        '      - "9091:80" # Web Console\n',
+        encoding="utf-8",
+    )
+    (shared_dir / ".env").write_text((app_dir / ".env").read_text(encoding="utf-8"), encoding="utf-8")
+
+    for version in ("3.1", "3.0", "2.0", "1.0"):
+        assert services.validate_services_app(app_dir, version=version)["ok"]
+        rendered = services.render_instance(app_dir, instance_id="shared-demo-test", version=version)
+        service = rendered["compose"]["services"]["shared-demo"]
+        assert service["image"] == f"example/shared-demo:{version}"
+        assert service["ports"] == (["9091:80"] if version in ("3.1", "3.0") else ["9001:80"])
+
+    def compose(directory, filename, action, *options, **kwargs):
+        assert action == "config" and kwargs["all_profiles"]
+        return json.dumps({"services": {"shared-demo": {
+            "image": "example/shared-demo:1.0",
+            "environment": {},
+        }}})
+
+    monkeypatch.setattr(package_checks, "_compose", compose)
+    batch = runner.invoke(main.app, ["app-check", "--batch", "--app", "shared-demo", "--json"])
+    assert batch.exit_code == 0, batch.output
+    batch_payload = _json_output(batch)
+    assert batch_payload["ok"] is True
+    assert batch_payload["results"][0]["checked_versions"] == ["1.0", "3.1", "3.0", "2.0"]
+
+    info = runner.invoke(main.app, ["app-info", "--app", "shared-demo", "--json"])
+    assert info.exit_code == 0
+    assert _json_output(info)["version"]["version_dirs"] == [{"directory": "3.1", "versions": ["3.0"]}]
+
+    generated = runner.invoke(main.app, ["app-gen-readme", "--app", "shared-demo", "--json"])
+    assert generated.exit_code == 0, generated.output
+    readme = (app_dir / "README.md").read_text(encoding="utf-8")
+    assert "| 3.1 | Web Console | 80 |" in readme
+    assert "| 3.0 | Web Console | 80 |" in readme
+
+    variables["versionDirs"] = [{"directory": "3.0", "versions": ["3.1"]}]
+    variables_path.write_text(json.dumps(variables, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    invalid = runner.invoke(main.app, ["app-check", "--app", "shared-demo", "--json"])
+    assert invalid.exit_code == 1
+    assert _json_output(invalid)["policy"]["ok"] is False
+
+
 def test_new_app_prefills_upstream_sources(skill_repo_fixture):
     result = runner.invoke(
         main.app,

@@ -1,6 +1,6 @@
 # Oracle Database on Docker
 
-The Oracle package has two independent distributions: [Community (XE)](community/README.md) and [Enterprise](enterprise/README.md). Run Compose in the selected directory, or select `--dist` when deploying a new named instance with `libs`. The guide below describes the existing XE distribution. Enterprise is available for acceptance testing but is not published.
+The Oracle package has two independent distributions: [Community (XE)](community/README.md) and [Enterprise](enterprise/README.md). Run Compose in the selected directory, or select `--dist` when deploying a new named instance with `libs`. Both distributions are published. The guide below describes the existing XE distribution; see the [Enterprise guide](enterprise/README.md) for registry authentication and its SQL*Net-only access.
 
 ## Quick Start
 
@@ -36,7 +36,7 @@ Apps run as containers; rebuild after any configuration change.
 
 ### Version Support
 
-Supported versions: 21.3.0-xe, 18.4.0-xe, latest.
+Supported versions: 21.3.0-xe, 18.4.0-xe, latest (Community); 23.26.1.0 (Enterprise).
 
 The `latest` tag is not guaranteed to remain valid; pin a specific version for production.
 
@@ -46,7 +46,7 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 | Purpose | Port |
 | --- | --- |
 | Oracle database listener (SQL*Net) | 1521 |
-| Oracle Enterprise Manager (EM) console | 5500 |
+| Oracle Enterprise Manager (EM) console (Community only) | 5500 |
 
 
 ### Data Directory

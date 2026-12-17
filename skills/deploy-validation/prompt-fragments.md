@@ -4,7 +4,7 @@
 
 Missing access blocks the gate; `not_declared` is a failure, not validation evidence. Empty entries require confirmed no network entry.
 
-Follow the V3 access section of `docs/app-package-redesign-spec.md` and run `libs app-check --app <app> --gate access`; retain `access_metadata` warnings. Ports/expose evidence is static only. Validate real service listeners, protocols and paths for runnable changes; declaration-only edits require metadata evidence, not a fabricated deploy/open/domain result.
+Follow the V3 access section of `docs/app-package-redesign-spec.md` and run `libs app-check --app <app> --gate access`; retain `access_metadata` warnings. Ports/expose evidence is static only; internal-scope optional ports need `public: false`, no domain/HTTPS, no Compose `ports`/`expose` change, and require upstream or runtime listener verification. Validate real service listeners, protocols and paths for runnable changes; declaration-only edits require metadata evidence, not a fabricated deploy/open/domain result.
 
 ## Remote Rule
 

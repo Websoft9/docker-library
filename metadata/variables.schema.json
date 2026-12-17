@@ -15,8 +15,17 @@
         "access"
       ],
       "not": {
-        "required": [
-          "services"
+        "anyOf": [
+          {
+            "required": [
+              "services"
+            ]
+          },
+          {
+            "required": [
+              "versionDirs"
+            ]
+          }
         ]
       }
     },
@@ -349,6 +358,34 @@
         "$ref": "#/properties/services"
       },
       "description": "Complete service declarations for a declared version whose topology or access contract differs from the root `services`. Omit a version to inherit the root declarations. Requirements are shared by all versions."
+    },
+    "versionDirs": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Version groups that reuse one versions/<directory>/ Compose and .env layout. `directory` is the declared version directory, named after the highest version in the group; `versions` lists the other declared editions sharing it. Unlisted versions use versions/<version>/ when present, otherwise the root Compose and .env.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "directory",
+          "versions"
+        ],
+        "properties": {
+          "directory": {
+            "type": "string",
+            "minLength": 1
+          },
+          "versions": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -392,6 +429,7 @@
         },
         "access": false,
         "services": false,
+        "versionDirs": false,
         "versionServices": false
       }
     },
@@ -1610,13 +1648,16 @@
           "default": "tcp"
         },
         "public": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Host publishing default; must be false for scope internal service ports."
         },
         "requireDomain": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Require a bound domain; not allowed for scope internal service ports."
         },
         "requireHttps": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Require HTTPS/WSS access; not allowed for scope internal service ports."
         },
         "bindings": {
           "type": "array",
@@ -1792,6 +1833,7 @@
           "description": "The service's responsibility within the application. Does not affect runtime or access behavior."
         },
         "scope": {
+          "description": "public: default public entry; internal: default closed service that may declare optional ports with public false and no domain/HTTPS; none: no listening-port service.",
           "enum": [
             "public",
             "internal",

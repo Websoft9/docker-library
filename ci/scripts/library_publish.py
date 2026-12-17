@@ -171,12 +171,62 @@ def load_variables_json(app_dir: Path) -> dict:
         return json.load(handle)
 
 
+def _load_variables_schema() -> dict:
+    path = ROOT / "metadata" / "variables.schema.json"
+    try:
+        schema = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"invalid variables schema configuration: {exc}") from exc
+    if not isinstance(schema, dict):
+        raise SystemExit("invalid variables schema configuration: expected a JSON object")
+    return schema
+
+
+def validate_version_services(
+    package_dir: Path,
+    variables: dict,
+    label: str,
+    schema: dict | None = None,
+) -> None:
+    from libs.services import effective_services, validate_version_dirs
+
+    version_dir_errors = validate_version_dirs(package_dir, variables)
+    if version_dir_errors:
+        raise SystemExit(f"app {label}: invalid versionDirs: " + "; ".join(version_dir_errors))
+    declared = variables.get("versionServices")
+    if declared is None:
+        return
+    if not isinstance(declared, dict):
+        raise SystemExit(f"app {label}: versionServices must be an object")
+    if not declared:
+        return
+    versions = summarize_versions(variables.get("edition", []))
+    unknown = sorted(str(version) for version in declared if str(version) not in versions)
+    if unknown:
+        raise SystemExit(
+            f"app {label}: versionServices references undeclared versions: {', '.join(unknown)}"
+        )
+    schema = schema or _load_variables_schema()
+    for version in declared:
+        try:
+            effective_services(package_dir, variables, str(version), schema=schema)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise SystemExit(f"app {label}: invalid versionServices: {exc}") from exc
+
+
 def publication_view(app_dir: Path) -> tuple[dict, set[str]]:
     variables = load_variables_json(app_dir)
     distributions = distribution_packages(app_dir) if variables else {}
     if not distributions:
+        validate_version_services(app_dir, variables, app_dir.name)
         return variables, set()
     withheld = {dist for dist, path in distributions.items() if load_variables_json(path).get("release") is not True}
+    for dist, path in distributions.items():
+        if dist in withheld:
+            continue
+        child_variables = load_variables_json(path)
+        if child_variables:
+            validate_version_services(path, child_variables, f"{app_dir.name}/{dist}")
     editions = [edition for edition in variables["edition"] if edition["dist"] not in withheld]
     withheld.update(f"docker-compose-{dist}.yml" for dist in distributions)
     if not editions:

@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-16
+
+- Published the Enterprise distribution in the edition index. Enterprise declares `pullAuth` for the Oracle Container Registry and exposes only SQL*Net port `1521`; the root guide now reflects both published distributions.
+
 ## 2026-12-14
 
 - Split the app into complete Community and Enterprise packages under one edition index. Enterprise remains unpublished pending authenticated acceptance.

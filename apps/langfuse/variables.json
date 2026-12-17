@@ -102,6 +102,13 @@
     "minio": {
       "scope": "internal",
       "purpose": "object-storage",
+      "ports": [
+        {
+          "port": 9000,
+          "public": false,
+          "usage": "api-access"
+        }
+      ],
       "bindings": [
         {
           "name": "LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT",

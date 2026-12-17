@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-16
+
+- Added PostgreSQL 11-17 and 19 install versions. The root Compose and `.env` cover PostgreSQL 11-17 with the data volume mounted at `/var/lib/postgresql/data`; PostgreSQL 18 and 19 share `versions/19/` through `versionDirs` for the `/var/lib/postgresql` layout. Removed the floating `latest` option.
+
 ## 2026-11-17
 
 - Migrated `access` to the V2 port-group array and removed deprecated `W9_*` port/URL aliases in `.env` and `docker-compose.yml`.

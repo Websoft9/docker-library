@@ -39,7 +39,25 @@ The `latest` tag is not guaranteed to remain valid; pin a specific version for p
 | --- | --- |
 {% for row in ports -%}
 | {{ row.purpose }} | {{ row.port }} |
-{% endfor %}{% else %}No ports are defined in the supplied Compose file.
+{% endfor -%}
+{% if version_ports %}
+Version-specific Compose:
+
+| Version | Purpose | Port |
+| --- | --- | --- |
+{% for row in version_ports -%}
+| {{ row.version }} | {{ row.purpose }} | {{ row.port }} |
+{% endfor -%}
+{% endif -%}
+{% elif version_ports -%}
+Version-specific Compose:
+
+| Version | Purpose | Port |
+| --- | --- | --- |
+{% for row in version_ports -%}
+| {{ row.version }} | {{ row.purpose }} | {{ row.port }} |
+{% endfor -%}
+{% else %}No ports are defined in the supplied Compose file.
 {% endif %}
 
 ### Data Directory

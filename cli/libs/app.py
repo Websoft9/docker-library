@@ -210,6 +210,7 @@ def _collect_package_info(app_name: str, target: Path, dist: str = "community") 
             "declared": versions,
             "default": versions[0] if versions and (not is_v3 or len(versions) == 1) else None,
             "version_services": sorted((variables.get("versionServices") or {}).keys()),
+            "version_dirs": variables.get("versionDirs") or [],
         },
         "ports": compose_summary["ports"],
         "published_ports": _compose_published_ports(target, env_values),

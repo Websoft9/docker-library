@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:19
+    restart: unless-stopped
+    ports:
+      - "5432:5432" # PostgreSQL
+    volumes:
+      - postgres:/var/lib/postgresql
+    env_file: .env
+
+  database-backup-service:
+    image: postgres:alpine
+    volumes:
+      - backup:/backup
+    depends_on:
+      - postgres
+    profiles:
+      - backup
+    environment:
+      DATABASE_BACKUP: ${DATABASE_BACKUP}
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    command: >
+      sh -c 'if [ "$$DATABASE_BACKUP" = "true" ]; then
+        until pg_isready -p 5432; do
+          echo "Waiting for PostgreSQL to become available..." && sleep 1;
+        done;
+        pg_dump --port=5432 --dbname=postgresql -f "/backup/dump_$(date +'%Y%m%d%H%M%S').sql" &&
+        find /backup -type f -mtime +30 -delete &&
+        echo "Dump taken successfully." &&
+        exit 0;
+      else
+        echo "Skipping backup." &&
+        exit 1;
+      fi'
+
+volumes:
+  postgres:
+  backup:

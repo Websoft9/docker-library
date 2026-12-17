@@ -97,7 +97,8 @@ def record_isolated_report(app: str, report: dict, *, dist: str | None = None, a
 def _package_inventory(package: Path, version: str, cases: dict) -> tuple[list[str], list[str]]:
     metadata = json.loads((package / "variables.json").read_text(encoding="utf-8"))
     compose_path = package / "docker-compose.yml"
-    variant = package / "versions" / version / compose_path.name
+    version_dir = package / "versions" / services.version_directory(metadata, version)
+    variant = version_dir / compose_path.name
     if variant.is_file():
         compose_path = variant
     compose = (yaml.safe_load(compose_path.read_text(encoding="utf-8")) or {}) if compose_path.is_file() else {}

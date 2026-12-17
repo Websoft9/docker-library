@@ -57,7 +57,14 @@
     },
     "rabbitmq": {
       "scope": "internal",
-      "purpose": "message-broker"
+      "purpose": "message-broker",
+      "ports": [
+        {
+          "port": 5672,
+          "public": false,
+          "usage": "messaging"
+        }
+      ]
     },
     "redis": {
       "scope": "internal",

@@ -96,6 +96,34 @@ def _compose_volumes(text: str) -> tuple[list[dict], list[dict]]:
     return data_dirs, config_overrides
 
 
+def _version_ports(target: Path, variables: dict) -> list[dict]:
+    from libs import services
+
+    versions: list[str] = []
+    for edition in variables.get("edition") or []:
+        for version in edition.get("version") or []:
+            if not isinstance(version, str) or version in versions:
+                continue
+            directory = services.version_directory(variables, version)
+            if (
+                services.version_services(variables, version) is not None
+                or directory != version
+                or (target / "versions" / version / "docker-compose.yml").is_file()
+            ):
+                versions.append(version)
+    rows = []
+    for version in versions:
+        version_dir = target / "versions" / services.version_directory(variables, version)
+        compose_path = version_dir / "docker-compose.yml"
+        if not compose_path.is_file():
+            continue
+        env_path = version_dir / ".env"
+        env_map = dotenv_values(env_path, interpolate=False) if env_path.exists() else {}
+        for row in _compose_ports(compose_path.read_text(encoding="utf-8"), env_map):
+            rows.append({"version": version, **row})
+    return rows
+
+
 def _references(variables: dict) -> list[dict]:
     refs = []
     upstream = variables.get("upstream") or {}
@@ -173,11 +201,13 @@ def render_readme(app_name: str, dist: str | None = None) -> dict:
 
     data_dirs, config_overrides = _compose_volumes(compose_text)
     ports = _compose_ports(compose_text, env_map)
+    version_ports = _version_ports(target, variables)
     admin_port = next((p["port"] for p in ports if p["purpose"] in ("Web Console", "Admin", "Console")), None)
     admin_url = f"http://<host>:{admin_port}/admin" if admin_port else None
 
     context = dict(variables)
     context["ports"] = ports
+    context["version_ports"] = version_ports
     context["data_dirs"] = data_dirs
     context["config_overrides"] = config_overrides
     context["references"] = _references(variables)

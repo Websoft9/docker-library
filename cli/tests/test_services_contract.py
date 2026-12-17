@@ -55,6 +55,122 @@ def test_influxdb_version_services_replace_root_ports_and_stage_metadata(tmp_pat
         services.render_instance(target, instance_id="influxdb-test", version="3-core")
 
 
+def test_postgresql_version_specific_compose_selects_image_and_data_path(tmp_path):
+    target = tmp_path / "postgresql"
+    shutil.copytree(REPO_ROOT / "apps" / "postgresql", target)
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))
+    assert metadata["edition"][0]["version"] == [
+        "19", "18", "17", "16", "15", "14", "13", "12", "11",
+    ]
+    assert metadata["versionDirs"] == [{"directory": "19", "versions": ["18"]}]
+    assert "versionServices" not in metadata
+    assert sorted(path.name for path in (target / "versions").iterdir()) == ["19"]
+    assert (target / "versions" / "19" / ".env").is_file()
+
+    for version in ("11", "12", "13", "14", "15", "16", "17"):
+        rendered = services.render_instance(target, instance_id="postgresql-test", version=version)
+        service = rendered["compose"]["services"]["postgres"]
+        assert service["image"] == f"postgres:{version}"
+        assert service["volumes"] == ["postgres:/var/lib/postgresql/data"]
+
+    for version in ("18", "19"):
+        rendered = services.render_instance(target, instance_id="postgresql-test", version=version)
+        service = rendered["compose"]["services"]["postgres"]
+        assert service["image"] == f"postgres:{version}"
+        assert service["volumes"] == ["postgres:/var/lib/postgresql"]
+        assert services.version_directory(metadata, version) == "19"
+
+    assert services.validate_services_app(target, version="18")["ok"]
+    assert services.validate_services_app(target, version="19")["ok"]
+
+    staged = tmp_path / "instance"
+    rendered = services.stage_instance(target, staged, instance_id="postgresql-test", version="18")
+    assert rendered["compose"]["services"]["postgres"]["image"] == "postgres:18"
+    staged_metadata = json.loads((staged / "variables.json").read_text(encoding="utf-8"))
+    assert staged_metadata["versionDirs"] == [{"directory": "19", "versions": ["18"]}]
+
+
+def test_version_dirs_shared_src_replaces_root_src(tmp_path):
+    target = tmp_path / "postgresql"
+    shutil.copytree(REPO_ROOT / "apps" / "postgresql", target)
+    (target / "src").mkdir(exist_ok=True)
+    (target / "src" / "root-only.txt").write_text("root\n", encoding="utf-8")
+    shared_src = target / "versions" / "19" / "src"
+    shared_src.mkdir(parents=True)
+    (shared_src / "shared.txt").write_text("shared\n", encoding="utf-8")
+
+    staged = tmp_path / "instance"
+    services.stage_instance(target, staged, instance_id="postgresql-test", version="18")
+
+    assert (staged / "src" / "shared.txt").read_text(encoding="utf-8") == "shared\n"
+    assert not (staged / "src" / "root-only.txt").exists()
+
+
+def test_version_dirs_validation_rejects_invalid_groups(tmp_path):
+    target = tmp_path / "postgresql"
+    shutil.copytree(REPO_ROOT / "apps" / "postgresql", target)
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))
+
+    def errors_for(version_dirs: list[dict]) -> list[str]:
+        return services.validate_version_dirs(target, {**metadata, "versionDirs": version_dirs})
+
+    missing = errors_for([{"directory": "20", "versions": ["18"]}])
+    assert any("not declared in edition" in error for error in missing)
+    assert any("requires versions/20/docker-compose.yml" in error for error in missing)
+
+    undeclared = errors_for([{"directory": "19", "versions": ["10"]}])
+    assert any("version '10' is not declared" in error for error in undeclared)
+
+    lower_directory = errors_for([{"directory": "18", "versions": ["19"]}])
+    assert any("must be the highest version in its group" in error for error in lower_directory)
+
+    self_ref = errors_for([{"directory": "19", "versions": ["19"]}])
+    assert any("must not include directory version" in error for error in self_ref)
+
+    duplicate = errors_for([
+        {"directory": "19", "versions": ["18"]},
+        {"directory": "17", "versions": ["18"]},
+    ])
+    assert any("already mapped to directory '19'" in error for error in duplicate)
+
+    chained = errors_for([
+        {"directory": "19", "versions": ["18"]},
+        {"directory": "18", "versions": ["17"]},
+    ])
+    assert any("both a directory and mapped" in error for error in chained)
+    assert any("chained mapping" in error for error in chained)
+
+    (target / "variables.json").write_text(
+        json.dumps({**metadata, "versionDirs": [{"directory": "19", "versions": ["19"]}]}),
+        encoding="utf-8",
+    )
+    gate = services.validate_services_app(target)
+    assert not gate["ok"]
+    assert any("versionDirs" in error for error in gate["errors"])
+
+
+def test_version_directory_falls_back_to_own_version_assets(tmp_path):
+    target = tmp_path / "postgresql"
+    shutil.copytree(REPO_ROOT / "apps" / "postgresql", target)
+    metadata = json.loads((target / "variables.json").read_text(encoding="utf-8"))
+
+    assert services.version_directory({"edition": metadata["edition"]}, "18") == "18"
+    assert services.version_directory(metadata, "18") == "19"
+
+    # Without versionDirs, an existing versions/<version>/ directory is still used.
+    no_mapping = {key: value for key, value in metadata.items() if key != "versionDirs"}
+    (target / "versions" / "20").mkdir()
+    shutil.copyfile(target / "versions" / "19" / "docker-compose.yml",
+                    target / "versions" / "20" / "docker-compose.yml")
+    shutil.copyfile(target / "versions" / "19" / ".env", target / "versions" / "20" / ".env")
+    no_mapping["edition"][0]["version"].insert(0, "20")
+    (target / "variables.json").write_text(json.dumps(no_mapping), encoding="utf-8")
+    rendered = services.render_instance(target, instance_id="postgresql-test",
+                                        version="20")
+    assert rendered["compose"]["services"]["postgres"]["image"] == "postgres:20"
+    assert rendered["compose"]["services"]["postgres"]["volumes"] == ["postgres:/var/lib/postgresql"]
+
+
 def test_distribution_package_resolution_validates_index(v3_app_factory):
     from libs.package_layout import resolve_package
 
@@ -107,6 +223,27 @@ def test_schema_rejects_edition_scoped_services():
     broken = json.loads(json.dumps(base))
     broken["edition"][0]["services"] = broken["versionServices"]["3-core"]
     assert not validator.is_valid(broken)
+
+
+def test_schema_accepts_version_dirs_and_rejects_malformed_groups():
+    schema = json.loads((REPO_ROOT / "metadata" / "variables.schema.json").read_text(encoding="utf-8"))
+    validator = jsonschema.Draft202012Validator(schema)
+    base = json.loads((REPO_ROOT / "apps" / "postgresql" / "variables.json").read_text(encoding="utf-8"))
+    validator.validate(base)
+
+    for broken in (
+        {**base, "versionDirs": [{"directory": "19"}]},
+        {**base, "versionDirs": [{"directory": "19", "versions": []}]},
+        {**base, "versionDirs": [{"directory": "19", "versions": ["18"], "extra": True}]},
+        {**base, "versionDirs": "19"},
+    ):
+        assert not validator.is_valid(broken)
+
+    v2 = json.loads((REPO_ROOT / "apps" / "postgresql" / "variables.json").read_text(encoding="utf-8"))
+    v2.pop("services", None)
+    v2["access"] = []
+    v2["versionDirs"] = [{"directory": "19", "versions": ["18"]}]
+    assert not validator.is_valid(v2)
 
 
 def test_v3_access_gate_accepts_custom_port_usage(v3_app_factory):
@@ -542,6 +679,112 @@ def test_v3_graylog_multi_service_tags_sha256_secret_and_collector_ports(app_fac
     assert rendered["env_map"]["GRAYLOG_HTTP_EXTERNAL_URI"] == "https://logs.example.com/"
     # users: [] ensured no MongoDB root password was needlessly generated
     assert "MONGO_INITDB_ROOT_PASSWORD" not in rendered["secrets"]
+
+
+def test_internal_service_ports_must_be_private_and_non_domain(app_factory):
+    base_variables = {
+        "name": "brokerapp",
+        "trademark": "Brokerapp",
+        "release": True,
+        "upstream": {"image": "https://hub.docker.com/_/example/tags"},
+        "requirements": {"cpu": 1, "memory": 1, "disk": 1},
+        "edition": [{"dist": "community", "version": ["1.0"]}],
+        "services": {
+            "app": {
+                "scope": "public",
+                "ports": [
+                    {
+                        "port": 80,
+                        "public": True,
+                        "usage": "web-access",
+                        "endpoints": [{"roles": ["web"], "scheme": "http", "path": "/"}],
+                    }
+                ],
+            },
+            "broker": {
+                "scope": "internal",
+                "purpose": "message-broker",
+                "ports": [
+                    {"port": 9092, "public": True, "usage": "kafka"},
+                    {
+                        "port": 8081,
+                        "public": False,
+                        "usage": "schema-registry",
+                        "requireDomain": True,
+                        "endpoints": [{"roles": ["api"], "scheme": "http", "path": "/"}],
+                    },
+                ],
+            },
+        },
+    }
+    target = app_factory(
+        "brokerapp",
+        declare_access=False,
+        env="",
+        compose=(
+            "services:\n"
+            "  app:\n"
+            "    image: example/app:1.0\n"
+            "    ports:\n"
+            "      - '9001:80'\n"
+            "  broker:\n"
+            "    image: example/broker:1.0\n"
+        ),
+        variables=base_variables,
+    )
+
+    result = services.validate_services_app(target)
+    assert not result["ok"]
+    assert any("internal service ports must declare public false" in error for error in result["errors"])
+    assert any("internal service ports cannot require a domain or HTTPS" in error for error in result["errors"])
+
+    fixed = json.loads(json.dumps(base_variables))
+    fixed["services"]["broker"]["ports"] = [
+        {"port": 9092, "public": False, "usage": "kafka"},
+        {"port": 8081, "public": False, "usage": "schema-registry"},
+    ]
+    (target / "variables.json").write_text(json.dumps(fixed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    assert services.validate_services_app(target)["ok"] is True
+
+    (target / "docker-compose.yml").write_text(
+        "services:\n"
+        "  app:\n"
+        "    image: example/app:1.0\n"
+        "  broker:\n"
+        "    image: example/broker:1.0\n",
+        encoding="utf-8",
+    )
+    public_result = services.validate_services_app(target)
+    assert not public_result["ok"]
+    assert any("has no listener evidence" in error for error in public_result["errors"])
+
+
+@pytest.mark.parametrize("app_name, internal_ports", [
+    ("budibase", [("minio-service", 9000, "tcp"), ("litellm-service", 4000, "tcp")]),
+    ("jitsu", [("bulker", 3042, "tcp"), ("rotor", 3401, "tcp")]),
+    ("langfuse", [("minio", 9000, "tcp")]),
+    ("lobehub", [("rustfs", 9000, "tcp")]),
+    ("zulip", [("rabbitmq", 5672, "tcp")]),
+])
+def test_internal_declared_ports_render_only_when_enabled(app_name, internal_ports):
+    source = REPO_ROOT / "apps" / app_name
+    default = services.render_instance(source, instance_id=f"{app_name}-port-check")
+    for service, port, _ in internal_ports:
+        compose_service = default["compose"]["services"][service]
+        assert not compose_service.get("ports"), f"{app_name}/{service} published a closed internal port"
+
+    overrides = {
+        (service, port, protocol): 19000 + index
+        for index, (service, port, protocol) in enumerate(internal_ports)
+    }
+    enabled = services.render_instance(
+        source,
+        instance_id=f"{app_name}-port-check",
+        port_overrides=overrides,
+    )
+    for (service, port, _), host_port in zip(internal_ports, range(19000, 19000 + len(internal_ports))):
+        compose_service = enabled["compose"]["services"][service]
+        assert f"{host_port}:{port}" in compose_service.get("ports", [])
 
 
 def test_v3_jwt_signing_django_version_env_and_inline_cross_service_bindings(app_factory):

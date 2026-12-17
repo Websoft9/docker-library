@@ -1,13 +1,14 @@
 # App Update Checklist
 
 - [ ] Repair missing required access from verified default-version/configuration facts; never delete it or fill an unjustified empty array to pass checks/publishing
-- [ ] Validate changed V3 port groups using `docs/app-package-redesign-spec.md` and `libs app-check --app <app> --gate access`; preserve group identity, report unverified evidence, and deploy-test changed runtime listeners/protocols/paths
+- [ ] Validate changed V3 port groups using `docs/app-package-redesign-spec.md` and `libs app-check --app <app> --gate access`; preserve group identity, report unverified evidence, and deploy-test changed runtime listeners/protocols/paths; internal optional ports stay `public: false` with no domain/HTTPS and need no Compose `ports`/`expose` change
 - [ ] Re-check each group's `public` against the V3 least-exposure defaults; keep upstream Compose mappings unchanged for policy-only changes
 - [ ] Check the approved assessment before discovering candidates; record the selected version and its source, and resolve conflicts or stale findings before editing
 - [ ] Read app-local files under `apps/<app>/`
 - [ ] Read `docs/app-package-redesign-spec.md` and the new-app env template before editing `.env` or `docker-compose.yml`
 - [ ] Read upstream release notes and upgrade notes
 - [ ] Apply the tag policy when selecting a candidate, without rewriting an already selected tag
+- [ ] For multi-version updates, follow the shared-layout rule: root Compose where requirements agree, `versionDirs` for versions sharing one non-root Compose and `.env` (highest version as `directory`), own `versions/<version>/` otherwise, and `versionServices` only for differing topology or access; run `.venv/bin/libs app-check --batch --app <app>`
 - [ ] Update only required files
 - [ ] If database metadata is touched, verify service-level providers and native bindings and run the `database-metadata` gate
 - [ ] Use braced `${VAR}` form for **all** environment-variable references in every edited file (`.env`, `docker-compose.yml`, mounted config templates), not only the lines changed this run

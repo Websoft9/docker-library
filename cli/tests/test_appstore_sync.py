@@ -562,6 +562,31 @@ def test_stage_v3_candidate_uses_edition_without_legacy_env(repo_fixture, app_fa
     assert "dev-abc1234" not in (source / "variables.json").read_text()
 
 
+def test_stage_services_version_rejects_version_services_selector(repo_fixture, app_factory, monkeypatch, tmp_path):
+    app_factory("demo", compose="services:\n  api:\n    image: example/demo:2.9\n", variables={
+        "edition": [{"dist": "community", "version": ["2.9", "3-core"]}],
+        "services": {"api": {"scope": "public", "image": {"tagFrom": "edition"}}},
+        "versionServices": {"3-core": {"api": {"scope": "public"}}},
+    })
+    monkeypatch.setattr(appstore_sync.tempfile, "mkdtemp", lambda **kwargs: str(tmp_path))
+
+    with pytest.raises(ValueError, match="versionServices install version"):
+        appstore_sync._stage_app_dir("demo", "3-core")
+
+
+@pytest.mark.parametrize("version", ["18", "19"])
+def test_stage_services_version_rejects_version_dirs_selector(repo_fixture, app_factory, monkeypatch, tmp_path, version):
+    app_factory("demo", compose="services:\n  api:\n    image: example/demo:19\n", variables={
+        "edition": [{"dist": "community", "version": ["19", "18"]}],
+        "services": {"api": {"scope": "public", "image": {"tagFrom": "edition"}}},
+        "versionDirs": [{"directory": "19", "versions": ["18"]}],
+    })
+    monkeypatch.setattr(appstore_sync.tempfile, "mkdtemp", lambda **kwargs: str(tmp_path))
+
+    with pytest.raises(ValueError, match="versionDirs install version"):
+        appstore_sync._stage_app_dir("demo", version)
+
+
 def test_sync_app_dir_verifies_bytes_and_rejects_overwritten_package(repo_fixture, app_factory, monkeypatch):
     app_path = app_factory("demo")
     env = app_path / ".env"
