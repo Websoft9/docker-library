@@ -148,6 +148,7 @@ def scaffold(
         ),
         "declare verified database providers and bindings on their V3 services when applicable; run libs app-check --app <app> --gate database-metadata",
         "verify the scaffold's service port example against upstream and update Compose and services.<service>.ports together; run libs app-check --app <app> --gate access",
+        "when declaring multiple versions, share root Compose where requirements agree; use a versionDirs group for versions sharing one non-root Compose and .env, otherwise own versions/<version>/; declare versionServices only when topology or access differs; run libs app-check --batch --app <app>",
         "run libs app-gen-readme --app <app> after editing variables.json",
         "run the deploy-validation skill",
     ]

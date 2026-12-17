@@ -20,11 +20,6 @@ services:
       - POSTGRES_DB=${POSTGRES_DB}
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - EXAMPLES_DB=examples
-      - EXAMPLES_HOST=${EXAMPLES_HOST}
-      - EXAMPLES_USER=examples
-      - EXAMPLES_PASSWORD=${EXAMPLES_PASSWORD}
-      - EXAMPLES_PORT=5432
     volumes:
       - postgresql:/var/lib/postgresql/data
       - ./src/docker/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d

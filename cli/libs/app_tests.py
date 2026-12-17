@@ -97,7 +97,12 @@ def load_cases(app_name: str, package: Path | None = None) -> dict:
 
 def test_package_for_version(package: Path, version: str | None) -> Path:
     if isinstance(version, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", version):
-        variant = package / "versions" / version
+        from libs import services
+        try:
+            metadata = json.loads((package / "variables.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            metadata = {}
+        variant = package / "versions" / services.version_directory(metadata, version)
         if (variant / "tests").is_dir():
             return variant
     return package

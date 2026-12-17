@@ -97,17 +97,23 @@ def _compose_volumes(text: str) -> tuple[list[dict], list[dict]]:
 
 
 def _version_ports(target: Path, variables: dict) -> list[dict]:
-    declared = variables.get("versionServices")
-    if not isinstance(declared, dict) or not declared:
-        return []
-    versions = []
+    from libs import services
+
+    versions: list[str] = []
     for edition in variables.get("edition") or []:
         for version in edition.get("version") or []:
-            if version in declared and version not in versions:
+            if not isinstance(version, str) or version in versions:
+                continue
+            directory = services.version_directory(variables, version)
+            if (
+                services.version_services(variables, version) is not None
+                or directory != version
+                or (target / "versions" / version / "docker-compose.yml").is_file()
+            ):
                 versions.append(version)
     rows = []
     for version in versions:
-        version_dir = target / "versions" / version
+        version_dir = target / "versions" / services.version_directory(variables, version)
         compose_path = version_dir / "docker-compose.yml"
         if not compose_path.is_file():
             continue

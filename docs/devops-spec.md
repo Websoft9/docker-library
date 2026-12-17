@@ -286,9 +286,10 @@ Rules:
 Version selection rules for V3 edition versions and Compose image tags:
 
 - A deployable distribution lists selectable versions in one `edition` entry. List order does not select a default. Require an explicit selection when there is more than one version. Root `services` describe root Compose, and `requirements` apply across the distribution.
-- A version whose service topology or access differs declares `versionServices[<version>]` and ships `versions/<version>/docker-compose.yml` and `.env`. Declarations replace the root map; they are never merged.
+- Versions that share one non-root Compose and `.env` layout declare a `versionDirs` entry `{ "directory": "<version>", "versions": ["<version>", ...] }`. `directory` is a declared version and the highest numeric version in the group; it implicitly uses `versions/<directory>/`, and the listed versions share it. Resolution order is the mapped `versionDirs` directory, then own `versions/<version>/`, then root Compose and `.env`. A mapped directory must contain `docker-compose.yml` and, when any grouped version uses `versionServices`, `.env`; no version may be repeated, self-listed, or chained.
+- A version whose service topology or access differs declares `versionServices[<version>]` and ships `docker-compose.yml` and `.env` in its resolved version directory. Declarations replace the root map; they are never merged.
 - `versions/<version>/` may also hold only `compose.override.yml`, a full `docker-compose.yml`, `.env`, or `src/` when the declarations are unchanged.
-- Every `versionServices` key must already be listed in `edition`; its list position has no effect. See [consumer selection and activation](appstore-release-spec.md#consumer-selection-and-activation) for channel isolation, distribution selection, and saved instances.
+- Every `versionServices` key and every `versionDirs` directory/version must already be listed in `edition`; list position has no effect. See [consumer selection and activation](appstore-release-spec.md#consumer-selection-and-activation) for channel isolation, distribution selection, and saved instances.
 - Prefer `x.x` tags when the upstream image publishes a stable `x.x` tag.
 - Use `x.x.x` only when:
   - upstream does not provide a usable `x.x` tag, or

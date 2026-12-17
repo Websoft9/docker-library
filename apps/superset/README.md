@@ -62,7 +62,7 @@ Environment variables are defined in the app's `.env` file; see the reference se
 
 `ADMIN_PASSWORD` seeds the administrator account during initialization. Keep `SUPERSET_SECRET_KEY` stable across deployments unless you follow Superset's key rotation procedure.
 
-When using external PostgreSQL, supply the existing metadata database and credentials. If you use the examples database, provision it separately and set `EXAMPLES_DB`, `EXAMPLES_USER`, and `EXAMPLES_PASSWORD` to match.
+When using external PostgreSQL, supply the existing metadata database and credentials.
 
 
 ### Configuration Files

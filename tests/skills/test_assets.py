@@ -92,6 +92,15 @@ def test_access_workflows_use_the_single_supported_contract():
             assert "defaultScheme" not in text, path
 
 
+def test_new_and_update_workflows_describe_shared_version_layout_contract():
+    for name in ("new-app", "app-update"):
+        for filename in ("SKILL.md", "checklist.md"):
+            path = REPO_ROOT / "skills" / name / filename
+            text = path.read_text(encoding="utf-8")
+            for token in ("versionDirs", "versionServices", "versions/<version>/", "app-check --batch"):
+                assert token in text, f"{path}: missing {token}"
+
+
 def test_active_runtime_restore_and_assessment_use_native_v3_inputs():
     paths = [REPO_ROOT / "docs/runtime-app-spec.md"]
     paths.extend(REPO_ROOT / "skills" / skill / filename

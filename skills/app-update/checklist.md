@@ -8,6 +8,7 @@
 - [ ] Read `docs/app-package-redesign-spec.md` and the new-app env template before editing `.env` or `docker-compose.yml`
 - [ ] Read upstream release notes and upgrade notes
 - [ ] Apply the tag policy when selecting a candidate, without rewriting an already selected tag
+- [ ] For multi-version updates, follow the shared-layout rule: root Compose where requirements agree, `versionDirs` for versions sharing one non-root Compose and `.env` (highest version as `directory`), own `versions/<version>/` otherwise, and `versionServices` only for differing topology or access; run `.venv/bin/libs app-check --batch --app <app>`
 - [ ] Update only required files
 - [ ] If database metadata is touched, verify service-level providers and native bindings and run the `database-metadata` gate
 - [ ] Use braced `${VAR}` form for **all** environment-variable references in every edited file (`.env`, `docker-compose.yml`, mounted config templates), not only the lines changed this run

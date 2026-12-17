@@ -2,13 +2,13 @@
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:17
     restart: unless-stopped
     ports:
       - "5432:5432" # PostgreSQL
     volumes:
-      # PostgreSQL 18+ data path; for PostgreSQL 17 and below mount at /var/lib/postgresql/data.
-      - postgres:/var/lib/postgresql
+      # PostgreSQL 11-17 data path; versions 18 and 19 override this in versions/19/.
+      - postgres:/var/lib/postgresql/data
     env_file: .env
 
   database-backup-service:

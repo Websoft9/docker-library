@@ -1867,31 +1867,30 @@ def test_superset_database_declaration_matches_script_created_databases_and_acco
         {"type": "external", "drivers": ["postgresql"]},
     ]
     assert [(item["source"], item["value"]) for item in database["databases"]] == [
-        ("env", "POSTGRES_DB"), ("env", "EXAMPLES_DB"), ("literal", "superset_cypress"),
+        ("env", "POSTGRES_DB"), ("literal", "superset_cypress"),
     ]
     assert [(role["user"]["value"], role["password"]["value"], role["usage"]) for role in database["users"]] == [
         ("POSTGRES_USER", "POSTGRES_PASSWORD", ["application", "initialization", "administration"]),
-        ("EXAMPLES_USER", "EXAMPLES_PASSWORD", ["application"]),
     ]
     rendered = render_instance(target, instance_id="test-superset")
     compose = rendered["compose"]
     values = dotenv_values(stream=StringIO(rendered["env_text"]))
     initialization = dict(entry.split("=", 1) for entry in compose["services"]["db"]["environment"])
-    for prefix, consumer, expected in (("POSTGRES", "DATABASE", "superset"), ("EXAMPLES", "EXAMPLES", "examples")):
-        for suffix in ("DB", "USER", "PASSWORD"):
-            assert Template(initialization[f"{prefix}_{suffix}"]).substitute(values) == values[f"{consumer}_{suffix}"]
-        assert values[f"{consumer}_DB"] == values[f"{consumer}_USER"] == expected
-        assert values[f"{consumer}_HOST"] == "test-superset-db"
-        assert values[f"{consumer}_PORT"] == "5432"
+    for suffix in ("DB", "USER", "PASSWORD"):
+        assert Template(initialization[f"POSTGRES_{suffix}"]).substitute(values) == values[f"DATABASE_{suffix}"]
+    assert values["DATABASE_DB"] == values["DATABASE_USER"] == "superset"
+    assert values["DATABASE_HOST"] == "test-superset-db"
+    assert values["DATABASE_PORT"] == "5432"
+    assert not any(key.startswith("EXAMPLES_") for key in values)
+    assert not any(key.startswith("EXAMPLES_") for key in initialization)
     assert "./src/docker/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d" in compose["services"]["db"]["volumes"]
     scripts = target / "src" / "docker" / "docker-entrypoint-initdb.d"
-    examples = (scripts / "examples-init.sh").read_text(encoding="utf-8")
-    assert "CREATE USER ${EXAMPLES_USER} WITH PASSWORD '${EXAMPLES_PASSWORD}'" in examples
-    assert "CREATE DATABASE ${EXAMPLES_DB}" in examples
+    assert not (scripts / "examples-init.sh").exists()
     assert "CREATE DATABASE superset_cypress" in (scripts / "cypress-init.sh").read_text(encoding="utf-8")
     configuration = (target / "src" / "docker" / "pythonpath_dev" / "superset_config.py").read_text(encoding="utf-8")
-    for native_input in (f"{prefix}_{suffix}" for prefix in ("DATABASE", "EXAMPLES") for suffix in ("HOST", "PORT", "DB", "USER", "PASSWORD")):
+    for native_input in (f"DATABASE_{suffix}" for suffix in ("HOST", "PORT", "DB", "USER", "PASSWORD")):
         assert 'os.getenv("' + native_input + '"' in configuration
+    assert "EXAMPLES_" not in configuration
     assert "/app/docker/pythonpath_dev" in values["PYTHONPATH"].split(":")
     assert cache["providers"] == [{"type": "internal", "driver": "redis"}]
     assert cache["databases"] == [{"source": "literal", "value": name} for name in ("0", "1")]

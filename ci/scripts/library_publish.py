@@ -188,6 +188,11 @@ def validate_version_services(
     label: str,
     schema: dict | None = None,
 ) -> None:
+    from libs.services import effective_services, validate_version_dirs
+
+    version_dir_errors = validate_version_dirs(package_dir, variables)
+    if version_dir_errors:
+        raise SystemExit(f"app {label}: invalid versionDirs: " + "; ".join(version_dir_errors))
     declared = variables.get("versionServices")
     if declared is None:
         return
@@ -201,8 +206,6 @@ def validate_version_services(
         raise SystemExit(
             f"app {label}: versionServices references undeclared versions: {', '.join(unknown)}"
         )
-    from libs.services import effective_services
-
     schema = schema or _load_variables_schema()
     for version in declared:
         try:

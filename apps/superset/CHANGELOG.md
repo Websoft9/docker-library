@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-16
+
+- Removed the upstream `examples` database, user, and `EXAMPLES_*` configuration so PostgreSQL exposes a single application user. Removed `examples-init.sh` and the corresponding package declarations.
+
 ## 2026-12-04
 
 - Migrated to the V3 service schema, preserving the separate metadata and examples databases, Redis, and the initialization and worker services.

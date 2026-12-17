@@ -934,6 +934,59 @@ def test_publication_rejects_invalid_version_services(build_fixture, monkeypatch
         library_publish.build_apps_index("release", "2026-01-01T00:00:00Z")
 
 
+@pytest.mark.parametrize("case", [
+    "undeclared-version", "missing-compose", "duplicate-alias", "not-highest", "self-list",
+])
+def test_publication_rejects_invalid_version_dirs(build_fixture, monkeypatch, case):
+    app_dir = build_fixture / "apps" / "demo"
+    versions = ["2.9"] if case == "undeclared-version" else ["19", "18"]
+    variables = {
+        "name": "demo",
+        "trademark": "Demo App",
+        "release": True,
+        "edition": [{"dist": "community", "version": versions}],
+        "requirements": {"cpu": 1, "memory": 1, "disk": 1},
+        "services": {"demo": {"scope": "public"}},
+        "versionDirs": [{"directory": "19", "versions": ["18"]}],
+    }
+    if case == "duplicate-alias":
+        variables["edition"][0]["version"] = ["19", "18", "17"]
+        variables["versionDirs"] = [
+            {"directory": "19", "versions": ["18"]},
+            {"directory": "17", "versions": ["18"]},
+        ]
+    elif case == "not-highest":
+        variables["versionDirs"] = [{"directory": "18", "versions": ["19"]}]
+    elif case == "self-list":
+        variables["versionDirs"] = [{"directory": "19", "versions": ["19"]}]
+    (app_dir / "variables.json").write_text(json.dumps(variables) + "\n", encoding="utf-8")
+    version_dir = app_dir / "versions" / "19"
+    version_dir.mkdir(parents=True)
+    if case != "missing-compose":
+        (version_dir / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
+    monkeypatch.setattr(library_publish, "ROOT", build_fixture)
+    monkeypatch.setattr(library_publish, "APPS_DIR", build_fixture / "apps")
+
+    with pytest.raises(SystemExit, match="versionDirs"):
+        library_publish.build_apps_index("release", "2026-01-01T00:00:00Z")
+
+
+def test_postgresql_publication_preserves_version_dirs_shared_assets(build_fixture, monkeypatch):
+    app_dir = _copy_repo_app(build_fixture, "postgresql")
+    monkeypatch.setattr(library_publish, "ROOT", build_fixture)
+    monkeypatch.setattr(library_publish, "APPS_DIR", build_fixture / "apps")
+    destination = build_fixture / "published" / "postgresql"
+
+    library_publish.copy_app_package(app_dir, destination)
+
+    published = json.loads((destination / "variables.json").read_text(encoding="utf-8"))
+    assert published["versionDirs"] == [{"directory": "19", "versions": ["18"]}]
+    assert "versionServices" not in published
+    assert (destination / "versions" / "19" / "docker-compose.yml").is_file()
+    assert (destination / "versions" / "19" / ".env").is_file()
+    assert not (destination / "versions" / "18").exists()
+
+
 def test_influxdb_publication_preserves_version_services_assets_and_catalog_distribution(build_fixture, monkeypatch):
     _copy_repo_app(build_fixture, "influxdb")
     catalog = _catalog_source(build_fixture, "influxdb")

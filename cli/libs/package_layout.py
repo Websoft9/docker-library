@@ -25,7 +25,7 @@ def distribution_packages(root: Path) -> dict[str, Path]:
         dist = editions[0].get("dist") if isinstance(editions[0], dict) else None
         if not isinstance(dist, str) or not _DIST.fullmatch(dist) or not (root / dist).exists():
             return {}
-    if metadata.get("name") != root.name or {"access", "services", "versionServices"} & metadata.keys():
+    if metadata.get("name") != root.name or {"access", "services", "versionServices", "versionDirs"} & metadata.keys():
         raise ValueError(f"Invalid root distribution index for {root.name}")
     packages = {}
     for edition in editions:

@@ -13,6 +13,7 @@
 - [ ] Use braced `${VAR}` form for all environment variable references in `.env`, `docker-compose.yml`, and config templates
 - [ ] Bind native address and port variables in `services.<service>.ports[].bindings`; do not add legacy port or URL aliases
 - [ ] Set each group's `public` per the V3 least-exposure defaults; keep the upstream Compose mappings unchanged for policy-only changes
+- [ ] When declaring multiple versions, share root Compose where requirements agree; use a `versionDirs` group for versions sharing one non-root Compose and `.env`, otherwise own `versions/<version>/`; declare `versionServices` only when topology or access differs; run `.venv/bin/libs app-check --batch --app <app>`
 - [ ] Fill `.env` "image environment variables" section: single Docs URL, used vars, up to 5 unused vars commented out
 - [ ] Declare applicable `services.<service>.secrets[]` with explicit `name` and `generator`; verify upstream format constraints and run `.venv/bin/libs app-check --app <app> --gate secrets`
 - [ ] Write `CHANGELOG.md` with the pure-date heading `## YYYY-MM-DD` for the initial change batch

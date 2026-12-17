@@ -238,7 +238,7 @@ def test_collect_app_info_includes_operational_facts(repo_fixture, app_factory):
     result = app_module.collect_app_info("demo")
 
     assert result["version"] == {"w9_version": "1.0", "declared": ["1.0"], "default": "1.0",
-                             "version_services": []}
+                             "version_services": [], "version_dirs": []}
     assert result["ports"][0]["published"] == "9001:80"
     assert result["published_ports"] == [{"service": "demo", "env": None, "published": 9001, "target": 80}]
     assert result["services"] == ["demo", "mysql"]
@@ -267,6 +267,7 @@ def test_app_info_reports_default_version_and_version_services(app_factory):
         "edition": [{"dist": "community", "version": ["2.0", "1.0", "v9"]}],
         "services": {"web": default_web},
         "versionServices": {"v9": {"web": api_web}},
+        "versionDirs": [{"directory": "2.0", "versions": ["1.0"]}],
     })
 
     result = app_module.collect_app_info("demo")
@@ -274,3 +275,4 @@ def test_app_info_reports_default_version_and_version_services(app_factory):
     assert result["version"]["declared"] == ["2.0", "1.0", "v9"]
     assert result["version"]["default"] is None
     assert result["version"]["version_services"] == ["v9"]
+    assert result["version"]["version_dirs"] == [{"directory": "2.0", "versions": ["1.0"]}]

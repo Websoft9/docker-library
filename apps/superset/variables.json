@@ -112,10 +112,6 @@
           "value": "POSTGRES_DB"
         },
         {
-          "source": "env",
-          "value": "EXAMPLES_DB"
-        },
-        {
           "source": "literal",
           "value": "superset_cypress"
         }
@@ -134,19 +130,6 @@
             "application",
             "initialization",
             "administration"
-          ]
-        },
-        {
-          "user": {
-            "source": "env",
-            "value": "EXAMPLES_USER"
-          },
-          "password": {
-            "source": "env",
-            "value": "EXAMPLES_PASSWORD"
-          },
-          "usage": [
-            "application"
           ]
         }
       ],
@@ -170,14 +153,6 @@
         {
           "name": "DATABASE_PASSWORD",
           "value": "{password}"
-        },
-        {
-          "name": "EXAMPLES_HOST",
-          "value": "{host}"
-        },
-        {
-          "name": "EXAMPLES_PORT",
-          "value": "{port}"
         }
       ]
     },

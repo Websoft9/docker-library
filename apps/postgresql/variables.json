@@ -6,8 +6,23 @@
     {
       "dist": "community",
       "version": [
+        "19",
         "18",
-        "latest"
+        "17",
+        "16",
+        "15",
+        "14",
+        "13",
+        "12",
+        "11"
+      ]
+    }
+  ],
+  "versionDirs": [
+    {
+      "directory": "19",
+      "versions": [
+        "18"
       ]
     }
   ],

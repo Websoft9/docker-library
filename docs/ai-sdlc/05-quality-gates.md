@@ -10,6 +10,7 @@ Gate 1: Policy
 - use native environment keys and service-scoped V3 descriptors; do not add legacy platform aliases
 - yaml and json are valid
 - access declarations pass `app-check --gate access`; unknown or unverified facts remain explicitly reported rather than inferred
+- `versionDirs` shared-layout declarations pass `app-check`: directory and grouped versions are declared in `edition`, the directory is the group's highest numeric version, no version is duplicated/self-listed/chained, and mapped `docker-compose.yml` plus required `.env` assets exist; consumers resolve `versionDirs`, own `versions/<version>/`, then root Compose and `.env`
 - missing access fails the declaration gate and publishing; every active app provides verified entries or an explicitly justified empty array
 - access dictionary changes pass Schema, role/protocol reference, semantic, safety, template, full/incremental publishing and appstore-sync tests; see the V3 access section of `docs/app-package-redesign-spec.md`
 - new or changed secret declarations/inputs pass `app-check --gate secrets`
