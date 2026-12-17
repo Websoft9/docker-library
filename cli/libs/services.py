@@ -340,6 +340,14 @@ def validate_services_app(target: Path, *, version: str | None = None) -> dict:
         internal_providers = [p for p in providers if p["type"] == "internal"]
         external_providers = [p for p in providers if p["type"] == "external"]
 
+        if scope == "internal":
+            for p_idx, port_item in enumerate(svc_spec.get("ports") or []):
+                p_prefix = f"services/{svc_name}/ports/{p_idx}"
+                if port_item.get("public"):
+                    errors.append(f"{p_prefix}: internal service ports must declare public false")
+                if port_item.get("requireDomain") or port_item.get("requireHttps"):
+                    errors.append(f"{p_prefix}: internal service ports cannot require a domain or HTTPS")
+
         if len(internal_providers) > 1:
             errors.append(f"services/{svc_name}/providers: at most one internal provider is allowed per service")
         if len(external_providers) > 1:
@@ -402,7 +410,7 @@ def validate_services_app(target: Path, *, version: str | None = None) -> dict:
                 errors.append(f"{p_prefix}: duplicate port declaration {svc_name}:{c_port}/{protocol}")
             seen_port_keys.add(key)
 
-            if (c_port, protocol) not in resolved_ports and not internal_providers:
+            if (c_port, protocol) not in resolved_ports and not internal_providers and scope != "internal":
                 errors.append(f"{p_prefix}: {svc_name} has no listener evidence for {c_port}/{protocol} in Compose ports/expose")
 
             endpoints = port_item.get("endpoints") or []

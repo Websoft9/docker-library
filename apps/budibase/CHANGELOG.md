@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-17
+
+- Declared optional internal port mappings for the MinIO S3 API (`9000`) and LiteLLM gateway (`4000`), disabled by default and without domain support.
+
 ## 2026-12-04
 
 - Migrated to the V3 service schema with shared application secrets and instance-specific upstream addresses, preserving the proxy and backing services.

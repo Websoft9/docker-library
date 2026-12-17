@@ -1,7 +1,7 @@
 # New App Checklist
 
 - [ ] Confirm required access is present; missing declarations block validation/publishing, and empty entries must be justified rather than used for unknown facts
-- [ ] Replace scaffold access assumptions with verified V3 port groups per `docs/app-package-redesign-spec.md`; run `libs app-check --app <app> --gate access` and confirm no-entry before omitting groups
+- [ ] Replace scaffold access assumptions with verified V3 port groups per `docs/app-package-redesign-spec.md`; internal optional ports use `public: false`, no domain, and no Compose `ports`/`expose` change; run `libs app-check --app <app> --gate access` and confirm no-entry before omitting groups
 - [ ] Load CLI venv (`make install` if `.venv/` missing), run `.venv/bin/libs list --include-archived --json`
 - [ ] If `<app>` is in the full list (active/archived/internal), report its status, scope, cadence, update_policy and stop (re-input name or terminate)
 - [ ] Read the issue prose, extract name, trademark, and at least one official reference URL

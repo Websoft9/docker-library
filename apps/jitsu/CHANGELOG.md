@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-17
+
+- Declared optional internal port mappings for Bulker (`3042`) and Rotor (`3401`), disabled by default and without domain support.
+
 ## 2026-12-09
 
 - Pin Console, Bulker, Rotor, and Ingest to 2.11.0 and remove the Console EE connection for fresh Compose installations. Do not downgrade existing installations or reuse volumes initialized by newer releases.

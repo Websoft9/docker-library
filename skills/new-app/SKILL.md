@@ -19,7 +19,7 @@ Supporting files in this skill:
 
 ## Inputs
 
-Access follows the V3 access section of `docs/app-package-redesign-spec.md` and `metadata/access-types.json`. Verify the scaffold's example against the default version and its enabled services; update Compose and `services.<service>.ports[]` together. Confirm no network entry before omitting port groups. Run `libs app-check --app <app> --gate access`. Do not infer entries from legacy URL helpers or claim live/proxy support from static metadata.
+Access follows the V3 access section of `docs/app-package-redesign-spec.md` and `metadata/access-types.json`. Verify the scaffold's example against the default version and its enabled services; update public Compose port mappings and `services.<service>.ports[]` together. Optional internal service ports use `scope: internal`, `public: false`, no domain/HTTPS requirement, and do not require changing upstream Compose `ports`/`expose`. Confirm no network entry before omitting port groups. Run `libs app-check --app <app> --gate access`. Do not infer entries from legacy URL helpers or claim live/proxy support from static metadata.
 
 ### Service and port naming
 

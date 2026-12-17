@@ -367,6 +367,11 @@ run `libs app-check --app <app> --gate access`. Follow the [V3 access declaratio
 for the exact structure, native bindings and publishing rules. The library does not infer port
 groups or implement the downstream instance resolver.
 
+`scope: internal` services may declare optional internal port mappings with `public: false`;
+those ports cannot require a domain or HTTPS and do not require the package Compose to add
+`ports` or `expose`. Keep databases on `database-types.json`, and do not declare ports for
+one-shot, worker, migration, cache-only or gateway-only backend services.
+
 ### V3 Consumer Fields
 
 | Package field | Consumer meaning |

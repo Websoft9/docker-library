@@ -681,6 +681,112 @@ def test_v3_graylog_multi_service_tags_sha256_secret_and_collector_ports(app_fac
     assert "MONGO_INITDB_ROOT_PASSWORD" not in rendered["secrets"]
 
 
+def test_internal_service_ports_must_be_private_and_non_domain(app_factory):
+    base_variables = {
+        "name": "brokerapp",
+        "trademark": "Brokerapp",
+        "release": True,
+        "upstream": {"image": "https://hub.docker.com/_/example/tags"},
+        "requirements": {"cpu": 1, "memory": 1, "disk": 1},
+        "edition": [{"dist": "community", "version": ["1.0"]}],
+        "services": {
+            "app": {
+                "scope": "public",
+                "ports": [
+                    {
+                        "port": 80,
+                        "public": True,
+                        "usage": "web-access",
+                        "endpoints": [{"roles": ["web"], "scheme": "http", "path": "/"}],
+                    }
+                ],
+            },
+            "broker": {
+                "scope": "internal",
+                "purpose": "message-broker",
+                "ports": [
+                    {"port": 9092, "public": True, "usage": "kafka"},
+                    {
+                        "port": 8081,
+                        "public": False,
+                        "usage": "schema-registry",
+                        "requireDomain": True,
+                        "endpoints": [{"roles": ["api"], "scheme": "http", "path": "/"}],
+                    },
+                ],
+            },
+        },
+    }
+    target = app_factory(
+        "brokerapp",
+        declare_access=False,
+        env="",
+        compose=(
+            "services:\n"
+            "  app:\n"
+            "    image: example/app:1.0\n"
+            "    ports:\n"
+            "      - '9001:80'\n"
+            "  broker:\n"
+            "    image: example/broker:1.0\n"
+        ),
+        variables=base_variables,
+    )
+
+    result = services.validate_services_app(target)
+    assert not result["ok"]
+    assert any("internal service ports must declare public false" in error for error in result["errors"])
+    assert any("internal service ports cannot require a domain or HTTPS" in error for error in result["errors"])
+
+    fixed = json.loads(json.dumps(base_variables))
+    fixed["services"]["broker"]["ports"] = [
+        {"port": 9092, "public": False, "usage": "kafka"},
+        {"port": 8081, "public": False, "usage": "schema-registry"},
+    ]
+    (target / "variables.json").write_text(json.dumps(fixed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    assert services.validate_services_app(target)["ok"] is True
+
+    (target / "docker-compose.yml").write_text(
+        "services:\n"
+        "  app:\n"
+        "    image: example/app:1.0\n"
+        "  broker:\n"
+        "    image: example/broker:1.0\n",
+        encoding="utf-8",
+    )
+    public_result = services.validate_services_app(target)
+    assert not public_result["ok"]
+    assert any("has no listener evidence" in error for error in public_result["errors"])
+
+
+@pytest.mark.parametrize("app_name, internal_ports", [
+    ("budibase", [("minio-service", 9000, "tcp"), ("litellm-service", 4000, "tcp")]),
+    ("jitsu", [("bulker", 3042, "tcp"), ("rotor", 3401, "tcp")]),
+    ("langfuse", [("minio", 9000, "tcp")]),
+    ("lobehub", [("rustfs", 9000, "tcp")]),
+    ("zulip", [("rabbitmq", 5672, "tcp")]),
+])
+def test_internal_declared_ports_render_only_when_enabled(app_name, internal_ports):
+    source = REPO_ROOT / "apps" / app_name
+    default = services.render_instance(source, instance_id=f"{app_name}-port-check")
+    for service, port, _ in internal_ports:
+        compose_service = default["compose"]["services"][service]
+        assert not compose_service.get("ports"), f"{app_name}/{service} published a closed internal port"
+
+    overrides = {
+        (service, port, protocol): 19000 + index
+        for index, (service, port, protocol) in enumerate(internal_ports)
+    }
+    enabled = services.render_instance(
+        source,
+        instance_id=f"{app_name}-port-check",
+        port_overrides=overrides,
+    )
+    for (service, port, _), host_port in zip(internal_ports, range(19000, 19000 + len(internal_ports))):
+        compose_service = enabled["compose"]["services"][service]
+        assert f"{host_port}:{port}" in compose_service.get("ports", [])
+
+
 def test_v3_jwt_signing_django_version_env_and_inline_cross_service_bindings(app_factory):
     sample_jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlhdCI6MTcwMDAwMDAwMCwiZXhwIjoyMDAwMDAwMDAwfQ.dummy"
     target = app_factory(

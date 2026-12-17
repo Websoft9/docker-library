@@ -101,6 +101,13 @@
     "minio-service": {
       "scope": "internal",
       "purpose": "object-storage",
+      "ports": [
+        {
+          "port": 9000,
+          "public": false,
+          "usage": "api-access"
+        }
+      ],
       "bindings": [
         {
           "name": "MINIO_URL",
@@ -161,6 +168,13 @@
     "litellm-service": {
       "scope": "internal",
       "purpose": "model-gateway",
+      "ports": [
+        {
+          "port": 4000,
+          "public": false,
+          "usage": "api-access"
+        }
+      ],
       "secrets": [
         {
           "name": "LITELLM_MASTER_KEY",

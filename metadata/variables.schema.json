@@ -1648,13 +1648,16 @@
           "default": "tcp"
         },
         "public": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Host publishing default; must be false for scope internal service ports."
         },
         "requireDomain": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Require a bound domain; not allowed for scope internal service ports."
         },
         "requireHttps": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Require HTTPS/WSS access; not allowed for scope internal service ports."
         },
         "bindings": {
           "type": "array",
@@ -1830,6 +1833,7 @@
           "description": "The service's responsibility within the application. Does not affect runtime or access behavior."
         },
         "scope": {
+          "description": "public: default public entry; internal: default closed service that may declare optional ports with public false and no domain/HTTPS; none: no listening-port service.",
           "enum": [
             "public",
             "internal",

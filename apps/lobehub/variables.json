@@ -114,6 +114,13 @@
     "rustfs": {
       "scope": "internal",
       "purpose": "object-storage",
+      "ports": [
+        {
+          "port": 9000,
+          "public": false,
+          "usage": "api-access"
+        }
+      ],
       "bindings": [
         {
           "name": "S3_ENDPOINT",

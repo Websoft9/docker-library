@@ -1,7 +1,7 @@
 # App Update Checklist
 
 - [ ] Repair missing required access from verified default-version/configuration facts; never delete it or fill an unjustified empty array to pass checks/publishing
-- [ ] Validate changed V3 port groups using `docs/app-package-redesign-spec.md` and `libs app-check --app <app> --gate access`; preserve group identity, report unverified evidence, and deploy-test changed runtime listeners/protocols/paths
+- [ ] Validate changed V3 port groups using `docs/app-package-redesign-spec.md` and `libs app-check --app <app> --gate access`; preserve group identity, report unverified evidence, and deploy-test changed runtime listeners/protocols/paths; internal optional ports stay `public: false` with no domain/HTTPS and need no Compose `ports`/`expose` change
 - [ ] Re-check each group's `public` against the V3 least-exposure defaults; keep upstream Compose mappings unchanged for policy-only changes
 - [ ] Check the approved assessment before discovering candidates; record the selected version and its source, and resolve conflicts or stale findings before editing
 - [ ] Read app-local files under `apps/<app>/`

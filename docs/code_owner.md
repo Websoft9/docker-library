@@ -75,7 +75,7 @@ Suggest use the unified bind mount *src* which include config or script files fo
 ## Environments
 
 Use native application variables. Keep instance inputs in [.env](../metadata/templates/new-app/.env.tmpl) or the owning service's Compose environment as appropriate. Follow the [V3 package contract](app-package-redesign-spec.md). Do not add legacy platform environment aliases.
-Declare access port groups and native address/port bindings under `services.<service>.ports[]` per [V3 access declarations](app-package-redesign-spec.md#v3-访问声明). Run `libs app-check --app <app> --gate access` and keep unverified evidence distinct from deployment results. Do not add top-level `access` or legacy port and URL aliases.
+Declare access port groups and native address/port bindings under `services.<service>.ports[]` per [V3 access declarations](app-package-redesign-spec.md#v3-访问声明). Internal-scope services may declare optional `public: false` ports without domain/HTTPS support and without changing upstream Compose. Run `libs app-check --app <app> --gate access` and keep unverified evidence distinct from deployment results. Do not add top-level `access` or legacy port and URL aliases.
 
 Declare generated secrets, database providers, and bindings on the owning service. Declare credentials on the corresponding access endpoint. Do not add legacy `W9_*` fields to V3 packages.
 
