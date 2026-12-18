@@ -159,8 +159,8 @@ jobs:
               for item in items:
                   latest = item.get("latest_version")
                   latest_version = latest.get("version") if isinstance(latest, dict) else "n/a"
-                    current = ", ".join(map(str, item.get("current_version") or []))
-                    status = item.get("error") or item.get("version_status") or "planned"
+                  current = ", ".join(map(str, item.get("current_version") or []))
+                  status = item.get("error") or item.get("version_status") or "planned"
                   print(f"| {item['name']} | {current} | {latest_version} | {status} |")
           else:
               print("No apps are due in this run.")

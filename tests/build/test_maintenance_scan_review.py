@@ -404,3 +404,33 @@ def test_parse_approval_rejects_malformed_scan_items():
 
     with pytest.raises(ValueError, match="data marker is invalid"):
         review.parse_approval(body, "/approve-updates wordpress")
+
+
+def test_scan_workflow_writes_job_summary(tmp_path):
+    workflow = yaml.safe_load((REPO_ROOT / ".github/workflows/maintenance-scan.yml").read_text())
+    script = next(
+        step["run"] for step in workflow["jobs"]["scan"]["steps"]
+        if step.get("name") == "Write job summary"
+    )
+    (tmp_path / "scan.json").write_text(json.dumps([
+        {"name": "postgresql", "current_version": ["18"], "version_status": "up-to-date"},
+    ]))
+    (tmp_path / "state.json").write_text(json.dumps({"apps": {}}))
+    summary = tmp_path / "summary.md"
+    env = {
+        **os.environ,
+        "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
+        "GITHUB_STEP_SUMMARY": str(summary),
+        "TARGET_DATE": "2026-12-17",
+        "DUE_WITHIN_DAYS": "0",
+    }
+    subprocess.run(
+        ["bash", "-c", script],
+        cwd=tmp_path,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    content = summary.read_text()
+    assert "| postgresql | 18 | n/a | up-to-date |" in content
