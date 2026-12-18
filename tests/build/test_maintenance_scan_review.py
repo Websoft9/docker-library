@@ -169,6 +169,73 @@ def test_version_action_dispatch_merges_selection_and_reuses_child(tmp_path, mon
         dispatcher.dispatch("owner/repo", event, "test", api)
 
 
+def test_review_candidate_issue_creates_assessment_child(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "ci" / "scripts"))
+    dispatcher = load_build_module("dispatch_version_actions", REPO_ROOT / "ci" / "scripts" / "dispatch_version_actions.py")
+    monkeypatch.chdir(tmp_path)
+    app = tmp_path / "apps" / "wordpress"
+    app.mkdir(parents=True)
+    (app / "variables.json").write_text(json.dumps({
+        "edition": [{"dist": "community", "version": ["6.9", "latest"]}],
+    }))
+    rendered = review.build_scan_review_issue([{
+        "name": "wordpress", "current_version": ["6.9", "latest"],
+        "configured_versions": ["6.9", "latest"],
+        "recommendation": {"status": "candidate-review-required", "reason": "no-release-notes-source",
+                           "message": "New upstream version found; manual review is required"},
+        "review_actions": [{"action": "review-update", "current": "6.9", "target": "7.0",
+                            "tag": "7.0", "version": "7.0", "reason": "no-release-notes-source"}],
+    }], "123", "https://example.com/run", "2026-12-11")
+    body = rendered["body"]
+    assert rendered["selectable_actions"] == 1
+    assert "- Recommendation: New upstream version found; manual review is required (no-release-notes-source)" in body
+    assert "- [ ] Assess update: 6.9 to 7.0 (no-release-notes-source)" in body
+    snapshot = review.DATA_MARKER_RE.search(body).group(0)
+    approval = review.parse_action_approval(body.replace("- [ ]", "- [x]"), snapshot)
+    item, = approval["items"]
+    assert item["review"] is True
+    assert item["target"] == "7.0"
+    assert item["current"] == ["6.9", "latest"]
+    child = review.build_update_child(item, "1")
+    assert child["title"] == "Assess update for wordpress"
+    assert "Update assessment only" in child["body"]
+    assert "Do not modify package files" in child["body"]
+    review.assert_action_baseline(item)
+
+    comments = [{"body": dispatcher.TRUSTED_SCAN + snapshot, "user": {"login": dispatcher.BOT}}]
+    linked, created, assigned = [], [], []
+
+    def api(path, *, method="GET", data=None, **kwargs):
+        if path.endswith("/permission"):
+            return {"role_name": "maintain"}
+        if path.endswith("/1/comments"):
+            if method == "POST":
+                comments.append({"id": 80, "user": {"login": dispatcher.BOT}, **data})
+                return comments[-1]
+            return [comments]
+        if path.endswith("/issues/comments/80"):
+            comments[-1].update(data)
+        elif path.endswith("/issues") and method == "POST":
+            created.append({"id": 40, "number": 2, **data})
+            return created[-1]
+        elif path.endswith("/sub_issues"):
+            if method == "POST":
+                linked.append({"id": data["sub_issue_id"]})
+            else:
+                return [linked]
+        elif path.endswith("/issues/2"):
+            return {"body": created[0]["body"], "state": "open", "assignees": []}
+        elif path.endswith("/assignees"):
+            assigned.append(data)
+        else:
+            pytest.fail(f"Unexpected API call: {method} {path}")
+
+    event = {"sender": {"login": "maintainer", "type": "User"}, "issue": {"number": 1, "body": body.replace("- [ ]", "- [x]")}}
+    assert dispatcher.dispatch("owner/repo", event, "test", api) == [2]
+    assert len(created) == len(assigned) == 1
+    assert "Update assessment only" in created[0]["body"]
+
+
 def test_default_retirement_is_rejected_even_with_an_addition():
     with pytest.raises(ValueError, match="default option"):
         review._apply_actions(["18", "latest"], [

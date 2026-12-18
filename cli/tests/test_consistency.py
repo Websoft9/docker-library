@@ -2496,6 +2496,24 @@ def test_declared_env_secrets_exist_in_dotenv():
     assert problems == {}, f"apps declare env.secrets missing from .env: {problems}"
 
 
+def test_repository_upstream_sources_are_supported():
+    from libs.sources import IMAGE_SOURCE_TYPES, RELEASE_SOURCE_TYPES, detect_source_type
+
+    problems = []
+    for variables_path in sorted((REPO_ROOT / "apps").glob("**/variables.json")):
+        data = json.loads(variables_path.read_text(encoding="utf-8"))
+        upstream = data.get("upstream")
+        if not isinstance(upstream, dict):
+            continue
+        image = upstream.get("image")
+        if image and detect_source_type(str(image)) not in IMAGE_SOURCE_TYPES:
+            problems.append(f"{variables_path}: unsupported upstream.image {image}")
+        releases = upstream.get("releases")
+        if releases and detect_source_type(str(releases)) not in RELEASE_SOURCE_TYPES:
+            problems.append(f"{variables_path}: unsupported upstream.releases {releases}")
+    assert problems == []
+
+
 def test_repository_variables_json_have_consistent_shapes():
     for variables_path in sorted((REPO_ROOT / "apps").glob("*/variables.json")):
         data = json.loads(variables_path.read_text(encoding="utf-8"))

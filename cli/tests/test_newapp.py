@@ -29,6 +29,21 @@ def test_validate_request_uses_schema_errors(monkeypatch):
     assert errors == ["request: 'trademark' is a required property"]
 
 
+def test_upstream_releases_rejects_documentation_sources(repo_fixture):
+    with pytest.raises(ValueError, match="supported version source"):
+        newapp.validate_upstream_sources({"releases": "https://www.drupal.org/project/drupal/releases"})
+    newapp.validate_upstream_sources({"releases": "https://github.com/org/app/releases"})
+    newapp.validate_upstream_sources({"releases": "https://github.com/org/app"})
+
+
+def test_new_app_schema_rejects_non_github_releases_url(repo_fixture):
+    errors = newapp.validate_request({
+        "name": "demo", "trademark": "Demo",
+        "upstream": {"releases": "https://www.drupal.org/project/drupal/releases"},
+    })
+    assert any("upstream.releases" in error for error in errors)
+
+
 def test_existing_app_returns_matching_item(monkeypatch):
     monkeypatch.setattr(newapp, "collect_apps", lambda include_archived=True: [{"name": "demo", "status": "active", "scope": "public"}])
 

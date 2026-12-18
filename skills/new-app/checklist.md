@@ -6,8 +6,8 @@
 - [ ] If `<app>` is in the full list (active/archived/internal), report its status, scope, cadence, update_policy and stop (re-input name or terminate)
 - [ ] Read the issue prose, extract name, trademark, and at least one official reference URL
 - [ ] Read official docs, image references, `docs/app-package-redesign-spec.md`, and `metadata/templates/new-app/`
-- [ ] Scaffold via `.venv/bin/libs app-new --name ... --trademark ... [--version <x.x> --repo <image> --docs-* ... --upstream-releases <url> --upstream-compose <url> --upstream-env <url>]`; it refuses duplicates and runs the quality gates; omitted version/repo become TODO placeholders
-- [ ] Fill any missing upstream fields in `variables.json` after research confirms what is applicable; omit fields that are not applicable
+- [ ] Scaffold via `.venv/bin/libs app-new --name ... --trademark ... [--version <x.x> --repo <image> --docs-* ... --upstream-releases <url> --upstream-compose <url> --upstream-env <url>]`; `--upstream-releases` only accepts a supported GitHub version source, not a documentation page; it refuses duplicates and runs the quality gates; omitted version/repo become TODO placeholders
+- [ ] Fill any missing upstream fields in `variables.json` after research confirms what is applicable; `upstream.image` is required, `upstream.releases` must be a supported version source, and documentation URLs stay in `upstream.docs`; omit fields that are not applicable
 - [ ] Fill compose design, upstream metadata, DB version, and i18n keys beyond the skeleton
 - [ ] Declare verified database providers and bindings on their owning V3 services; run `libs app-check --app <app> --gate database-metadata`
 - [ ] Use braced `${VAR}` form for all environment variable references in `.env`, `docker-compose.yml`, and config templates

@@ -109,6 +109,28 @@ def test_database_metadata_reports_missing_dictionary_and_redacts_values(repo_fi
     assert "sensitive-value" not in json.dumps(result)
 
 
+def test_upstream_gate_rejects_documentation_page_and_accepts_github_source(app_factory):
+    app_factory("bad-upstream", variables={
+        "name": "bad-upstream", "release": True,
+        "upstream": {"image": "https://hub.docker.com/_/bad-upstream",
+                     "releases": "https://www.drupal.org/project/drupal/releases"},
+        "edition": [{"dist": "community", "version": ["1.0"]}],
+    })
+    payload = validate.check_app("bad-upstream", gate="upstream")
+    assert payload["ok"] is False
+    assert payload["result"]["issues"][0]["field"] == "upstream.releases"
+    assert validate.check_app("bad-upstream")["ok"] is False
+
+    app_factory("good-upstream", variables={
+        "name": "good-upstream", "release": True,
+        "upstream": {"image": "https://hub.docker.com/_/good-upstream",
+                     "releases": "https://github.com/org/good-upstream/releases"},
+        "edition": [{"dist": "community", "version": ["1.0"]}],
+    })
+    assert validate.check_app("good-upstream", gate="upstream")["ok"] is True
+    assert validate.check_app("good-upstream")["ok"] is True
+
+
 def test_readiness_report_exposes_database_metadata_failure(app_factory):
     from typer.testing import CliRunner
     from libs import main

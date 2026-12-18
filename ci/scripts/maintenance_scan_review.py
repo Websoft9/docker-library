@@ -26,6 +26,30 @@ APP_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$", re.IGNORECASE)
 
 def build_update_child(item: dict, parent: str) -> dict:
     app = item["app"]
+    if item.get("review"):
+        if "distributions" in item:
+            details = json.dumps(item["distributions"], indent=2)
+            body = "\n".join([
+                "<!-- libs:workflow=update-app -->", "<!-- libs:scan-review-child -->",
+                f"<!-- libs:scan-review-child-key:{parent}:{app} -->", "", f"App: `{app}`", f"Parent: #{parent}",
+                "", "## Update assessment only", "", "This is an assessment task, not an approved version change.",
+                "Do not modify package files. Review the candidates against the current package and report whether an update is viable.",
+                "", "```json", details, "```", ""
+            ])
+            return {"app": app, "title": f"Assess update for {app}", "body": body,
+                    "instructions": "Read AGENTS.md and follow the update-assessment workflow for the listed candidates. "
+                    "Assess only; do not change package files or substitute versions."}
+        candidates = json.dumps(item.get("candidates") or [{"tag": item.get("tag"), "target": item.get("target")}], indent=2)
+        body = "\n".join([
+            "<!-- libs:workflow=update-app -->", "<!-- libs:scan-review-child -->",
+            f"<!-- libs:scan-review-child-key:{parent}:{app} -->", "", f"App: `{app}`", f"Parent: #{parent}",
+            "", "## Update assessment only", "", "This is an assessment task, not an approved version change.",
+            "Do not modify package files. Review the candidate(s) against the current package and report whether an update is viable.",
+            "", "```json", candidates, "```", ""
+        ])
+        return {"app": app, "title": f"Assess update for {app}", "body": body,
+                "instructions": "Read AGENTS.md and follow the update-assessment workflow for the listed candidates. "
+                "Assess only; do not change package files or substitute versions."}
     if "distributions" in item:
         approved = json.dumps(item["distributions"], indent=2)
         body = "\n".join([
@@ -127,12 +151,16 @@ def _item_data(item: dict) -> dict:
         "cadence": item.get("cadence"),
         "current": current,
         "latest": latest,
-        "candidates": [candidate["version"] for candidate in item.get("latest_candidates", [])][:3]
-        or ([latest] if latest else []),
+        "candidates": list(dict.fromkeys(
+            candidate.get("display_version") or candidate["version"]
+            for candidate in item.get("latest_candidates", [])
+        ))[:3] or ([latest] if latest else []),
         "status": status or "planned",
         "error": item.get("error"),
         "update_policy": item.get("update_policy"),
         "version_actions": item.get("version_actions"),
+        "recommendation": item.get("recommendation"),
+        "review_actions": item.get("review_actions") or [],
         "recommendation_note": item.get("recommendation_note"),
         "version_lines": [line["line"] for line in item.get("version_lines", [])],
         "configured_versions": item.get("configured_versions", item.get("current_version") or []),
@@ -197,6 +225,25 @@ def _review_text(value: object) -> str:
     return re.sub(r"([\\`*_\[\]~])", r"\\\1", _display(value)).replace("<br>", " ")
 
 
+def _review_rows(records: list[dict], *, grouped: bool = False):
+    for record in records:
+        for index, action in enumerate(record.get("review_actions") or [], start=1):
+            app = record["app"]
+            dist = record.get("dist")
+            scope = f"{app}:{dist}" if dist else app
+            current = _display(action.get("current"))
+            target = _display(action.get("version") or action.get("target"))
+            reason = action.get("reason")
+            if grouped:
+                prefix = f"{_review_text(dist)}: " if dist else ""
+                suffix = f" ({_review_text(reason)})" if reason else ""
+                text = f"{prefix}Assess update: {current} to {target}{suffix} <!-- review:{scope}:{index} -->"
+            else:
+                text = f"{app} | Assess update | {current} to {target} [review:{app}:{index}]"
+            selectable = bool(target and target != "—" and not (grouped and record.get("error")))
+            yield record, action, text, selectable
+
+
 def _app_sections(records: list[dict], *, legacy_default: bool = False) -> list[str]:
     by_app = {_record_key(record): [] for record in records}
     for record, action, text, selectable in _action_rows(records, grouped=True):
@@ -204,6 +251,12 @@ def _app_sections(records: list[dict], *, legacy_default: bool = False) -> list[
             by_app[_record_key(record)].append(f"- [ ] {text}")
         else:
             reason = action.get("blocked_by") or record.get("error") or action.get("image_status") or "unverified"
+            by_app[_record_key(record)].append(f"- Not selectable: {text.split(' <!--', 1)[0]} ({_review_text(reason)})")
+    for record, action, text, selectable in _review_rows(records, grouped=True):
+        if selectable:
+            by_app[_record_key(record)].append(f"- [ ] {text}")
+        else:
+            reason = record.get("error") or "invalid candidate"
             by_app[_record_key(record)].append(f"- Not selectable: {text.split(' <!--', 1)[0]} ({_review_text(reason)})")
 
     lines = []
@@ -232,8 +285,14 @@ def _record_lines(record: dict, actions: list[str], legacy_default: bool) -> lis
         lines.extend([f"#### {_review_text(dist)}", ""])
     lines.extend([f"- Current: {', '.join(current) or 'Unknown'}",
                   f"- Upstream: {', '.join(_review_text(tag) for tag in candidates) or 'None reported'}"])
+    recommendation = record.get("recommendation")
     if record["error"]:
         lines.append(f"- Check failed: {_review_text(record['error'])}")
+    elif recommendation:
+        message = recommendation.get("message") or record.get("recommendation_note") or "No action proposed"
+        reason = recommendation.get("reason")
+        suffix = f" ({_review_text(reason)})" if reason and reason not in {"up-to-date", "action-available"} else ""
+        lines.append(f"- Recommendation: {_review_text(message)}{suffix}")
     elif record["recommendation_note"]:
         lines.append(f"- Recommendation: {_review_text(record['recommendation_note'])}")
     elif not actions:
@@ -242,9 +301,17 @@ def _record_lines(record: dict, actions: list[str], legacy_default: bool) -> lis
     return lines
 
 
+def _selectable_actions(records: list[dict]) -> list[dict]:
+    rows = [(record, "version", action, text) for record, action, text, selectable in
+            _action_rows(records, grouped=True) if selectable]
+    rows += [(record, "review", action, text) for record, action, text, selectable in
+             _review_rows(records, grouped=True) if selectable]
+    return [{"record": record, "kind": kind, "action": action, "text": text} for record, kind, action, text in rows]
+
+
 def selectable_apps(items: list[dict]) -> list[str]:
-    return list(dict.fromkeys(record["app"] for record, _, _, selectable in
-                              _action_rows([_item_data(item) for item in items], grouped=True) if selectable))
+    records = [_item_data(item) for item in items]
+    return list(dict.fromkeys(row["record"]["app"] for row in _selectable_actions(records)))
 
 
 def build_scan_review_issue(items: list[dict], run_id: str, run_url: str, scan_date: str) -> dict:
@@ -253,7 +320,7 @@ def build_scan_review_issue(items: list[dict], run_id: str, run_url: str, scan_d
     encoded = base64.urlsafe_b64encode(
         json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     ).decode("ascii").rstrip("=")
-    eligible = [record["app"] for record, _, _, selectable in _action_rows(records, grouped=True) if selectable]
+    eligible = [row["record"]["app"] for row in _selectable_actions(records)]
     failures = sum(bool(record["error"]) for record in records)
     lines = [WORKFLOW_MARKER, f"<!-- libs:scan-run-id:{run_id} -->", f"<!-- libs:scan-review-data:{encoded} -->", "",
              f"Scanned: {len(records)} | Apps with choices: {len(set(eligible))} | Actions: {len(eligible)} | "
@@ -306,6 +373,22 @@ def _apply_actions(current: list[str], actions: list[dict]) -> list[str]:
 
 def assert_action_baseline(item: dict) -> None:
     app = item["app"]
+    if item.get("review"):
+        if "distributions" in item:
+            for change in item["distributions"]:
+                dist = change["dist"]
+                variables = json.loads((Path("apps") / app / dist / "variables.json").read_text(encoding="utf-8"))
+                current = [str(tag) for edition in variables.get("edition", [])
+                           for tag in edition.get("version", [])]
+                if not current or current != change["current"]:
+                    raise ValueError(f"Version baseline changed for {app}/{dist}; scan again")
+            return
+        variables = json.loads((Path("apps") / app / "variables.json").read_text(encoding="utf-8"))
+        current = [str(tag) for edition in variables.get("edition", [])
+                   for tag in edition.get("version", [])]
+        if not current or current != item["current"]:
+            raise ValueError(f"Version baseline changed for {app}; scan again")
+        return
     variables = json.loads((Path("apps") / app / "variables.json").read_text(encoding="utf-8"))
     if "distributions" in item:
         for change in item["distributions"]:
@@ -340,25 +423,34 @@ def parse_action_approval(parent_body: str, trusted_snapshot: str) -> dict:
         if normalized != ["", *_app_sections(payload["items"], legacy_default=layout == APP_SECTIONS)]:
             raise ValueError("Invalid, edited or duplicate version-action choice or app section")
         rows = [row for row in rows if row.startswith("- [")]
-    choices = {text: (record, action) for record, action, text, selectable in
-               _action_rows(payload["items"], grouped=grouped) if selectable}
-    selected = {}
+    version_choices = {text: (record, action) for record, action, text, selectable in
+                       _action_rows(payload["items"], grouped=grouped) if selectable}
+    review_choices = {text: (record, action) for record, action, text, selectable in
+                      _review_rows(payload["items"], grouped=grouped) if selectable}
+    selected_versions = {}
+    selected_reviews = {}
     seen = set()
     for row in rows:
         if not row.strip():
             continue
         match = re.fullmatch(r"- \[([ xX])\] (.*)", row.strip())
-        if not match or match[2] not in choices or match[2] in seen:
+        if not match or (match[2] not in version_choices and match[2] not in review_choices) or match[2] in seen:
             raise ValueError("Invalid, edited or duplicate version-action choice")
         seen.add(match[2])
         if match[1] != " ":
-            record, action = choices[match[2]]
-            selected.setdefault(_record_key(record), []).append(action)
-    if not selected:
-        raise ValueError("Select at least one version action")
+            if match[2] in version_choices:
+                record, action = version_choices[match[2]]
+                selected_versions.setdefault(_record_key(record), []).append(action)
+            else:
+                record, action = review_choices[match[2]]
+                selected_reviews.setdefault(_record_key(record), []).append(action)
+    if not selected_versions and not selected_reviews:
+        raise ValueError("Select at least one action")
+    if set(selected_versions) & set(selected_reviews):
+        raise ValueError("Select version actions or a review candidate for an app, not both")
     approved = {}
     records = {_record_key(record): record for record in payload["items"]}
-    for (app, dist), actions in sorted(selected.items()):
+    for (app, dist), actions in sorted(selected_versions.items()):
         if not APP_NAME_RE.fullmatch(app) or (dist and not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", dist)):
             raise ValueError("Invalid app or distribution name")
         current = records[app, dist]["configured_versions"]
@@ -371,6 +463,21 @@ def parse_action_approval(parent_body: str, trusted_snapshot: str) -> dict:
             entry["distributions"].append({"dist": dist, **change})
         else:
             approved[app] = {"app": app, **change}
+    for (app, dist), actions in sorted(selected_reviews.items()):
+        if not APP_NAME_RE.fullmatch(app) or (dist and not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", dist)):
+            raise ValueError("Invalid app or distribution name")
+        record = records[app, dist]
+        review = {"dist": dist, "current": record["configured_versions"], "candidates": actions} if dist else {
+            "current": record["configured_versions"], "candidates": actions}
+        if dist:
+            entry = approved.setdefault(app, {"app": app, "review": True, "distributions": []})
+            entry["distributions"].append(review)
+        else:
+            target = actions[0].get("tag") or actions[0].get("target")
+            approved[app] = {"app": app, "review": True, **review, "target": target,
+                             "tag": target, "reason": actions[0].get("reason"),
+                             "status": record.get("status"), "error": record.get("error"),
+                             "latest": target, "version": actions[0].get("version") or target}
     return {"run_id": payload["run_id"], "items": list(approved.values())}
 
 

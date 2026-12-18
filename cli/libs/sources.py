@@ -29,6 +29,11 @@ GITHUB_RELEASES_URLS = ("github.com",)
 GHCR_URLS = ("ghcr.io",)
 ECR_PUBLIC_URLS = ("gallery.ecr.aws", "public.ecr.aws")
 REGISTRY_SOURCE_TYPE = "registry-v2-tags"
+IMAGE_SOURCE_TYPES = frozenset({
+    "dockerhub-tags", "ghcr-tags", "ecr-public", REGISTRY_SOURCE_TYPE,
+    "github-releases", "github-tags",
+})
+RELEASE_SOURCE_TYPES = frozenset({"github-releases", "github-tags", "github-dirs"})
 POSTGRESQL_RELEASE_INDEX = "https://www.postgresql.org/versions.json"
 MANIFEST_ACCEPT = (
     "application/vnd.oci.image.index.v1+json, "
@@ -580,9 +585,11 @@ def _fetch_github_releases(url: str, current_version: str, page_size: int, candi
         return None, error
 
     tags = []
+    has_stable = False
     for release in data or []:
-        if release.get("prerelease") or release.get("draft"):
+        if release.get("draft"):
             continue
+        has_stable = has_stable or not release.get("prerelease")
         tags.append({
             "name": release.get("tag_name") or "",
             "last_updated": release.get("published_at") or "",
@@ -591,7 +598,10 @@ def _fetch_github_releases(url: str, current_version: str, page_size: int, candi
     if not tags:
         return _fetch_github_tags(url, current_version, page_size, candidate_limit, series)
 
-    return _select_github_candidates(tags, current_version, candidate_limit, series or github_release_series(url)), None
+    selected = _select_github_candidates(tags, current_version, candidate_limit, series or github_release_series(url))
+    if selected is None and not has_stable:
+        return _fetch_github_tags(url, current_version, page_size, candidate_limit, series)
+    return selected, None
 
 
 def _fetch_github_tags(url: str, current_version: str, page_size: int, candidate_limit: int = 1, series: str = "") -> tuple[dict | None, str | None]:

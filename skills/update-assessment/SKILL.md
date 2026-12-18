@@ -21,11 +21,12 @@ Supporting files in this skill:
 - app name (required)
 - candidate version (optional, detected when missing)
 - approved version actions and resulting install options, when provided in a scan child issue. Treat the selected actions as one change, confirm the baseline, and assess each action without substituting a target. Parent scan candidates and unselected actions are not approved. A retirement does not have a target release; evaluate the remaining install choices and report any blocker for the approved plan.
+- a scan review assessment child with candidate review actions: assessment only. Review the listed candidates and report findings; do not modify package files or treat the candidate as an approved version change.
 
 ## Steps
 
 1. Run `.venv/bin/libs app-info --app <app> --json`; it returns version, DB lifecycle, ports, images, credentials, and tests in one call.
-2. Run `.venv/bin/libs scan --app <app> --json` and use its output as the primary version fact source.
+2. Run `.venv/bin/libs scan --app <app> --json` and use its output as the primary version fact source. Also run `.venv/bin/libs app-check --app <app> --gate upstream --json`; if it fails, fix `upstream.image`/`upstream.releases` before trusting the scan (documentation pages belong in `upstream.docs`).
 3. Run `.venv/bin/libs app-drift --app <app> --json` and use its output as the primary dependency and drift fact source.
 4. Read repository files only when the command outputs above are missing required facts.
 5. Classify the candidate as `patch`, `minor`, `major`, or `security`.

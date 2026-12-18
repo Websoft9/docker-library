@@ -3,6 +3,7 @@
 Gate 0: Structure
 - required files exist
 - `src/` files match volume mounts
+- declared `upstream.image` and `upstream.releases` pass `app-check --gate upstream`; `upstream.releases` must map to a supported GitHub release/tag/tree source, while documentation pages belong in `upstream.docs`
 
 Gate 1: Policy
 - env keys follow project rules

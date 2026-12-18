@@ -8,6 +8,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from libs.app import collect_apps
 from libs.repo import repo_path
+from libs.sources import RELEASE_SOURCE_TYPES, detect_source_type
 from libs.validate import check_app
 
 SCHEMA_PATH = repo_path("metadata", "new-app.schema.json")
@@ -55,6 +56,15 @@ def render_file(name: str, context: dict) -> str:
     return TEMPLATE_ENV.get_template(name).render(**context)
 
 
+def validate_upstream_sources(upstream: dict) -> None:
+    releases = upstream.get("releases")
+    if releases and detect_source_type(releases) not in RELEASE_SOURCE_TYPES:
+        raise ValueError(
+            "upstream.releases must be a supported version source (GitHub releases, tags, or tree); "
+            "put documentation links in upstream.docs"
+        )
+
+
 def scaffold(
     name: str,
     trademark: str,
@@ -79,6 +89,7 @@ def scaffold(
     errors = validate_request(request)
     if errors:
         raise ValueError("; ".join(errors))
+    validate_upstream_sources(upstream or {})
     existing = existing_app(name)
     if existing:
         raise FileExistsError(

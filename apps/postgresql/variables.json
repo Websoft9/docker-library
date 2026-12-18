@@ -33,11 +33,11 @@
   },
   "upstream": {
     "image": "https://hub.docker.com/_/postgres",
-    "releases": "https://www.postgresql.org/docs/release/",
     "docs": [
       "https://github.com/docker-library/postgres",
       "https://www.postgresql.org/docs/",
-      "https://www.postgresql.org/support/versioning/"
+      "https://www.postgresql.org/support/versioning/",
+      "https://www.postgresql.org/docs/release/"
     ]
   },
   "services": {

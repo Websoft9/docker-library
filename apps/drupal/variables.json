@@ -18,7 +18,6 @@
   },
   "upstream": {
     "image": "https://hub.docker.com/_/drupal",
-    "releases": "https://www.drupal.org/project/drupal/releases",
     "docs": [
       "https://www.drupal.org/project/drupal/releases",
       "https://github.com/docker-library/docs/blob/master/drupal/README.md"

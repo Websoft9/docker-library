@@ -14,6 +14,7 @@ from libs.access import access_metadata, is_deprecated_w9_access_key
 from libs.metadata import app_dir
 from libs.output import print_output
 from libs.repo import repo_path
+from libs.sources import IMAGE_SOURCE_TYPES, RELEASE_SOURCE_TYPES, detect_source_type
 
 
 app = typer.Typer(
@@ -105,6 +106,50 @@ def _structure_result(target: Path) -> dict:
         "ok": ok,
         "missing_files": missing,
         "missing_src": sorted(set(missing_src)),
+    }
+
+
+def _upstream_result(target: Path) -> dict:
+    """Validate declared upstream image/release URLs against supported parsers."""
+    result = {"ok": True, "status": "not_applicable", "issues": []}
+    variables_path = target / "variables.json"
+    if not variables_path.exists():
+        return result
+    try:
+        variables = json.loads(variables_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {**result, "ok": False, "status": "invalid",
+                "issues": [{"field": "variables.json", "code": "invalid-json",
+                            "message": "variables.json could not be parsed"}]}
+    if not isinstance(variables, dict):
+        return {**result, "ok": False, "status": "invalid",
+                "issues": [{"field": "variables.json", "code": "invalid-json",
+                            "message": "variables.json must be an object"}]}
+    upstream = variables.get("upstream")
+    if not isinstance(upstream, dict):
+        return result
+    image = upstream.get("image")
+    releases = upstream.get("releases")
+    image_source = detect_source_type(str(image)) if image else None
+    release_source = detect_source_type(str(releases)) if releases else None
+    issues = []
+    if not image:
+        issues.append({"field": "upstream.image", "code": "missing",
+                       "message": "upstream.image is not declared"})
+    elif image_source not in IMAGE_SOURCE_TYPES:
+        issues.append({"field": "upstream.image", "code": "unsupported-source",
+                       "message": "upstream.image source is not supported by the scanner"})
+    if releases and release_source not in RELEASE_SOURCE_TYPES:
+        issues.append({"field": "upstream.releases", "code": "unsupported-source",
+                       "message": "upstream.releases is not a supported version source; move documentation URLs to upstream.docs"})
+    return {
+        "ok": not issues,
+        "status": "ok" if not issues else "invalid",
+        "upstream_image": image,
+        "image_source": image_source,
+        "releases": releases,
+        "release_source": release_source,
+        "issues": issues,
     }
 
 
@@ -491,6 +536,7 @@ def check_package(target: Path, gate: str = "all") -> dict:
         return {"app": app_name, "gate": gate, "result": result, "ok": result["ok"]}
     structure = _structure_result(target)
     policy = _policy_result(target)
+    upstream = _upstream_result(target)
     version = _version_result(target)
     database = _database_result(target)
     database_metadata = _database_metadata_result(target)
@@ -501,6 +547,8 @@ def check_package(target: Path, gate: str = "all") -> dict:
         return {"app": app_name, "gate": gate, "result": structure, "ok": structure["ok"]}
     if gate == "policy":
         return {"app": app_name, "gate": gate, "result": policy, "ok": policy["ok"]}
+    if gate == "upstream":
+        return {"app": app_name, "gate": gate, "result": upstream, "ok": upstream["ok"]}
     if gate == "version":
         return {"app": app_name, "gate": gate, "result": version, "ok": version["ok"]}
     if gate in ("database", "db"):
@@ -512,12 +560,14 @@ def check_package(target: Path, gate: str = "all") -> dict:
         "app": app_name,
         "structure": structure,
         "policy": policy,
+        "upstream": upstream,
         "version": version,
         "database": database,
         "database_metadata": database_metadata,
         "access_metadata": access,
         "secrets": secrets,
-        "ok": structure["ok"] and policy["ok"] and database_metadata["ok"] and access["ok"] and secrets["ok"],
+        "ok": (structure["ok"] and policy["ok"] and upstream["ok"] and database_metadata["ok"]
+               and access["ok"] and secrets["ok"]),
     }
 
 
@@ -555,6 +605,17 @@ def policy(
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
 ) -> None:
     payload = check_app(app_name, gate="policy")
+    print_output(payload, as_json)
+    if not payload["ok"]:
+        raise typer.Exit(code=1)
+
+
+@app.command()
+def upstream(
+    app_name: str = typer.Option(..., "--app", help="App name"),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
+) -> None:
+    payload = check_app(app_name, gate="upstream")
     print_output(payload, as_json)
     if not payload["ok"]:
         raise typer.Exit(code=1)
