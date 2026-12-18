@@ -4,10 +4,10 @@
   "release": true,
   "upstream": {
     "image": "https://hub.docker.com/_/nextcloud",
-    "releases": "https://nextcloud.com/changelog/",
     "docs": [
       "https://github.com/nextcloud/docker",
-      "https://docs.nextcloud.com/server/latest/admin_manual/installation/system_requirements.html"
+      "https://docs.nextcloud.com/server/latest/admin_manual/installation/system_requirements.html",
+      "https://nextcloud.com/changelog/"
     ]
   },
   "edition": [

@@ -14,6 +14,91 @@ PREFIXED_VERSION_RE = re.compile(r"^([a-z][a-z_/-]*?)(?:v)?(\d+(?:\.\d+)*)(.*)$"
 NON_STABLE_CHANNELS = {"canary", "nightly", "snapshot", "preview", "insider"}
 UNSTABLE_TOKENS = ("rc", "alpha", "beta", "dev", "pre", "preview", "canary", "nightly", "snapshot", "insider")
 EXACT_PATCH_RE = re.compile(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)")
+DATE_BUILD_SUFFIX_RE = re.compile(r"[-_.](?:19|20)\d{6}(?=$|[-_.])")
+TAG_PARTS_RE = re.compile(r"^(?P<prefix>.*?)(?P<version>\d+(?:\.\d+)*)(?P<tail>(?:[-_.].*)?)$")
+HEX_COMMIT_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
+FLOATING_TAG_NAMES = frozenset({
+    "latest", "main", "master", "stable", "edge", "beta", "nightly",
+    "nightly-debian", "nightly-pc",
+})
+FLOATING_TAG_PREFIXES = ("latest-", "nightly-")
+
+
+def is_floating_tag(name: str) -> bool:
+    lowered = name.strip().lower()
+    return lowered in FLOATING_TAG_NAMES or lowered.startswith(FLOATING_TAG_PREFIXES)
+
+
+def _tag_prefix_parts(name: str):
+    if is_floating_tag(name):
+        return None
+    match = TAG_PARTS_RE.match(name)
+    if not match:
+        return None
+    prefix = match.group("prefix")
+    if prefix.endswith(("v", "V")):
+        prefix = prefix[:-1]
+    if prefix and not prefix.endswith(("-", "_", "/")):
+        return None
+    remainder = name[len(prefix):]
+    if HEX_COMMIT_RE.fullmatch(remainder):
+        return None
+    version_text = match.group("version")
+    if "." not in version_text and len(version_text) >= 5:
+        return None
+    return prefix, version_text, match.group("tail") or ""
+
+
+def tag_prefix(name: str) -> str:
+    parts = _tag_prefix_parts(name)
+    return parts[0] if parts else ""
+
+
+def infer_tag_prefix(tags: list, series: str = "") -> str:
+    """Infer a shared non-version prefix such as ``dsh-`` or ``self-hosted/``."""
+    if series:
+        return series
+    counts: dict[str, int] = {}
+    total = 0
+    for tag in tags:
+        if isinstance(tag, dict):
+            name = tag.get("name") or tag.get("version")
+        else:
+            name = tag
+        if not isinstance(name, str) or not name:
+            continue
+        parts = _tag_prefix_parts(name)
+        if not parts:
+            continue
+        total += 1
+        counts[parts[0]] = counts.get(parts[0], 0) + 1
+    if not counts:
+        return ""
+    prefix, count = max(counts.items(), key=lambda item: item[1])
+    if prefix and count >= 2 and count / total > 0.8:
+        return prefix
+    return ""
+
+
+def is_date_build_tag(name: str) -> bool:
+    return bool(DATE_BUILD_SUFFIX_RE.search(name))
+
+
+def display_version(name: str) -> str:
+    """Return the upstream-facing version part while keeping the raw tag separate."""
+    parts = _tag_prefix_parts(name)
+    if not parts:
+        return name
+    prefix, _version, _tail = parts
+    display = name[len(prefix):]
+    if display[:1] in {"v", "V"} and display[1:2].isdigit():
+        display = display[1:]
+    return DATE_BUILD_SUFFIX_RE.sub("", display)
+
+
+def _numeric_parts(normalized: str) -> tuple[int, ...] | None:
+    match = re.match(r"^v?(\d+(?:\.\d+)*)", normalized)
+    return tuple(int(part) for part in match.group(1).split(".")) if match else None
 
 
 def is_exact_patch_upgrade(current: str, target: str) -> bool:
@@ -52,7 +137,8 @@ def normalize_tag(name: str, reference: str | None = None) -> str:
     establishes the prefix (for example ``pg18-trixie`` or ``stable-11248``)
     so unrelated numbers in image labels are not mistaken for versions.
     """
-    normalized = re.sub(r"-ls\d+$", "", name)
+    normalized = DATE_BUILD_SUFFIX_RE.sub("", name)
+    normalized = re.sub(r"-ls\d+$", "", normalized)
     # Metabase publishes release trains with an ``.x`` patch placeholder,
     # such as ``v0.64.1.x``. Treat it as the numeric release for comparison.
     normalized = re.sub(r"\.x$", "", normalized, flags=re.IGNORECASE)
@@ -123,8 +209,10 @@ def _tag_version(name: str, reference: str | None = None) -> version.Version:
 
 def same_minor(name: str, current_version: str) -> bool:
     current = _tag_version(current_version, current_version)
+    prefix = tag_prefix(name)
+    reference = f"{prefix}0.0" if prefix else current_version
     try:
-        candidate = _tag_version(name, current_version)
+        candidate = _tag_version(name, reference)
     except version.InvalidVersion:
         return False
     return len(current.release) >= 2 and candidate.release[:2] == current.release[:2]
@@ -168,18 +256,29 @@ def _prefer_variant(tags: list[dict], candidates: list[tuple], current_version: 
     return max(best_group, key=lambda item: (item[2], -len(item[1]), item[1]))
 
 
+def _tag_reference(tags: list[dict], current_version: str) -> str:
+    prefix = infer_tag_prefix(tags)
+    if prefix and not current_version.lower().startswith(prefix.lower()):
+        return f"{prefix}0.0"
+    return current_version
+
+
 def find_latest_version(tags: list[dict], current_version: str) -> dict | None:
+    reference = _tag_reference(tags, current_version)
     current_ver = _tag_version(current_version, current_version)
+    allow_prerelease = current_ver.is_prerelease or current_ver.is_devrelease
     candidates = []
 
     for tag in tags:
         tag_name = tag["name"]
+        if is_floating_tag(tag_name):
+            continue
         try:
-            tag_ver = _tag_version(tag_name, current_version)
+            tag_ver = _tag_version(tag_name, reference)
         except version.InvalidVersion:
             continue
 
-        if tag_ver.is_prerelease or tag_ver.is_devrelease:
+        if (tag_ver.is_prerelease or tag_ver.is_devrelease) and not allow_prerelease:
             continue
 
         if tag_ver <= current_ver:
@@ -198,6 +297,31 @@ def find_latest_version(tags: list[dict], current_version: str) -> dict | None:
         "version": best[1],
         "last_updated": best[2],
     }
+
+
+def preferred_alias_tag(selected_tag: str, candidates: list[str]) -> str | None:
+    """Return an upstream two-part alias for the same variant, if available."""
+    prefix = tag_prefix(selected_tag)
+    reference = f"{prefix}0.0" if prefix else selected_tag
+    try:
+        normalized = normalize_tag(selected_tag, reference)
+    except version.InvalidVersion:
+        return None
+    parts = _numeric_parts(normalized)
+    if not parts or len(parts) <= 2:
+        return None
+    variants = _variant_tokens(selected_tag)
+    for name in candidates:
+        if name == selected_tag:
+            continue
+        try:
+            candidate_parts = _numeric_parts(normalize_tag(name, reference))
+        except version.InvalidVersion:
+            continue
+        if candidate_parts and len(candidate_parts) == 2 and candidate_parts == parts[:2]:
+            if _variant_tokens(name) == variants:
+                return name
+    return None
 
 
 def select_candidates(tags: list[dict], current_version: str, limit: int = 1) -> dict | None:
@@ -235,8 +359,13 @@ def update_status(current_version: str, candidate: dict | None) -> str:
     if current_version.lower() == "latest":
         return "update-available"
 
-    current = _tag_version(current_version, current_version)
-    latest = _tag_version(str(candidate.get("version", "")), current_version)
+    candidate_tag = str(candidate.get("version", ""))
+    current_prefix = tag_prefix(current_version)
+    candidate_prefix = tag_prefix(candidate_tag)
+    current_reference = f"{current_prefix}0.0" if current_prefix else current_version
+    current = _tag_version(current_version, current_reference)
+    latest_reference = f"{candidate_prefix}0.0" if candidate_prefix else current_reference
+    latest = _tag_version(candidate_tag, latest_reference)
     if latest <= current:
         return "up-to-date"
     return "update-available"

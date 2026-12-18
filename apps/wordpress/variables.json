@@ -4,12 +4,12 @@
   "release": true,
   "upstream": {
     "image": "https://hub.docker.com/_/wordpress",
-    "releases": "https://wordpress.org/news/category/releases/",
     "compose": {},
     "docs": [
       "https://github.com/docker-library/wordpress",
       "https://wordpress.org/documentation/article/requirements/",
-      "https://make.wordpress.org/hosting/handbook/compatibility"
+      "https://make.wordpress.org/hosting/handbook/compatibility",
+      "https://wordpress.org/news/category/releases/"
     ]
   },
   "requirements": {

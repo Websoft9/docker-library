@@ -3,7 +3,10 @@
   "$comment": "New-app requests must always resolve an upstream image source. Optional upstream.releases / upstream.compose / upstream.env should be passed only when verified and applicable; omit them otherwise.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "trademark"],
+  "required": [
+    "name",
+    "trademark"
+  ],
   "properties": {
     "name": {
       "type": "string",
@@ -26,9 +29,15 @@
       "minProperties": 1,
       "additionalProperties": false,
       "properties": {
-        "github": { "type": "string" },
-        "image": { "type": "string" },
-        "install": { "type": "string" }
+        "github": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "install": {
+          "type": "string"
+        }
       }
     },
     "upstream": {
@@ -36,9 +45,17 @@
       "minProperties": 1,
       "additionalProperties": false,
       "properties": {
-        "releases": { "type": "string" },
-        "compose": { "type": "string" },
-        "env": { "type": "string" }
+        "releases": {
+          "type": "string",
+          "pattern": "^https://github\\.com/",
+          "description": "Supported version source: GitHub releases, tags, or tree URL. Put documentation pages in docs."
+        },
+        "compose": {
+          "type": "string"
+        },
+        "env": {
+          "type": "string"
+        }
       }
     }
   }

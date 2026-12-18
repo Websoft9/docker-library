@@ -230,6 +230,7 @@ libs scan --selection due
 libs app-check --app <name> --gate all
 libs app-check --app <name> --gate structure
 libs app-check --app <name> --gate policy
+libs app-check --app <name> --gate upstream
 libs app-report --app <name>
 libs app-archive --app <name> --dry-run
 ```

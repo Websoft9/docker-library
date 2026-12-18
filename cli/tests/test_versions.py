@@ -44,7 +44,10 @@ def test_scan_recommends_only_evidence_backed_patches(monkeypatch, app_factory, 
         assert lookups == [(image, "4.2.2")]
     else:
         assert result["version_actions"] == lookups == []
-        assert "no qualifying" in result["recommendation_note"]
+        assert result["recommendation"]["status"] == "candidate-review-required"
+        assert result["recommendation"]["reason"] == "cross-line-candidate"
+        assert result["review_actions"]
+        assert "review" in result["recommendation_note"]
 
 
 def test_postgresql_maintained_lines_do_not_replace_default_or_add_extra_alternates(monkeypatch):
@@ -323,6 +326,91 @@ def test_distribution_scan_shares_directory_response_and_keeps_unpublished_infor
     assert [line["current"] for line in community["option_checks"]] == ["19.3.0", "21.3.0"]
     assert community["version_actions"] == []
     assert enterprise["dist"] == "enterprise" and enterprise["version_status"] == "not-released"
+
+
+def test_scan_keeps_prefixed_prerelease_candidate_and_display_version(repo_fixture, app_factory, monkeypatch):
+    app_factory("dsh", variables={
+        "name": "dsh", "release": True,
+        "upstream": {"image": "https://github.com/deepseek-ai/deepseek-harness",
+                     "releases": "https://github.com/deepseek-ai/deepseek-harness/releases"},
+        "edition": [{"dist": "community", "version": ["0.1.7-rc.2", "latest"]}],
+    })
+    monkeypatch.setattr(versions, "fetch_verified_candidates", lambda *args, **kwargs: (
+        {"version": "dsh-v0.3.0-rc.4", "last_updated": "2026-01-01"}, None))
+
+    result = versions.scan_apps(app_filter="dsh")[0]
+
+    assert "error" not in result
+    assert result["latest_version"]["version"] == "dsh-v0.3.0-rc.4"
+    assert result["latest_version"]["display_version"] == "0.3.0-rc.4"
+    assert result["recommendation"]["status"] == "candidate-review-required"
+    assert result["recommendation"]["reason"] == "prerelease-candidate"
+    assert result["review_actions"][0]["tag"] == "dsh-v0.3.0-rc.4"
+    assert result["review_actions"][0]["version"] == "0.3.0-rc.4"
+
+
+def test_scan_prefers_two_part_alias_for_recommendation_tag(repo_fixture, app_factory, monkeypatch):
+    app_factory("drupal", variables={
+        "name": "drupal", "release": True,
+        "upstream": {"image": "https://hub.docker.com/_/drupal"},
+        "edition": [{"dist": "community", "version": ["11.4-apache", "latest"]}],
+    })
+    monkeypatch.setattr(versions, "fetch_candidates", lambda *args, **kwargs: ({
+        "version": "12.0.1-apache", "last_updated": "2026-01-03",
+        "candidates": [
+            {"version": "12.0.1-apache", "last_updated": "2026-01-03"},
+            {"version": "12.0-apache", "last_updated": "2026-01-01"},
+        ],
+    }, None))
+
+    result = versions.scan_apps(app_filter="drupal")[0]
+
+    assert result["latest_version"]["version"] == "12.0.1-apache"
+    assert result["latest_version"]["display_version"] == "12.0-apache"
+    assert result["latest_version"]["preferred_tag"] == "12.0-apache"
+    assert result["recommendation"]["candidate"]["version"] == "12.0.1-apache"
+    action = result["review_actions"][0]
+    assert (action["tag"], action["target"], action["version"], action["detected_tag"]) == (
+        "12.0-apache", "12.0-apache", "12.0-apache", "12.0.1-apache")
+
+
+def test_scan_ignores_floating_main_declared_version(repo_fixture, app_factory, monkeypatch):
+    app_factory("openwebui", variables={
+        "name": "openwebui", "release": True,
+        "upstream": {"image": "ghcr.io/open-webui/open-webui",
+                     "releases": "https://github.com/open-webui/open-webui/releases"},
+        "edition": [{"dist": "community", "version": ["0.11", "main"]}],
+    })
+    monkeypatch.setattr(versions, "fetch_verified_candidates", lambda *args, **kwargs: (
+        {"version": "0.12", "last_updated": "2026-01-01"}, None))
+
+    result = versions.scan_apps(app_filter="openwebui")[0]
+
+    assert "error" not in result
+    assert [line["current"] for line in result["option_checks"]] == ["0.11"]
+    assert result["recommendation"]["status"] == "candidate-review-required"
+    assert result["review_actions"]
+
+
+def test_upstream_check_validates_declared_sources(repo_fixture, app_factory):
+    app_factory("demo", variables={
+        "name": "demo", "release": True,
+        "upstream": {"image": "https://hub.docker.com/_/demo",
+                     "releases": "https://example.com/demo/releases"},
+        "edition": [{"dist": "community", "version": ["1.0"]}],
+    })
+    app_factory("good", variables={
+        "name": "good", "release": True,
+        "upstream": {"image": "https://hub.docker.com/_/good",
+                     "releases": "https://github.com/org/good/releases"},
+        "edition": [{"dist": "community", "version": ["1.0"]}],
+    })
+
+    results = {item["name"]: item for item in versions.check_upstreams()}
+
+    assert results["demo"]["ok"] is False
+    assert results["demo"]["issues"][0]["field"] == "upstream.releases"
+    assert results["good"]["ok"] is True
 
 
 def _variables(name: str, version: str = "1.0") -> dict:

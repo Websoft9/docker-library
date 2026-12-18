@@ -4,11 +4,11 @@
   "release": true,
   "upstream": {
     "image": "https://hub.docker.com/r/jetbrains/teamcity-server",
-    "releases": "https://www.jetbrains.com/teamcity/download/",
     "docs": [
       "https://www.jetbrains.com/help/teamcity/teamcity-documentation.html",
       "https://github.com/JetBrains/teamcity-docker-server",
-      "https://github.com/JetBrains/teamcity-docker-samples"
+      "https://github.com/JetBrains/teamcity-docker-samples",
+      "https://www.jetbrains.com/teamcity/download/"
     ]
   },
   "edition": [

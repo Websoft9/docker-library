@@ -4,13 +4,13 @@
   "release": true,
   "upstream": {
     "image": "https://hub.docker.com/_/odoo",
-    "releases": "https://www.odoo.com/documentation/master/administration/supported_versions.html",
     "docs": [
       "https://github.com/odoo/docker",
       "https://www.odoo.com/documentation/master/administration/on_premise/deploy.html",
       "https://www.odoo.com/documentation/master/administration/install.html",
       "https://www.odoo.com/documentation/20.0/administration/on_premise/source.html",
-      "https://www.odoo.com/odoo-20-release-notes"
+      "https://www.odoo.com/odoo-20-release-notes",
+      "https://www.odoo.com/documentation/master/administration/supported_versions.html"
     ]
   },
   "edition": [

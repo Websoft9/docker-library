@@ -21,6 +21,13 @@ The full update pipeline follows five layers:
    - collect known stable version numbers
   - compare against the default (first declared community version), not the highest alternate; skip prereleases and versions at or below that baseline
   - a pinned GitHub release URL with a namespaced tag, such as `releases/tag/self-hosted/v0.8.1`, restricts discovery to that series. Keep the full upstream tag for locating its release and Compose assets.
+  - version parsing is generic across apps, not hardcoded per app:
+    - infer shared non-version tag prefixes such as `dsh-` or `self-hosted/` from the tag set or pinned series
+    - strip date/build suffixes such as `23.0-20261215` only for comparison; keep the literal tag for discovery and show the upstream-facing version separately
+    - ignore floating tags such as `latest`, `main`, `master`, `stable`, `edge`, and `nightly` during comparisons
+    - skip prerelease candidates for stable declarations; when the declared current version is itself a prerelease, allow matching prerelease candidates and display them
+    - when only date/build tags exist, select the latest build; when a formal and a date/build tag represent the same version, prefer the formal tag
+    - keep exact patch tags for discovery ordering; when presenting a recommendation candidate/tag, prefer an upstream two-part alias (for example `12.0-apache` or `7.2`) when it exists for the same variant and channel; otherwise keep the exact version
 
 2. Image verification
    - for each candidate from the release index, verify the image registry has a matching tag
@@ -79,7 +86,18 @@ Fallback rule:
 
 ## Scan Outputs
 
-The CLI keeps discovery (`latest_version`, `latest_candidates`) separate from recommendations (`version_actions`, `recommendation_note`). A newer tag is a candidate, not an approval option. The full `configured_versions` baseline is retained on non-plan scans; hiding `latest` in the review does not change it.
+The CLI keeps discovery (`latest_version`, `latest_candidates`) separate from the structured `recommendation` and actions (`version_actions`, `review_actions`). A newer tag is a candidate, not an approval option. The full `configured_versions` baseline is retained on non-plan scans; hiding `latest` in the review does not change it.
+
+`recommendation` reports `status`, `reason`, `message`, `next_step`, and `candidate`:
+
+- `action-available`: evidence-backed `version_actions` exist for approval
+- `candidate-review-required`: newer candidates need assessment; `review_actions` provides selectable assessment tasks
+- `unverified`: the upstream comparison cannot be trusted (for example directories-only sources or an invalid declared version)
+- `source-error`: an upstream fetch failed
+- `not-released`: the package is disabled for release
+- `up-to-date`: no candidate or action was found
+
+Reason codes include `prerelease-candidate`, `no-release-notes-source`, `cross-line-candidate`, `no-qualifying-fix`, `invalid-declared-version`, `upstream-dirs-only`, `fetch-failed`, `not-released`, and `up-to-date`. `review_actions` creates assessment-only child tasks from the scan review checklist; they never approve a package version change.
 
 Scan every comparable declared option within each released distribution. Identical source requests are shared within that scan. `option_checks` preserves each comparison; partial source or comparison failures do not mean the package is up to date. The automatic patch recommender for Docker Hub and GitHub Releases requires exact release notes identifying a qualifying fix and verification of the exact image tag. Floating aliases and cross-line discoveries are informational unless an explicit version-selection policy and supporting evidence allow an action.
 
@@ -128,6 +146,7 @@ Recommended new-app usage:
 Migration rule:
 - `upstream.image` is the single version source; apps must declare it
 - old keys `version_from`, `version_source`, `release_index`, `compose_source`, `config_source`, `ai_reference_sources` are no longer read and must not be written
+- run `libs app-check --app <app> --gate upstream` for one package or `libs upstream-check --json` for all active manifests to verify that declared `upstream.image` and `upstream.releases` URLs map to supported parsers; documentation pages belong under `upstream.docs`
 
 For image-driven apps:
 

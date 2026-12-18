@@ -228,7 +228,7 @@ def scan_command(
 @app.command("app-check")
 def check_command(
     apps: list[str] = typer.Option([], "--app", help="App name; repeat with --batch"),
-    gate: str = typer.Option("all", "--gate", help="all | structure | policy | version | database | database-metadata | access | secrets"),
+    gate: str = typer.Option("all", "--gate", help="all | structure | policy | upstream | version | database | database-metadata | access | secrets"),
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
     batch: bool = typer.Option(False, "--batch", help="Check selected or all service-centric packages, including Compose"),
 ) -> None:
@@ -259,6 +259,7 @@ def report_command(
         "automated_checks": {
             "structure": check["structure"],
             "policy": check["policy"],
+            "upstream": check.get("upstream", {}),
             "version": check["version"],
             "database": check["database"],
             "database_metadata": check["database_metadata"],
@@ -435,6 +436,26 @@ def check_maintenance_command() -> None:
         typer.echo(f"maintenance metadata invalid: {error}", err=True)
         raise typer.Exit(code=1)
     typer.echo("maintenance metadata valid")
+
+
+@app.command("upstream-check")
+def check_upstreams_command(
+    app_name: str | None = typer.Option(None, "--app", help="Check only this app"),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
+) -> None:
+    """Validate upstream image and release sources."""
+    results = versions.check_upstreams(app_name)
+    failures = [item for item in results if not item["ok"]]
+    if as_json:
+        print_output(results, True)
+    else:
+        for item in failures:
+            scope = f"{item['name']}/{item.get('dist')}" if item.get("dist") else item["name"]
+            for issue in item["issues"]:
+                typer.echo(f"{scope}: {issue['field']}: {issue['message']}")
+        typer.echo(f"upstream sources valid: {len(results) - len(failures)}/{len(results)}")
+    if failures:
+        raise typer.Exit(code=1)
 
 
 @app.command("app-new")

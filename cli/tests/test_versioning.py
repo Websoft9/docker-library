@@ -3,7 +3,10 @@ from __future__ import annotations
 from packaging import version
 import pytest
 
-from libs.versioning import find_latest_version, get_current_versions, normalize_tag, plan_version_actions, update_status, select_candidates
+from libs.versioning import (
+    display_version, find_latest_version, get_current_versions, infer_tag_prefix, is_floating_tag,
+    normalize_tag, plan_version_actions, preferred_alias_tag, select_candidates, tag_prefix, update_status,
+)
 
 
 @pytest.mark.parametrize("current,names,expected", [
@@ -212,3 +215,52 @@ def test_normalize_tag_treats_named_dev_and_release_channels_as_prereleases():
     assert version.parse(normalize_tag("v19.0.1-dev")).is_prerelease
     assert version.parse(normalize_tag("2.0.0-preview.3")).is_prerelease
     assert normalize_tag("11.4.11-php8.3-apache") == "11.4.11"
+
+
+def test_date_build_suffix_is_not_ranked_as_a_release_version():
+    tags = [{"name": name, "last_updated": ""} for name in ["22.6", "23.0-20261215", "23.0"]]
+
+    assert normalize_tag("23.0-20261215") == "23.0"
+    assert find_latest_version(tags, "22.6")["version"] == "23.0"
+
+
+def test_date_only_tags_select_latest_build_and_hide_date_in_display():
+    tags = [{"name": name, "last_updated": ""} for name in ["23.0-20261215", "23.1-20261216"]]
+
+    selected = find_latest_version(tags, "22.6")
+    assert selected["version"] == "23.1-20261216"
+    assert display_version(selected["version"]) == "23.1"
+
+
+def test_prefixed_prerelease_candidates_follow_current_prerelease_channel():
+    tags = [{"name": name, "last_updated": ""} for name in ["dsh-v0.2.0-rc.1", "dsh-v0.3.0-rc.4"]]
+
+    assert infer_tag_prefix(tags) == "dsh-"
+    assert tag_prefix("dsh-v0.2.0-rc.1") == "dsh-"
+    assert find_latest_version(tags, "0.1.7-rc.2")["version"] == "dsh-v0.3.0-rc.4"
+    assert display_version("dsh-v0.3.0-rc.4") == "0.3.0-rc.4"
+
+
+def test_stable_current_ignores_prerelease_candidates():
+    tags = [{"name": name, "last_updated": ""} for name in ["dsh-v0.2.0-rc.1", "dsh-v0.3.0-rc.4"]]
+
+    assert find_latest_version(tags, "0.1.7") is None
+
+
+def test_floating_tags_are_ignored_during_candidate_selection():
+    tags = [{"name": "main", "last_updated": ""}, {"name": "0.12", "last_updated": ""}]
+
+    assert is_floating_tag("main") and is_floating_tag("latest")
+    assert find_latest_version(tags, "0.11")["version"] == "0.12"
+
+
+def test_alias_precision_keeps_exact_discovery_and_prefers_upstream_two_part_alias():
+    tags = [
+        {"name": "12.0-apache", "last_updated": "2026-01-01"},
+        {"name": "12.0.0-apache", "last_updated": "2026-01-02"},
+        {"name": "12.0.1-apache", "last_updated": "2026-01-03"},
+    ]
+
+    result = select_candidates(tags, "11.5-apache", limit=3)
+    assert result["version"] == "12.0.1-apache"
+    assert preferred_alias_tag(result["version"], [item["name"] for item in tags]) == "12.0-apache"
