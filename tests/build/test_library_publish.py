@@ -1023,6 +1023,7 @@ def test_influxdb_publication_preserves_version_services_assets_and_catalog_dist
     assert "versionServices" in full_variables
     assert "library/apps/influxdb/versions/3-core/docker-compose.yml" in full_members
     assert "library/apps/influxdb/versions/3-core/.env" in full_members
+    assert "library/apps/influxdb/versions/3-core/src/preset-admin-token.sh" in full_members
     assert not any("/tests/" in name for name in full_members if name.startswith("library/apps/influxdb/"))
 
     app_members = _zip_members(output / "library" / "apps" / "influxdb" / "latest.zip")
@@ -1030,6 +1031,7 @@ def test_influxdb_publication_preserves_version_services_assets_and_catalog_dist
     assert "versionServices" in app_variables
     assert "influxdb/versions/3-core/docker-compose.yml" in app_members
     assert "influxdb/versions/3-core/.env" in app_members
+    assert "influxdb/versions/3-core/src/preset-admin-token.sh" in app_members
     assert not any("/tests/" in name for name in app_members)
 
     monkeypatch.syspath_prepend(str(REPO_ROOT / "ci" / "scripts"))

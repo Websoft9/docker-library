@@ -124,6 +124,12 @@ AI consumes these outputs and decides:
 - `defer`
 - `skip`
 
+## Official Compose Baseline and Credential Bootstrap
+
+- When upstream publishes an official Compose example or deployment-specific Compose instructions (including docs that embed a Compose sample), use that version's official files and variables as the runtime baseline. Record each material package deviation and its reason, such as pinned image tags, preserved service/volume names, V3 `.env` secret injection, package healthchecks, or consumer port publishing.
+- If upstream authentication requires initial credentials or an admin token and has no interactive setup, preseed per-instance values with V3 `services.<service>.secrets` and declare matching endpoint `credentials`. Do not commit static tokens or leave an auth-protected endpoint without a credential declaration or an explicit interactive-setup note.
+- When upstream expects a credential file (for example an offline admin token file), keep the generated value in `.env`/V3 secrets and use an app-local `src/` startup script to write a mode-`0600` file before exec'ing the image entrypoint. Document first-start-only initialization, existing-volume behavior, and any token rotation procedure.
+
 ## Minimal Upstream Descriptor
 
 Role-based keys, no type fields. CLI infers the source type from URL patterns:

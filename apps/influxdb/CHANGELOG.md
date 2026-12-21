@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Enabled the official InfluxDB 2.x first-start setup variables with generated admin password and operator token, and declared the initial login and API token credentials on the default endpoints.
+- Added the InfluxDB 3 Core preconfigured admin token flow with a per-instance generated token, a startup script that writes the official admin token file, the official data/plugins paths, named-volume permission initialization, and declared API token credentials.
+- Kept the official `bolt-path`, `engine-path`, and `nats-port` defaults in `src/config.yml` so `2.9` first-start data persists in the `influxdb-data` volume, and added an authenticated write/query core test case for both editions.
+- Recorded the official Compose baselines and intentional V3 deviations in the README.
+
 ## 2026-12-14
 
 - Listed `3-core` in the single community `edition` entry and moved its service declarations into `versionServices`, so the root `services` stay the default `2.9` package and `requirements` remain shared.

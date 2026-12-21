@@ -34,17 +34,34 @@ def test_influxdb_version_services_replace_root_ports_and_stage_metadata(tmp_pat
         require_instance_version(target, None)
     default = services.render_instance(target, instance_id="influxdb-test", version="2.9")
     assert default["compose"]["services"]["influxdb"]["ports"] == ["8086:8086"]
+    assert default["env_map"]["DOCKER_INFLUXDB_INIT_MODE"] == "setup"
+    assert default["env_map"]["DOCKER_INFLUXDB_INIT_PASSWORD"] != "Lofw7DByeUG51EOj"
+    assert default["env_map"]["DOCKER_INFLUXDB_INIT_ADMIN_TOKEN"].startswith("apiv3_")
+    config_text = (target / "src" / "config.yml").read_text(encoding="utf-8")
+    assert "bolt-path: /var/lib/influxdb2/influxd.bolt" in config_text
+    assert "engine-path: /var/lib/influxdb2/engine" in config_text
     check = services.validate_services_app(target, version="3-core")
     assert check["ok"], check["errors"]
 
     staged = tmp_path / "instance"
     version = services.stage_instance(target, staged, instance_id="influxdb-test", version="3-core")
     assert version["compose"]["services"]["influxdb"]["ports"] == ["8181:8181"]
+    assert version["env_map"]["INFLUXDB3_ADMIN_TOKEN"].startswith("apiv3_")
+    assert version["compose"]["services"]["influxdb"]["entrypoint"] == [
+        "/bin/bash", "/usr/local/bin/preset-admin-token.sh"]
     staged_metadata = json.loads((staged / "variables.json").read_text())
     port, = staged_metadata["services"]["influxdb"]["ports"]
-    assert port["endpoints"] == [{"roles": ["api"], "scheme": "http", "path": "/api/v3/"}]
+    assert port["endpoints"] == [{
+        "roles": ["api"], "scheme": "http", "path": "/api/v3/",
+        "credentials": [{
+            "type": "token",
+            "token": {"source": "env", "value": "INFLUXDB3_ADMIN_TOKEN"},
+            "note": "Send as Authorization: Bearer <token>. The token is created from the preconfigured admin token file on first start.",
+        }],
+    }]
     assert "versionServices" not in staged_metadata
     assert not (staged / "src" / "config.yml").exists()
+    assert (staged / "src" / "preset-admin-token.sh").is_file()
 
     metadata["edition"][0]["version"].reverse()
     metadata_path.write_text(json.dumps(metadata), encoding="utf-8")

@@ -3,3 +3,7 @@ optional:
     type: web-access
     path: /health
     expect_status: 200
+  - id: influxdb-write-query
+    type: script
+    script: check.sh
+    level: core

@@ -7,10 +7,12 @@
     "releases": "https://github.com/influxdata/influxdb/releases",
     "docs": [
       "https://docs.influxdata.com/influxdb/v2/install/",
+      "https://docs.influxdata.com/influxdb/v2/install/use-docker-compose/",
       "https://docs.influxdata.com/influxdb/v2/reference/",
       "https://docs.influxdata.com/influxdb/v2/admin/",
       "https://docs.influxdata.com/influxdb3/core/install/",
-      "https://docs.influxdata.com/influxdb3/core/get-started/"
+      "https://docs.influxdata.com/influxdb3/core/get-started/",
+      "https://docs.influxdata.com/influxdb3/core/admin/tokens/admin/preconfigured/"
     ]
   },
   "edition": [
@@ -25,6 +27,13 @@
   ],
   "versionServices": {
     "3-core": {
+      "influxdb-init": {
+        "scope": "none",
+        "purpose": "filesystem-permissions",
+        "image": {
+          "tagFrom": "edition"
+        }
+      },
       "influxdb": {
         "scope": "public",
         "purpose": "time-series-database",
@@ -42,11 +51,29 @@
                   "api"
                 ],
                 "scheme": "http",
-                "path": "/api/v3/"
+                "path": "/api/v3/",
+                "credentials": [
+                  {
+                    "type": "token",
+                    "token": {
+                      "source": "env",
+                      "value": "INFLUXDB3_ADMIN_TOKEN"
+                    },
+                    "note": "Send as Authorization: Bearer <token>. The token is created from the preconfigured admin token file on first start."
+                  }
+                ]
               }
             ]
           }
-        ]
+        ],
+        "secrets": [
+          {
+            "name": "INFLUXDB3_ADMIN_TOKEN",
+            "generator": "secretKey",
+            "prefix": "apiv3_"
+          }
+        ],
+        "note": "InfluxDB 3 Core enables token authentication by default and has no built-in UI. The per-instance admin token is written to the official preconfigured admin token file at startup."
       }
     }
   },
@@ -73,18 +100,54 @@
                 "dashboard"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "DOCKER_INFLUXDB_INIT_USERNAME"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "DOCKER_INFLUXDB_INIT_PASSWORD"
+                  },
+                  "note": "Initial admin account created on first start; change the password in the app after first sign-in."
+                }
+              ]
             },
             {
               "roles": [
                 "db"
               ],
               "scheme": "http",
-              "path": "/api/v2/"
+              "path": "/api/v2/",
+              "credentials": [
+                {
+                  "type": "token",
+                  "token": {
+                    "source": "env",
+                    "value": "DOCKER_INFLUXDB_INIT_ADMIN_TOKEN"
+                  },
+                  "note": "Send as Authorization: Token <token>."
+                }
+              ]
             }
           ]
         }
-      ]
+      ],
+      "secrets": [
+        {
+          "name": "DOCKER_INFLUXDB_INIT_PASSWORD",
+          "generator": "password"
+        },
+        {
+          "name": "DOCKER_INFLUXDB_INIT_ADMIN_TOKEN",
+          "generator": "secretKey",
+          "prefix": "apiv3_"
+        }
+      ],
+      "note": "The initial admin account and operator token are created from first-start variables; they only apply to an empty data volume."
     }
   }
 }
