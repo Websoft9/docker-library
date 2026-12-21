@@ -1,11 +1,16 @@
 # InfluxDB 2.x configuration file.
 #
 # This file is mounted to /etc/influxdb2/config.yml and is read by `influxd`
-# on startup. Image defaults apply for any option left commented out.
+# on startup. The custom file replaces the image default at startup, so the
+# persistent data paths must remain declared here.
 #
 # Configuration precedence (highest first): CLI flags > environment variables > this file.
 #
 # Docs: https://docs.influxdata.com/influxdb/v2/reference/config-options/
+
+bolt-path: /var/lib/influxdb2/influxd.bolt
+engine-path: /var/lib/influxdb2/engine
+nats-port: 4222
 
 # Example: WAL fsync delay (the CLI equivalent is --storage-wal-fsync-delay)
 # storage-wal-fsync-delay: 15m
