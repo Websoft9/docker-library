@@ -45,7 +45,8 @@
                 "web"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "note": "First start: complete the initial setup to create the administrator account."
             }
           ],
           "bindings": [

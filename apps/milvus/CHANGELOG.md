@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Generated the internal MinIO access and secret keys through V3 service secrets instead of hardcoding `minioadmin`, and passed them to Milvus through the official `MINIO_ACCESS_KEY_ID` and `MINIO_SECRET_ACCESS_KEY` variables.
+
 ## 2026-12-04
 
 - Migrated to the V3 service schema with instance-specific etcd and MinIO addresses, preserving volume initialization and port defaults.

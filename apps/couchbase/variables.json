@@ -33,7 +33,8 @@
                 "admin"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "note": "First start: open the Web Console and complete the Setup New Cluster wizard to create the administrator account. No preset administrator credentials are shipped."
             }
           ]
         }

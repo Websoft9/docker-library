@@ -53,7 +53,8 @@
                 "web"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "note": "First start: complete the TeamCity setup flow, accept or configure the license as prompted, and create the administrator account."
             }
           ]
         }

@@ -60,7 +60,8 @@
                 "web"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "note": "First start: create the first user account on the login page, then configure admin access in the admin panel."
             }
           ],
           "bindings": [

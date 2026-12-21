@@ -12,8 +12,8 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the Activepieces admin console.
-2. Try a core feature.
+1. First start: create the administrator account in the sign-up flow.
+2. Sign in and create a first workflow.
 
 ### Change Password
 

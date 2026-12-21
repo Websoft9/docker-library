@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Generated the internal RustFS access and secret keys through V3 service secrets and made the LobeHub S3 credentials reference the same values.
+
 ## 2026-12-17
 
 - Declared an optional internal port mapping for the RustFS S3 API (`9000`), disabled by default and without domain support.

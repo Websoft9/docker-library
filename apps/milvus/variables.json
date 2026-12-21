@@ -87,7 +87,17 @@
     },
     "minio": {
       "scope": "internal",
-      "purpose": "object-storage"
+      "purpose": "object-storage",
+      "secrets": [
+        {
+          "name": "MINIO_ACCESS_KEY_ID",
+          "generator": "password"
+        },
+        {
+          "name": "MINIO_SECRET_ACCESS_KEY",
+          "generator": "secretKey"
+        }
+      ]
     }
   }
 }

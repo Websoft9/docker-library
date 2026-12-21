@@ -2088,6 +2088,10 @@ def test_wazuh_database_declaration_preserves_tls_and_indexer_not_api_accounts()
         {"user": {"source": "env", "value": "INDEXER_USERNAME"}, "usage": ["application", "administration"]},
         {"user": {"source": "env", "value": "DASHBOARD_USERNAME"}, "usage": ["application"]},
     ]
+    assert indexer_spec["secrets"] == [
+        {"name": "WAZUH_ADMIN_PASSWORD", "generator": "password"},
+        {"name": "DASHBOARD_PASSWORD", "generator": "password"},
+    ]
     rendered = render_instance(target, instance_id="test-wazuh")
     compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
     indexer = compose["services"]["wazuh.indexer"]
@@ -2106,7 +2110,12 @@ def test_wazuh_database_declaration_preserves_tls_and_indexer_not_api_accounts()
     for user_key, password_key in [("INDEXER_USERNAME", "INDEXER_PASSWORD"), ("DASHBOARD_USERNAME", "DASHBOARD_PASSWORD")]:
         assert accounts[values[user_key]]["hash"]
         assert values[password_key]
-        assert rendered["env_map"][password_key] == values[password_key]
+    assert values["WAZUH_INIT_INDEXER_CREDENTIALS"] == "true"
+    assert rendered["env_map"]["INDEXER_PASSWORD"] == "${WAZUH_ADMIN_PASSWORD}"
+    assert rendered["env_map"]["WAZUH_ADMIN_PASSWORD"] == rendered["secrets"]["WAZUH_ADMIN_PASSWORD"]
+    assert rendered["env_map"]["WAZUH_ADMIN_PASSWORD"] != values["WAZUH_ADMIN_PASSWORD"]
+    assert rendered["env_map"]["DASHBOARD_PASSWORD"] == rendered["secrets"]["DASHBOARD_PASSWORD"]
+    assert rendered["env_map"]["DASHBOARD_PASSWORD"] != values["DASHBOARD_PASSWORD"]
     assert values["API_USERNAME"] not in {values["INDEXER_USERNAME"], values["DASHBOARD_USERNAME"]}
     dictionary = json.loads((REPO_ROOT / "metadata" / "database-types.json").read_text(encoding="utf-8"))
     assert dictionary["opensearch"]["port"] == 9200

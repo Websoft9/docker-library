@@ -102,6 +102,12 @@
     "minio": {
       "scope": "internal",
       "purpose": "object-storage",
+      "secrets": [
+        {
+          "name": "MINIO_ROOT_PASSWORD",
+          "generator": "secretKey"
+        }
+      ],
       "ports": [
         {
           "port": 9000,

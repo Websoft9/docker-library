@@ -12,14 +12,13 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the Airbyte admin console.
-2. Try a core feature.
+1. Open the Web Console and sign in with the Airbyte instance administrator account. On first installation, use the initial password shown on the Access tab.
+2. Complete a core feature.
 
 ### Change Password
 
-1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update the password in `.env` and save.
-3. Rebuild the app.
+1. Sign in to Airbyte and change the administrator password in the account settings.
+2. `AIRBYTE_INITIAL_PASSWORD` only applies to the first Helm installation; changing it later does not update an existing instance.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference
@@ -32,6 +31,7 @@ This package uses a two-container k3s-in-Docker architecture (`airbyte` single-n
 - `AIRBYTE_CHART_VERSION` tracks the Airbyte Helm chart version, while `AIRBYTE_K3S_IMAGE` controls the outer k3s runtime image independently.
 - The installer exposes the Airbyte server service as a NodePort (`AIRBYTE_NODE_PORT`, default `30080`) inside k3s and maps the published host port to that NodePort.
 - Initial bootstrap may take several minutes; treat the instance as ready after Helm deployment completes and `/api/v1/health` succeeds.
+- `AIRBYTE_INITIAL_PASSWORD` is generated per instance by V3 service secrets and is exposed as the initial administrator password credential. It only applies to the first installation.
 <!-- W9_NOTE_END -->
 
 Apps run as containers; rebuild after any configuration change.

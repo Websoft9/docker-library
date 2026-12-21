@@ -79,15 +79,14 @@ fix it because Compose always registers the service name as a network alias.
 
 ## Credentials
 
-- Dashboard login: `admin` / `SecretPassword` (`WAZUH_ADMIN_USERNAME` / `WAZUH_ADMIN_PASSWORD`).
+- Dashboard login: `admin` / the generated `WAZUH_ADMIN_PASSWORD`; `INDEXER_PASSWORD` resolves to the same value.
+- The package generates `WAZUH_ADMIN_PASSWORD` and `DASHBOARD_PASSWORD` through V3 service
+  secrets and enables `WAZUH_INIT_INDEXER_CREDENTIALS=true` by default. On an empty Indexer
+  volume the wrapper initializes the `admin` and `kibanaserver` hashes from `INDEXER_PASSWORD`
+  and `DASHBOARD_PASSWORD`. It does not configure `API_PASSWORD`.
 - The password is defined by the bcrypt hash in `src/internal_users.yml`, which the indexer loads
-  only when it initializes a fresh security index. Changing `WAZUH_ADMIN_PASSWORD` in `.env` does not
-  rewrite an existing deployment.
-- For a new deployment with an empty Indexer volume, set `WAZUH_INIT_INDEXER_CREDENTIALS=true` in
-  the protected instance `.env`, set `INDEXER_PASSWORD` and `WAZUH_ADMIN_PASSWORD` to the same
-  chosen password, and set `DASHBOARD_PASSWORD` to a separate password. The wrapper initializes
-  the `admin` and `kibanaserver` hashes from those values. It does not configure `API_PASSWORD`.
-  Back up the instance `.env`; recreating the container with a nonempty volume does not rotate passwords.
+  only when it initializes a fresh security index. Existing deployments do not rewrite the hash
+  and must use the upstream Docker password change procedure.
 - Internal service accounts keep the upstream defaults: `kibanaserver`/`kibanaserver` and
   `wazuh-wui`/`MyS3cr37P450r.*-` unless configured separately.
 - For an initialized volume, use the [upstream Docker password change procedure](https://documentation.wazuh.com/current/deployment-options/docker/changing-default-password.html)

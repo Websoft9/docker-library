@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Documented the TeamCity first-start setup and license flow on the public endpoint.
+
 ## 2026-12-04
 
 - Migrated the server, agent, and MySQL service to the V3 service schema, preserving the interactive database setup.

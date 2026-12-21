@@ -46,6 +46,16 @@
           "driver": "opensearch"
         }
       ],
+      "secrets": [
+        {
+          "name": "WAZUH_ADMIN_PASSWORD",
+          "generator": "password"
+        },
+        {
+          "name": "DASHBOARD_PASSWORD",
+          "generator": "password"
+        }
+      ],
       "users": [
         {
           "user": {
@@ -117,7 +127,8 @@
                   "password": {
                     "source": "env",
                     "value": "WAZUH_ADMIN_PASSWORD"
-                  }
+                  },
+                  "note": "Initial administrator credentials are generated per instance. The password takes effect only when the indexer initializes an empty security index; change it after first sign-in."
                 }
               ]
             }

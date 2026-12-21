@@ -12,8 +12,8 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the n8n admin console.
-2. Try a core feature.
+1. First start: open the editor and create the owner account from the setup screen.
+2. Sign in with the owner account and build a workflow.
 
 ### Change Password
 

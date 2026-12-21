@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Generated the initial Moodle administrator password through V3 service secrets and documented the first-start credential.
+
 ## 2026-12-04
 
 - Migrated to the V3 service schema, preserving native Moodle administrator initialization and the bundled MariaDB service.

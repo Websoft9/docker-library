@@ -31,6 +31,12 @@
       "image": {
         "tagFrom": "edition"
       },
+      "secrets": [
+        {
+          "name": "MOODLE_PASSWORD",
+          "generator": "password"
+        }
+      ],
       "ports": [
         {
           "port": 80,
@@ -53,7 +59,8 @@
                   "password": {
                     "source": "env",
                     "value": "MOODLE_PASSWORD"
-                  }
+                  },
+                  "note": "Initial administrator account created on first start; change the password after signing in."
                 }
               ]
             }

@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Documented the setup-wizard first-start flow on the public endpoint.
+
 ## 2026-12-04
 
 - Migrated to the V3 service schema with native JDBC and report service bindings, preserving the existing setup flow.

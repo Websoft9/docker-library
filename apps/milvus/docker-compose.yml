@@ -68,8 +68,8 @@ services:
       - minio_data:/minio_data
     command: minio server /minio_data --console-address ":9001"
     environment:
-      MINIO_ACCESS_KEY: minioadmin
-      MINIO_SECRET_KEY: minioadmin
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY_ID}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_ACCESS_KEY}
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
       interval: 30s
