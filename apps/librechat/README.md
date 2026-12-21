@@ -12,8 +12,8 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the LibreChat admin console.
-2. Try a core feature.
+1. First start: create the first user account on the login page, then configure admin access in the admin panel.
+2. Start a conversation with a configured model.
 
 ### Change Password
 

@@ -8,3 +8,8 @@ services:
     ports:
       - "9027:8091" # Web Console
     env_file: .env
+    volumes:
+      - couchbase-data:/opt/couchbase/var
+
+volumes:
+  couchbase-data:

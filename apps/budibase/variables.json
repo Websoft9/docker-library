@@ -44,7 +44,21 @@
                 "web"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "username": {
+                    "source": "env",
+                    "value": "BB_ADMIN_USER_EMAIL"
+                  },
+                  "password": {
+                    "source": "env",
+                    "value": "BB_ADMIN_USER_PASSWORD"
+                  },
+                  "note": "First start creates this administrator account; change the password after signing in."
+                }
+              ]
             }
           ]
         }
@@ -68,6 +82,10 @@
         {
           "name": "INTERNAL_API_KEY",
           "generator": "secretKey"
+        },
+        {
+          "name": "BB_ADMIN_USER_PASSWORD",
+          "generator": "password"
         }
       ],
       "bindings": [
@@ -101,6 +119,16 @@
     "minio-service": {
       "scope": "internal",
       "purpose": "object-storage",
+      "secrets": [
+        {
+          "name": "MINIO_ACCESS_KEY",
+          "generator": "password"
+        },
+        {
+          "name": "MINIO_SECRET_KEY",
+          "generator": "secretKey"
+        }
+      ],
       "ports": [
         {
           "port": 9000,

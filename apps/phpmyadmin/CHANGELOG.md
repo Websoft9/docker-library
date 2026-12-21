@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Clarified that phpMyAdmin has no separate application account and signs in with target database credentials, and documented the optional `db` profile credential source.
+
 ## 2026-11-17
 
 - Migrated `access` to the V2 port-group array and removed deprecated `W9_*` port/URL aliases in `.env` and `docker-compose.yml`.

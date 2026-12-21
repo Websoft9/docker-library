@@ -41,7 +41,8 @@
                 "dashboard"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "note": "First start: create the administrator account in the setup screen."
             }
           ]
         }

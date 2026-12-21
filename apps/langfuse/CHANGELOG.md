@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Generated the internal MinIO root password through V3 service secrets and made the Langfuse S3 upload credentials reference the same value.
+
 ## 2026-12-17
 
 - Declared an optional internal port mapping for the bundled MinIO S3 API (`9000`), disabled by default and without domain support.

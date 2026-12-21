@@ -47,7 +47,8 @@
                 "web"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "note": "First start: create the administrator account in the sign-up flow."
             }
           ],
           "bindings": [

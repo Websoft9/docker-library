@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Generated the initial Wazuh administrator and Dashboard service account passwords through V3 service secrets and enabled indexer hash initialization by default on fresh volumes.
+
 ## 2026-12-09
 
 - Added opt-in initialization of the Indexer admin and Dashboard service account passwords for fresh data volumes. Existing security indexes are not updated.

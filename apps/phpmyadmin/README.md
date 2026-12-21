@@ -5,21 +5,20 @@
 ### Deploy Verification
 
 1. In the [Websoft9](https://www.websoft9.com) console, open **My Apps** and select **phpMyAdmin**.
-2. In the **Access** tab, get the login URL and credentials.
+2. In the **Access** tab, open the login URL.
 
-3. Open the login URL in a browser and sign in to confirm the app works.
+3. Sign in with the target database server credentials; when the optional `db` profile is enabled, use the declared MariaDB root credentials.
 
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the phpMyAdmin admin console.
-2. Try a core feature.
+1. Open the web console and sign in with the credentials of the target MySQL/MariaDB server. phpMyAdmin has no separate application administrator account.
+2. When the optional `db` profile is enabled, use the MariaDB root credentials declared by the `db` service.
 
 ### Change Password
 
-1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update the password in `.env` and save.
-3. Rebuild the app.
+1. Change the password on the target database server and update its configuration or secret.
+2. phpMyAdmin has no separate application password to change.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference
@@ -27,7 +26,7 @@
 Websoft9 packages this app from the official [phpMyAdmin Docker image](https://hub.docker.com/_/phpmyadmin) and makes some improvements below.
 
 <!-- W9_NOTE_START -->
-
+phpMyAdmin has no built-in application account. The login page accepts the target database server credentials; the optional `db` profile declares a MariaDB root credential through the internal database provider.
 <!-- W9_NOTE_END -->
 
 Apps run as containers; rebuild after any configuration change.

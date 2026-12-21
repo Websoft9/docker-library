@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Generated the initial Budibase administrator password and MinIO credentials through V3 service secrets, declared the initial login credential, and documented first-start behavior.
+
 ## 2026-12-17
 
 - Declared optional internal port mappings for the MinIO S3 API (`9000`) and LiteLLM gateway (`4000`), disabled by default and without domain support.

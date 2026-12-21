@@ -42,7 +42,8 @@
                 "dashboard"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "note": "First start: complete the setup wizard to create the system administrator account. No preset administrator credentials are shipped."
             }
           ]
         }

@@ -34,7 +34,8 @@
                 "admin"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "note": "phpMyAdmin has no separate application account. Sign in with the target database server credentials; when the optional db profile is enabled, use the MariaDB root credentials declared by the db service."
             }
           ]
         }

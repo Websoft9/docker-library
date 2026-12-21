@@ -58,6 +58,12 @@
     "rabbitmq": {
       "scope": "internal",
       "purpose": "message-broker",
+      "secrets": [
+        {
+          "name": "SECRETS_rabbitmq_password",
+          "generator": "secretKey"
+        }
+      ],
       "ports": [
         {
           "port": 5672,

@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Documented the WordPress installation-wizard first-start flow on the public endpoint.
+
 ## 2026-11-17
 - Migrated `access` to the V2 port-group array (`wordpress:80` carrying `/` and `/wp-admin`, with `rootUrl` mapped to `WP_HOME` and `WP_SITEURL`).
 - Replaced `W9_HTTP_PORT_SET`, `W9_HTTP_PORT`, `W9_URL`, `W9_URL_REPLACE`, and `W9_ADMIN_PATH` with literal default port mapping `"9001:80"` and native `WP_HOME` / `WP_SITEURL` runtime URL overrides in `src/websoft9-url.php`.

@@ -41,7 +41,8 @@
                 "web"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "note": "First start: complete the web installation wizard to configure the database and create the administrator account."
             }
           ]
         }

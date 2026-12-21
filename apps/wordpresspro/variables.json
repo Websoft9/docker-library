@@ -138,7 +138,8 @@
                 "web"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "note": "First start: complete the WordPress installation wizard to create the administrator account."
             },
             {
               "roles": [

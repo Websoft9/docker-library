@@ -12,14 +12,13 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the Budibase admin console.
+1. Open the Web Console and sign in with the initial administrator credentials shown on the Access tab. The first start creates this account from the generated `BB_ADMIN_USER_*` settings.
 2. Try a core feature.
 
 ### Change Password
 
-1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update the password in `.env` and save.
-3. Rebuild the app.
+1. Sign in to Budibase and change the administrator password in the account settings.
+2. `BB_ADMIN_USER_EMAIL` and `BB_ADMIN_USER_PASSWORD` take effect on first startup only; changing them later does not update an existing account.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference
@@ -28,6 +27,8 @@ Websoft9 packages this app from the official [Budibase Docker image](https://hub
 
 <!-- W9_NOTE_START -->
 This package does not offer external databases. Database metadata describes the bundled CouchDB, authenticated Redis, and LiteLLM PostgreSQL services using their existing configuration sources. It does not rewrite connection settings, separate initialization inputs, migrate data, or rotate passwords; MinIO and helper services are not database components.
+
+The initial Budibase administrator password and the MinIO access/secret keys are generated per instance through V3 service secrets. The administrator account is created only on first start.
 <!-- W9_NOTE_END -->
 
 Apps run as containers; rebuild after any configuration change.

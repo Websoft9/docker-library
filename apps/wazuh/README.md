@@ -13,14 +13,13 @@
 ### Usage
 
 1. Open the dashboard at `https://<host>:9443` (default) and accept the self-signed certificate.
-2. Sign in with `admin` / `SecretPassword`.
+2. Sign in with the initial administrator credentials shown on the Access tab. The password is generated per instance when the indexer initializes an empty security index.
 3. Deploy agents and point them at the manager: agent connection on port `1514`, enrollment on `1515`, syslog on `514/udp`.
 
 ### Change Password
 
-1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update `WAZUH_ADMIN_PASSWORD` in `.env` and the matching bcrypt hash in `src/internal_users.yml`.
-3. Recreate the stack so the indexer rebuilds its security index (`docker compose down -v && docker compose up -d`).
+1. For a fresh deployment, `WAZUH_ADMIN_PASSWORD` and `DASHBOARD_PASSWORD` are generated from V3 secrets and hashed by the indexer startup script.
+2. Existing indexer volumes are not rotated automatically. Follow the upstream Docker password change procedure and update the stored secrets and consumers together.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference
@@ -31,7 +30,7 @@ Websoft9 packages this app from the official [Wazuh Docker image](https://hub.do
 - The manager, indexer and dashboard must run the same version; the selected edition drives all three images.
 - TLS certificates are generated on first start by `wazuh/wazuh-certs-generator` and stored in the `wazuh-certs` volume.
 - The indexer requires `vm.max_map_count=262144`; the `busybox` helper service sets it before startup.
-- `WAZUH_ADMIN_PASSWORD` takes effect only when the indexer initializes a fresh security index.
+- `WAZUH_ADMIN_PASSWORD` and `DASHBOARD_PASSWORD` are generated per instance; `WAZUH_ADMIN_PASSWORD` takes effect only when the indexer initializes a fresh security index.
 <!-- W9_NOTE_END -->
 
 Apps run as containers; rebuild after any configuration change.

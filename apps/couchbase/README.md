@@ -5,21 +5,20 @@
 ### Deploy Verification
 
 1. In the [Websoft9](https://www.websoft9.com) console, open **My Apps** and select **Couchbase**.
-2. In the **Access** tab, get the login URL and credentials.
+2. In the **Access** tab, get the login URL.
 
-3. Open the login URL in a browser and sign in to confirm the app works.
+3. Open the Web Console, complete the Setup New Cluster wizard, and create the administrator account.
 
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the Couchbase admin console.
-2. Try a core feature.
+1. On first launch, complete the **Setup New Cluster** wizard to create the administrator account.
+2. Sign in to the Couchbase Web Console and create a bucket or run a query.
 
 ### Change Password
 
-1. In the [Websoft9](https://www.websoft9.com) console, open the app's **Compose** tab.
-2. Update the password in `.env` and save.
-3. Rebuild the app.
+1. Sign in to the Couchbase Web Console and change the administrator password in the security settings.
+2. No preset administrator credentials are shipped by the image.
 <!-- W9_GUIDE_END -->
 
 ## Configuration Reference
@@ -27,7 +26,7 @@
 Websoft9 packages this app from the official [Couchbase Docker image](https://hub.docker.com/r/couchbase/server) and makes some improvements below.
 
 <!-- W9_NOTE_START -->
-
+The first launch starts with the Couchbase **Setup New Cluster** wizard; create the administrator account in the browser. Data is persisted in the `couchbase-data` named volume at `/opt/couchbase/var`.
 <!-- W9_NOTE_END -->
 
 Apps run as containers; rebuild after any configuration change.
@@ -47,7 +46,7 @@ Supported versions: 8.0.3.
 ### Data Directory
 
 
-Data is kept inside the container; a named volume is recommended for persistence.
+Data is persisted in the `couchbase-data` volume, mounted at `/opt/couchbase/var`.
 
 
 ### Environment Variables

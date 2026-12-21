@@ -43,7 +43,8 @@
                 "web"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "note": "First start: create the administrator account in the web UI; the first registered user becomes the administrator."
             }
           ],
           "bindings": [

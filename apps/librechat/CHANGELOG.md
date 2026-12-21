@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Documented first-user and admin-panel access guidance on the public endpoint.
+
 ## 2026-12-04
 
 - Migrated service topology and existing connection settings to V3.

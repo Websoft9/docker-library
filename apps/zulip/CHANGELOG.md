@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Generated the internal RabbitMQ password through V3 service secrets.
+
 ## 2026-12-17
 
 - Declared an optional internal port mapping for RabbitMQ AMQP (`5672`), disabled by default and without domain support.

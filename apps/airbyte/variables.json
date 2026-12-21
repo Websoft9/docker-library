@@ -39,7 +39,17 @@
                 "web"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "credentials": [
+                {
+                  "type": "initial",
+                  "password": {
+                    "source": "env",
+                    "value": "AIRBYTE_INITIAL_PASSWORD"
+                  },
+                  "note": "Initial Airbyte instance administrator password set during installation. It applies only to the first installation and does not update an existing instance."
+                }
+              ]
             }
           ],
           "bindings": [
@@ -53,7 +63,13 @@
     },
     "airbyte-installer": {
       "scope": "none",
-      "purpose": "platform-installation"
+      "purpose": "platform-installation",
+      "secrets": [
+        {
+          "name": "AIRBYTE_INITIAL_PASSWORD",
+          "generator": "password"
+        }
+      ]
     }
   }
 }

@@ -12,8 +12,8 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the Gitea admin console.
-2. Try a core feature.
+1. First start: complete the installation page to create the administrator account.
+2. Sign in to the administration area and create a repository.
 
 ### Change Password
 

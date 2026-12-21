@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Documented the initial administrator setup flow on the public endpoint.
+
 ## 2026-12-04
 
 - Migrated to the V3 service schema with native PostgreSQL and Redis bindings, preserving the one-shot database migration service.

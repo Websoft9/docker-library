@@ -12,7 +12,7 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Make sure you are signed in to the WooCommerce admin console.
+1. First complete the WordPress installation wizard to create the administrator account.
 2. Open the **WooCommerce** menu and complete the store setup wizard.
 3. Add a product and run a test order through the storefront.
 

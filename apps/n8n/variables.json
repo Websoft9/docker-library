@@ -53,7 +53,8 @@
                 "web"
               ],
               "scheme": "http",
-              "path": "/"
+              "path": "/",
+              "note": "First start: open the editor and create the owner account. No preset login is shipped."
             }
           ]
         }

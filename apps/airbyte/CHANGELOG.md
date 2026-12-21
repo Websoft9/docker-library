@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Generated the initial Airbyte administrator password through V3 service secrets and declared the matching endpoint credential.
+
 ## 2026-12-09
 
 - Pull the chart's bundled MinIO version from Airbyte's image repository.

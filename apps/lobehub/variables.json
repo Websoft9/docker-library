@@ -114,6 +114,16 @@
     "rustfs": {
       "scope": "internal",
       "purpose": "object-storage",
+      "secrets": [
+        {
+          "name": "RUSTFS_ACCESS_KEY",
+          "generator": "password"
+        },
+        {
+          "name": "RUSTFS_SECRET_KEY",
+          "generator": "secretKey"
+        }
+      ],
       "ports": [
         {
           "port": 9000,

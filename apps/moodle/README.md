@@ -12,7 +12,7 @@
 <!-- W9_GUIDE_START -->
 ### Usage
 
-1. Open the Access URL and sign in at `/login/index.php` with `MOODLE_USERNAME` / `MOODLE_PASSWORD`.
+1. Open the Access URL and sign in at `/login/index.php` with the initial administrator credentials shown on the Access tab. `MOODLE_PASSWORD` is generated per instance and applies on first start only.
 2. As the site administrator, create a course under **Site administration → Courses** and enrol users.
 
 ### PHP Settings
@@ -31,7 +31,7 @@
 Websoft9 packages this app from the official [Moodle Docker image](https://hub.docker.com/r/elestio/moodle) and makes some improvements below.
 
 <!-- W9_NOTE_START -->
-
+The initial Moodle administrator password is generated per instance through V3 service secrets and declared as the initial login credential. It takes effect only when the package first initializes Moodle on an empty data volume.
 <!-- W9_NOTE_END -->
 
 Apps run as containers; rebuild after any configuration change.

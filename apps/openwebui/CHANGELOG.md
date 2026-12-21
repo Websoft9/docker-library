@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21
+
+- Documented the first-user administrator flow on the public endpoint.
+
 ## 2026-12-04
 
 - Migrated to the V3 service schema, preserving the default image and optional Ollama and Chroma profiles.
