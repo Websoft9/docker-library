@@ -20,7 +20,8 @@
     "disk": 8
   },
   "upstream": {
-    "image": "https://hub.docker.com/_/mariadb"
+    "image": "https://hub.docker.com/_/mariadb",
+    "releases": "https://github.com/MariaDB/server/releases"
   },
   "services": {
     "mariadb": {

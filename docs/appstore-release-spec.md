@@ -185,6 +185,7 @@ Simple fields declare the **variable name only**, while fields requiring a speci
       "OH_SECRET_KEY",
       { "SEMAPHORE_ACCESS_KEY_ENCRYPTION": "base64" },
       { "AIRFLOW__CORE__FERNET_KEY": "fernet" },
+      { "DIFY_AGENT_SERVER_SECRET_KEY": "base64url" },
       "JWT_SECRET",
       { "ANON_KEY": "jwt:JWT_SECRET" },
       { "SERVICE_ROLE_KEY": "jwt:JWT_SECRET" }
@@ -198,11 +199,12 @@ Supported declaration items (defined in `metadata/secret-rules.json`):
 - `"KEY"`: Regenerate a random string with the `.env` default value's shape (preserving length and character classes across alphanumeric, hex case, hyphen-separated segments, and the fixed `sk-` prefix). Comma-separated lists (for example, Strapi `APP_KEYS=k1,k2,k3,k4`) regenerate each item independently by shape and rejoin with `,`.
 - `{ "KEY": "base64" }`: Use the `random_bytes` generator with standard Base64 encoding. Decode the nonempty `.env` default value to determine byte length $N$, generate $N$ random bytes, and encode as standard Base64. The template length must be verified against the application's upstream requirements; Base64 does not imply a universal security minimum.
 - `{ "KEY": "fernet" }`: Generate 32 random bytes and encode as URL-safe Base64 with `=` padding (standard 44-character Fernet key).
+- `{ "KEY": "base64url" }`: Generate 32 random bytes and encode as unpadded URL-safe Base64 (43 characters). Use this when the application rejects `=` padding.
 - `{ "KEY": "jwt:<SECRET_KEY>" }`: Decode the `.env` default JWT header and payload, update `iat` to the creation timestamp while preserving the original `exp - iat` duration, and sign with the generated value of `<SECRET_KEY>`.
 
 Semantics (fixed across applications):
 
-- The shared dictionary selects a `generator` and typed options (`encoding`, optional raw `bytes`, or `algorithm`); `description` is non-executable documentation. Omitted `bytes` means using the default template's decoded length. JWT declarations require the signing-key variable argument; byte profiles reject arguments. Unknown or invalid dictionary entries must fail, not fall back. Consumers must implement these generators; dictionary publication alone does not enable them.
+- The shared dictionary selects a `generator` and typed options (`encoding`, optional raw `bytes`, optional `padding`, or `algorithm`); `description` is non-executable documentation. Omitted `bytes` means using the default template's decoded length. JWT declarations require the signing-key variable argument; byte profiles reject arguments. Unknown or invalid dictionary entries must fail, not fall back. Consumers must implement these generators; dictionary publication alone does not enable them.
 - Supply a **nonempty default value** for each declared secret in `.env`, serving as its shape/byte-length/JWT payload template. Shared values and fixed protocol prefixes use existing variable references (for example, `string:${CKAN_API_TOKEN_SECRET}`) rather than independent randomization.
 - The consumer generates values **when creating an instance** and writes them into its `.env`. Explicit user settings take precedence over cached values; installation retries reuse the same instance cache. This repository does not promise a generic regeneration interface; existing instances require application-specific rotation.
 - **Recreation/redeployment must never automatically regenerate values**: changing keys on every `up` would invalidate data or encryption.
@@ -214,7 +216,7 @@ Semantics (fixed across applications):
 Validation rules (`libs app-check --gate policy` and `--gate secrets`):
 
 - Every declared key in `env.secrets` must exist in that application's `.env` with a nonempty default value.
-- `libs app-check --app <app> --gate secrets` checks supported shape templates (at least 12 random characters per item), `base64`/`fernet`/`jwt:<SECRET_KEY>` rule templates, missing/empty references, cycles, and unsupported reference syntax.
+- `libs app-check --app <app> --gate secrets` checks supported shape templates (at least 12 random characters per item), `base64`/`fernet`/`base64url`/`jwt:<SECRET_KEY>` rule templates, missing/empty references, cycles, and unsupported reference syntax.
 
 See the [Application Secret Spec](app-secret-spec.md) for classification, consumer contract rules, and verification requirements.
 

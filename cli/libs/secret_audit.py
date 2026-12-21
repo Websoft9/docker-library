@@ -117,14 +117,20 @@ def template_issue(value: str, rule: str | None = None, rules: dict[str, dict] |
     kind = spec.get("type") or spec.get("generator")
     if kind == "random_bytes":
         urlsafe = spec["encoding"] == "base64url"
+        padding = spec.get("padding", True) is not False
+        if not padding and "=" in value:
+            return f"{rule} template must be unpadded {spec['encoding']}"
+        decode_value = value if padding else value + "=" * (-len(value) % 4)
         try:
-            raw = base64.b64decode(value.encode("ascii"), altchars=b"-_" if urlsafe else None, validate=True)
+            raw = base64.b64decode(decode_value.encode("ascii"), altchars=b"-_" if urlsafe else None, validate=True)
         except (binascii.Error, ValueError):
             return f"{rule} rule requires a valid {spec['encoding']} default template"
         encoded = base64.urlsafe_b64encode(raw) if urlsafe else base64.b64encode(raw)
+        if not padding:
+            encoded = encoded.rstrip(b"=")
         if not raw or encoded.decode("ascii") != value:
             return f"{rule} template must be non-empty canonical {spec['encoding']}"
-        if "bytes" in spec and (rule == "fernet" or spec["bytes"] != 32) and len(raw) != spec["bytes"]:
+        if "bytes" in spec and (rule == "fernet" or not padding or spec["bytes"] != 32) and len(raw) != spec["bytes"]:
             return f"{rule} template must decode to exactly {spec['bytes']} bytes"
         return None
     if kind == "jwt":

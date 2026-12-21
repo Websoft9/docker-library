@@ -16,7 +16,8 @@
     "disk": 10
   },
   "upstream": {
-    "image": "https://hub.docker.com/r/gocd/gocd-server"
+    "image": "https://hub.docker.com/r/gocd/gocd-server",
+    "releases": "https://github.com/gocd/gocd/releases"
   },
   "services": {
     "gocd-server": {

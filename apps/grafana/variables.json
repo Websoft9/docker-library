@@ -3,7 +3,8 @@
   "trademark": "Grafana",
   "release": true,
   "upstream": {
-    "image": "https://hub.docker.com/r/grafana/grafana"
+    "image": "https://hub.docker.com/r/grafana/grafana",
+    "releases": "https://github.com/grafana/grafana/releases"
   },
   "edition": [
     {

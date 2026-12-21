@@ -304,7 +304,47 @@ def _emit_case_detail(progress: ProgressWriter | None, payload: dict) -> None:
             progress(" ".join(parts))
 
 
-def _main_service_name(app_name: str, compose: dict, env: dict) -> str | None:
+def load_variables(app_name: str, package: Path | None = None) -> dict:
+    candidates = []
+    if package is not None:
+        candidates.append(package / "variables.json")
+    target = app_dir(app_name)
+    if target:
+        candidates.append(target / "variables.json")
+    for path in candidates:
+        if not path.exists():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict):
+            return data
+    return {}
+
+
+def _is_one_shot_service(service: dict, spec: dict | None) -> bool:
+    if isinstance(spec, dict) and spec.get("scope") == "none":
+        return True
+    restart = str(service.get("restart") or "").strip().lower()
+    return restart in {"no", "on-failure"}
+
+
+def _public_service_names(compose: dict, variables: dict | None) -> list[str]:
+    services = compose.get("services") or {}
+    declared = (variables or {}).get("services") or {}
+    names = []
+    for name, service in services.items():
+        spec = declared.get(name) if isinstance(declared, dict) else None
+        if not isinstance(service, dict) or not isinstance(spec, dict):
+            continue
+        if any(isinstance(port, dict) and port.get("public") for port in (spec.get("ports") or [])):
+            if not _is_one_shot_service(service, spec):
+                names.append(name)
+    return names
+
+
+def _main_service_name(app_name: str, compose: dict, env: dict, variables: dict | None = None) -> str | None:
     services = compose.get("services") or {}
     if not services:
         return None
@@ -313,9 +353,38 @@ def _main_service_name(app_name: str, compose: dict, env: dict) -> str | None:
         container_name = str((service or {}).get("container_name") or "")
         if container_name == "$W9_ID" or container_name == "${W9_ID}" or container_name == container_id:
             return name
+    declared = (variables or {}).get("services") or {}
+    public = _public_service_names(compose, variables)
+    if public:
+        return public[0]
     if app_name in services:
-        return app_name
+        spec = declared.get(app_name) if isinstance(declared, dict) else None
+        if not _is_one_shot_service(services[app_name], spec):
+            return app_name
+    for name, service in services.items():
+        spec = declared.get(name) if isinstance(declared, dict) else None
+        if not _is_one_shot_service(service, spec) and isinstance(service, dict) and service.get("healthcheck"):
+            return name
+    for name, service in services.items():
+        spec = declared.get(name) if isinstance(declared, dict) else None
+        if not _is_one_shot_service(service, spec):
+            return name
     return next(iter(services))
+
+
+def _health_service_name(app_name: str, compose: dict, env: dict, variables: dict | None = None) -> str | None:
+    services = compose.get("services") or {}
+    main = _main_service_name(app_name, compose, env, variables)
+    if main and _service_has_healthcheck(compose, main):
+        return main
+    declared = (variables or {}).get("services") or {}
+    for name, service in services.items():
+        spec = declared.get(name) if isinstance(declared, dict) else None
+        if not isinstance(service, dict) or _is_one_shot_service(service, spec):
+            continue
+        if service.get("healthcheck"):
+            return name
+    return None
 
 
 def _service_has_healthcheck(compose: dict, service_name: str | None) -> bool:
@@ -441,9 +510,9 @@ def _instance_case(case: dict, instance: dict, remote_ctx: dict | None) -> dict:
     if kind == "compose-config":
         result = run([*command, "config", "--quiet"])
         return {"id": case_id, "ok": result.returncode == 0, "stdout": result.stdout, "stderr": result.stderr}
-    service = instance["service"]
+    service = instance.get("health_service") if kind == "container-healthy" else instance.get("service")
     if not service:
-        return {"id": case_id, "ok": False, "error": "No primary service in the saved Compose"}
+        return {"id": case_id, "ok": False, "error": "No usable service in the saved Compose"}
     filters = ["--filter", f"label=com.docker.compose.project={project}", "--filter", f"label=com.docker.compose.service={service}"]
     containers = run(["docker", "ps", "--quiet", *filters])
     ids = containers.stdout.split() if containers.returncode == 0 else []
@@ -541,9 +610,9 @@ def run_case(app_name: str, case: dict, env: dict, base_url: str | None, remote_
     raise ValueError(f"unsupported test type: {case_type}")
 
 
-def _default_cases(env: dict, compose: dict, base_url: str | None, app_name: str) -> list[dict]:
+def _default_cases(env: dict, compose: dict, base_url: str | None, app_name: str, variables: dict | None = None) -> list[dict]:
     cases = [dict(item) for item in DEFAULT_REQUIRED_CASES]
-    if _service_has_healthcheck(compose, _main_service_name(app_name, compose, env)):
+    if _service_has_healthcheck(compose, _health_service_name(app_name, compose, env, variables)):
         cases.append({"id": "container-healthy", "type": "container-healthy"})
     if base_url:
         cases.append({"id": "web-access", "type": "web-access", "path": "/", "expect_status": [200, 401, 403]})
@@ -602,8 +671,10 @@ def _load_named_instance(app_name: str, instance_id: str, remote_ctx: dict | Non
     package = test_package_for_version(package, state.get("version"))
     env = _parse_env(read(".env"))
     compose = yaml.safe_load(read("docker-compose.yml")) or {}
+    variables = load_variables(app_name, package)
     instance = {"path": path, "project": project, "package": package, "state": state,
-                "service": _main_service_name(app_name, compose, env)}
+                "service": _main_service_name(app_name, compose, env, variables),
+                "health_service": _health_service_name(app_name, compose, env, variables)}
     return instance, env, compose
 
 
@@ -631,11 +702,12 @@ def run_app_tests(
     else:
         env, cases, compose = load_env(app_name), load_cases(app_name), load_compose(app_name)
         resolved_base_url = _base_url(app_name, env, base_url, mode, ssh_host)
+    variables = load_variables(app_name, instance["package"] if instance else None)
     case_options = {"instance": instance} if instance else {}
 
     skip_ids = {item["id"] for item in (cases.get("skip") or [])}
     results = []
-    required_cases = [case for case in _default_cases(env, compose, resolved_base_url, app_name) if case["id"] not in skip_ids]
+    required_cases = [case for case in _default_cases(env, compose, resolved_base_url, app_name, variables) if case["id"] not in skip_ids]
     optional_cases = []
     for group in ("optional", "custom"):
         for case in cases.get(group) or []:

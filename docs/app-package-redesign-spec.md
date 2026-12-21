@@ -188,7 +188,7 @@ flowchart LR
    - 若特殊应用需绑定管理员账号而非默认 `application` 账号，在对应绑定项附加 `"usage": "administration"`。
 
 ### 5.2 `metadata/secret-rules.json`
-密钥生成字典统一定义随机值与派生值生成器（底层统一使用密码学安全随机数 `secrets`；常规应用省略长度直接使用字典默认长度，仅算法有严格字节/字符数要求时在服务 `secrets` 项上显式覆盖 `length` 或 `bytes`）：
+密钥生成字典统一定义随机值与派生值生成器（底层统一使用密码学安全随机数 `secrets`；常规应用省略长度直接使用字典默认长度，仅算法有严格字节/字符数要求时在服务 `secrets` 项上显式覆盖 `length` 或 `bytes`；Base64 规则默认保留 `=` 填充，`padding: false` 时输出无填充格式，例如 `base64url` 的 32 字节输出为 43 个字符）：
 
 ```json
 {
@@ -221,6 +221,13 @@ flowchart LR
     "encoding": "base64url",
     "bytes": 32,
     "description": "32 random bytes encoded as URL-safe Base64."
+  },
+  "base64url": {
+    "type": "random_bytes",
+    "encoding": "base64url",
+    "bytes": 32,
+    "padding": false,
+    "description": "32 random bytes encoded as unpadded URL-safe Base64, 43 characters by default."
   },
   "jwt": {
     "type": "jwt",

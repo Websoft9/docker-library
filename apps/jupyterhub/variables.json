@@ -18,6 +18,7 @@
   },
   "upstream": {
     "image": "https://hub.docker.com/r/jupyterhub/jupyterhub",
+    "releases": "https://github.com/jupyterhub/jupyterhub",
     "docs": [
       "https://jupyterhub.readthedocs.io/en/6.1.1/tutorial/quickstart-docker.html",
       "https://jupyterhub.readthedocs.io/en/6.1.1/tutorial/getting-started/config-basics.html",

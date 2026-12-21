@@ -13,6 +13,7 @@
   ],
   "upstream": {
     "image": "https://registry.gitlab.cn/omnibus/gitlab-jh",
+    "releases": "https://github.com/gitlabhq/gitlabhq/tags",
     "docs": [
       "https://docs.gitlab.cn/jh/install/docker.html",
       "https://gitlab.cn/"

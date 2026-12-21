@@ -386,6 +386,9 @@ def test_policy_result_accepts_declared_secrets_with_values(repo_fixture, app_fa
     ("YR==", "base64", False),
     ("46BKJoQYlPPOexq0OhDZnIlNepKFf87WFwLbfzqDDho=", "fernet", True),
     ("8NfDK/jj3+j+VRo+2bqbuTpwNiFM77wDhkIgIM7nK+Q=", "fernet", False),
+    ("HwgJkbQi_AfS_zpMZSRsVoyEgoAyYK6etlkREwHvu_0", "base64url", True),
+    ("HwgJkbQi_AfS_zpMZSRsVoyEgoAyYK6etlkREwHvu_0=", "base64url", False),
+    ("YWJj", "base64url", False),
     (
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiJ9.dc_X5iR_VP_qT0zsiyj_I_OZ2T9FtRU2BBNWN8Bu4GE",
         "jwt:JWT_SECRET",
@@ -401,6 +404,22 @@ def test_secret_template_format_contract(template, rule, valid):
     assert (template_issue(template, rule) is None) == valid
 
 
+def test_base64url_generator_outputs_unpadded_32_bytes(repo_fixture):
+    import base64
+    import re
+
+    from libs.secret_audit import load_secret_rules, template_issue
+    from libs.services import generate_secret_value
+
+    rules = load_secret_rules()
+    value = generate_secret_value("base64url", rules)
+    assert re.fullmatch(r"[A-Za-z0-9_-]{43}", value)
+    assert "=" not in value
+    assert len(base64.urlsafe_b64decode(value + "=")) == 32
+    assert template_issue(value, "base64url", rules) is None
+    assert value != generate_secret_value("base64url", rules)
+
+
 def test_secret_template_uses_dictionary_parameters(repo_fixture):
     from libs.secret_audit import load_secret_rules, template_issue
 
@@ -411,8 +430,8 @@ def test_secret_template_uses_dictionary_parameters(repo_fixture):
 
 
 @pytest.mark.parametrize("rule,valid", [
-    ("base64", True), ("fernet", True), ("jwt:JWT_SECRET", True),
-    ("base64:KEY", False), ("fernet:KEY", False), ("jwt", False),
+    ("base64", True), ("fernet", True), ("base64url", True), ("jwt:JWT_SECRET", True),
+    ("base64:KEY", False), ("fernet:KEY", False), ("base64url:KEY", False), ("jwt", False),
     ("jwt:", False), ("jwt:INVALID-KEY", False), ("unknown", False),
 ])
 def test_secret_declaration_generator_arguments(repo_fixture, rule, valid):

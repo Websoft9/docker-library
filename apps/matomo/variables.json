@@ -12,7 +12,8 @@
     }
   ],
   "upstream": {
-    "image": "https://hub.docker.com/_/matomo"
+    "image": "https://hub.docker.com/_/matomo",
+    "releases": "https://github.com/matomo-org/matomo/releases"
   },
   "requirements": {
     "cpu": 1,

@@ -225,10 +225,13 @@ def generate_secret_value(
         enc = spec["encoding"]
         if enc == "hex":
             return pfx + raw.hex()
-        if enc == "base64":
-            return pfx + base64.b64encode(raw).decode("ascii")
-        if enc == "base64url":
-            return pfx + base64.urlsafe_b64encode(raw).decode("ascii")
+        if enc in ("base64", "base64url"):
+            encoded = (
+                base64.b64encode(raw) if enc == "base64" else base64.urlsafe_b64encode(raw)
+            ).decode("ascii")
+            if spec.get("padding") is False:
+                encoded = encoded.rstrip("=")
+            return pfx + encoded
         raise ValueError(f"Unsupported encoding: {enc}")
     if kind == "hash":
         if source_value is None:
@@ -527,6 +530,13 @@ def validate_services_app(target: Path, *, version: str | None = None) -> dict:
                 errors.append(f"{s_prefix}: secret {s_name!r} default template value must not be empty")
             if sec["generator"] not in secret_rules:
                 errors.append(f"{s_prefix}: unknown generator {sec['generator']!r}")
+            spec = secret_rules.get(sec["generator"])
+            if isinstance(spec, dict) and spec.get("padding") is False and all_env.get(s_name, "").strip():
+                from libs.secret_audit import template_issue
+
+                issue = template_issue(all_env[s_name].strip(), sec["generator"], secret_rules)
+                if issue:
+                    errors.append(f"{s_prefix}: {issue}")
 
         # Parameters validation
         for param_idx, param in enumerate(svc_spec.get("parameters") or []):

@@ -78,7 +78,7 @@ def test_secret_rules_match_machine_schema():
     jsonschema.Draft202012Validator.check_schema(schema)
     validator = jsonschema.Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/secretRules"})
     validator.validate(secret_rules)
-    assert set(secret_rules.keys()) >= {"base64", "fernet", "jwt"}
+    assert set(secret_rules.keys()) >= {"base64", "fernet", "base64url", "jwt"}
 
 
 def test_secret_rules_match_documented_profiles():
@@ -107,6 +107,9 @@ def test_secret_rules_release_manifest_example():
     ("base64", "min_bytes", 16),
     ("fernet", "bytes", 16),
     ("fernet", "encoding", "base64"),
+    ("base64url", "bytes", 16),
+    ("base64url", "encoding", "base64"),
+    ("base64url", "padding", True),
     ("jwt", "algorithm", "none"),
     ("jwt", "encoding", "base64"),
 ])
@@ -1179,6 +1182,12 @@ def test_dify_internal_database_sources_keep_main_and_plugin_databases_distinct(
     assert values["POSTGRES_DB"] == values["DB_DATABASE"] == "dify"
     assert values["DB_PLUGIN_DATABASE"] == "dify_plugin"
     assert values["POSTGRES_PASSWORD"] == values["REDIS_PASSWORD"] == values["DB_PASSWORD"] == password
+    from libs.secret_audit import load_secret_rules, template_issue
+
+    agent_secret = rendered["secrets"]["DIFY_AGENT_SERVER_SECRET_KEY"]
+    assert values["DIFY_AGENT_SERVER_SECRET_KEY"] == agent_secret
+    assert len(agent_secret) == 43 and "=" not in agent_secret
+    assert template_issue(agent_secret, "base64url", load_secret_rules()) is None
     report = check_app("dify")
     assert report["structure"]["ok"] and report["policy"]["ok"] and report["database_metadata"]["ok"]
 

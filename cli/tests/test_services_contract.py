@@ -304,12 +304,30 @@ def test_dictionaries_match_schema_and_spec_doc():
     secret_rules = services.load_secret_rules(schema)
 
     assert "mysql" in db_types and "postgresql" in db_types and "redis" in db_types
-    assert set(secret_rules) == {"password", "secretKey", "hex", "base64", "fernet", "jwt", "sha256"}
+    assert set(secret_rules) == {"password", "secretKey", "hex", "base64", "fernet", "base64url", "jwt", "sha256"}
 
     spec_text = (REPO_ROOT / "docs" / "app-package-redesign-spec.md").read_text(encoding="utf-8")
     json_blocks = [json.loads(b) for b in re.findall(r"```json\n(.*?)\n```", spec_text, re.S)]
     assert db_types["mysql"] == json_blocks[0]["mysql"]
     assert secret_rules == json_blocks[1]
+
+
+def test_v3_strict_secret_template_format_is_validated(v3_app_factory):
+    target = v3_app_factory("demo")
+    path = target / "variables.json"
+    metadata = json.loads(path.read_text(encoding="utf-8"))
+    metadata["services"]["demo"]["secrets"] = [{"name": "DEMO_SECRET", "generator": "base64url"}]
+    path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    valid = "HwgJkbQi_AfS_zpMZSRsVoyEgoAyYK6etlkREwHvu_0"
+    (target / ".env").write_text(f"DEMO_SECRET={valid}\n", encoding="utf-8")
+
+    check = services.validate_services_app(target)
+    assert check["ok"], check["errors"]
+
+    (target / ".env").write_text(f"DEMO_SECRET={valid}=\n", encoding="utf-8")
+    check = services.validate_services_app(target)
+    assert not check["ok"]
+    assert any("/secrets/0" in error for error in check["errors"])
 
 
 def test_spec_doc_v3_app_examples_all_validate_against_schema():

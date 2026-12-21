@@ -20,6 +20,7 @@
   },
   "upstream": {
     "image": "https://hub.docker.com/_/neo4j",
+    "releases": "https://github.com/neo4j/neo4j",
     "docs": [
       "https://neo4j.com/docs/operations-manual/current/docker/introduction/",
       "https://neo4j.com/release-notes/database/neo4j-2026-10-0/",

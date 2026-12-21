@@ -13,6 +13,7 @@
   ],
   "upstream": {
     "image": "https://hub.docker.com/r/easysoft/zentao",
+    "releases": "https://github.com/easysoft/zentaopms/releases",
     "docs": [
       "https://github.com/easysoft/zentaopms"
     ]
