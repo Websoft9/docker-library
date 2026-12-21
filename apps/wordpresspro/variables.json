@@ -4,6 +4,7 @@
   "release": true,
   "upstream": {
     "image": "https://hub.docker.com/_/wordpress",
+    "releases": "https://github.com/WordPress/wordpress-develop",
     "docs": [
       "https://github.com/docker-library/wordpress",
       "https://wordpress.org/documentation/article/requirements/",

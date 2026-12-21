@@ -282,7 +282,7 @@ Schema of `metadata/db-lifecycle.json`:
 ```
 
 - `track`: `lts` | `innovation` | `short-term` | `stable` (engine semantics; from vendor policy)
-- `eol`: ISO date or null when open-ended
+- `eol`: ISO date or null when open-ended (`false` from endoflife.date normalizes to null; `true` marks already-EOL cycles and is filtered out)
 - keep rule: alive versions, plus recently EOL'd LTS versions (current or previous calendar year) for decision rationale
 
 Decision rule:

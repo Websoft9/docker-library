@@ -16,7 +16,8 @@
     "disk": 8
   },
   "upstream": {
-    "image": "https://hub.docker.com/_/elasticsearch"
+    "image": "https://hub.docker.com/_/elasticsearch",
+    "releases": "https://github.com/elastic/elasticsearch/releases"
   },
   "services": {
     "elasticsearch": {

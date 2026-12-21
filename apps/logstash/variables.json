@@ -16,7 +16,8 @@
     "disk": 1
   },
   "upstream": {
-    "image": "https://hub.docker.com/_/logstash"
+    "image": "https://hub.docker.com/_/logstash",
+    "releases": "https://github.com/elastic/logstash/releases"
   },
   "services": {
     "logstash": {

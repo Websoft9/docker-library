@@ -4,6 +4,7 @@
   "release": true,
   "upstream": {
     "image": "https://hub.docker.com/r/dbeaver/cloudbeaver",
+    "releases": "https://github.com/dbeaver/cloudbeaver",
     "docs": [
       "https://github.com/dbeaver/cloudbeaver/wiki/Server-configuration"
     ]

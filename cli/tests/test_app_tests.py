@@ -47,6 +47,30 @@ def test_named_instance_tests_saved_version_and_exact_project(repo_fixture, monk
     assert calls[-1][-1] == "container-id"
 
 
+def test_named_instance_health_check_uses_health_service(repo_fixture, monkeypatch):
+    calls = []
+
+    def run(command):
+        calls.append(command)
+        stdout = "container-id\n" if command[1] == "ps" else '{"Status":"running","Health":{"Status":"healthy"}}\n'
+        return types.SimpleNamespace(returncode=0, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(app_tests, "_run_subprocess", run)
+    instance = {
+        "path": str(repo_fixture),
+        "project": "v3-demo-case",
+        "package": repo_fixture,
+        "state": {},
+        "service": "nginx",
+        "health_service": "api",
+    }
+    result = app_tests.run_case("demo", {"id": "container-healthy", "type": "container-healthy"}, {}, None, None, instance=instance)
+
+    assert result["ok"]
+    assert "label=com.docker.compose.service=api" in calls[0]
+    assert calls[-1][-1] == "container-id"
+
+
 def test_remote_named_instance_rejects_changed_checkout(app_factory, monkeypatch):
     from libs.package_checks import package_revision
 
@@ -171,6 +195,44 @@ def test_default_cases_add_container_healthy_when_healthcheck_exists(repo_fixtur
 
     cases = app_tests._default_cases(app_tests.load_env("demo"), app_tests.load_compose("demo"), "http://localhost:8080", "demo")
 
+    assert [item["id"] for item in cases] == ["compose-config", "container-up", "container-healthy", "web-access"]
+
+
+def test_main_service_skips_one_shot_init_and_prefers_public_service():
+    compose = {
+        "services": {
+            "sample-init": {"restart": "no"},
+            "sample-gateway": {"restart": "unless-stopped", "healthcheck": {"test": ["CMD", "true"]}},
+        }
+    }
+    variables = {
+        "services": {
+            "sample-init": {"scope": "none"},
+            "sample-gateway": {"scope": "public", "ports": [{"port": 8080, "public": True}]},
+        }
+    }
+
+    assert app_tests._main_service_name("sample", compose, {}, variables) == "sample-gateway"
+    assert app_tests._health_service_name("sample", compose, {}, variables) == "sample-gateway"
+
+
+def test_health_service_uses_healthcheck_service_when_public_service_has_none():
+    compose = {
+        "services": {
+            "api": {"healthcheck": {"test": ["CMD", "true"]}},
+            "nginx": {},
+        }
+    }
+    variables = {
+        "services": {
+            "api": {"scope": "internal"},
+            "nginx": {"scope": "public", "ports": [{"port": 80, "public": True}]},
+        }
+    }
+
+    assert app_tests._main_service_name("sample", compose, {}, variables) == "nginx"
+    assert app_tests._health_service_name("sample", compose, {}, variables) == "api"
+    cases = app_tests._default_cases({}, compose, "http://localhost", "sample", variables)
     assert [item["id"] for item in cases] == ["compose-config", "container-up", "container-healthy", "web-access"]
 
 

@@ -12,6 +12,7 @@
   ],
   "upstream": {
     "image": "https://hub.docker.com/r/seafileltd/seafile-mc",
+    "releases": "https://github.com/haiwen/seafile-server",
     "docs": [
       "https://manual.seafile.com/latest/setup/setup_ce_by_docker/",
       "https://manual.seafile.com/latest/extension/only_office/",

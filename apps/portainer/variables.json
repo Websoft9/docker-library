@@ -3,7 +3,8 @@
   "trademark": "Portainer",
   "release": true,
   "upstream": {
-    "image": "https://hub.docker.com/r/portainer/portainer-ce"
+    "image": "https://hub.docker.com/r/portainer/portainer-ce",
+    "releases": "https://github.com/portainer/portainer/releases"
   },
   "edition": [
     {

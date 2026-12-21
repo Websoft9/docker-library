@@ -1,24 +1,29 @@
 {
   "version": 1,
-  "updated_at": "2026-09-30",
+  "updated_at": "2026-12-21",
   "engines": {
     "clickhouse": {
       "source": "https://endoflife.date/api/clickhouse.json",
       "tracks": [
         {
-          "version": "26.7",
+          "version": "26.11",
           "track": "stable",
           "eol": null
         },
         {
-          "version": "26.6",
+          "version": "26.10",
           "track": "stable",
           "eol": null
         },
         {
-          "version": "26.5",
+          "version": "26.9",
           "track": "stable",
           "eol": null
+        },
+        {
+          "version": "26.8",
+          "track": "lts",
+          "eol": "2027-08-27"
         },
         {
           "version": "26.3",
@@ -40,6 +45,16 @@
     "mariadb": {
       "source": "https://endoflife.date/api/mariadb.json",
       "tracks": [
+        {
+          "version": "13.1",
+          "track": "short-term",
+          "eol": "2027-03-31"
+        },
+        {
+          "version": "13.0",
+          "track": "short-term",
+          "eol": "2026-12-31"
+        },
         {
           "version": "12.3",
           "track": "lts",
@@ -76,9 +91,14 @@
       "source": "https://endoflife.date/api/mysql.json",
       "tracks": [
         {
+          "version": "26.10",
+          "track": "innovation",
+          "eol": null
+        },
+        {
           "version": "9.7",
           "track": "lts",
-          "eol": "2034-04-21"
+          "eol": "2034-04-30"
         },
         {
           "version": "8.4",
@@ -95,6 +115,11 @@
     "postgresql": {
       "source": "https://endoflife.date/api/postgresql.json",
       "tracks": [
+        {
+          "version": "19",
+          "track": "stable",
+          "eol": "2031-11-19"
+        },
         {
           "version": "18",
           "track": "stable",
@@ -114,17 +139,17 @@
           "version": "15",
           "track": "stable",
           "eol": "2027-11-11"
-        },
-        {
-          "version": "14",
-          "track": "stable",
-          "eol": "2026-11-12"
         }
       ]
     },
     "redis": {
       "source": "https://endoflife.date/api/redis.json",
       "tracks": [
+        {
+          "version": "8.12",
+          "track": "stable",
+          "eol": null
+        },
         {
           "version": "8.10",
           "track": "stable",
@@ -133,27 +158,12 @@
         {
           "version": "8.8",
           "track": "stable",
-          "eol": null
-        },
-        {
-          "version": "8.6",
-          "track": "stable",
-          "eol": null
-        },
-        {
-          "version": "8.4",
-          "track": "stable",
-          "eol": null
+          "eol": "2027-01-29"
         },
         {
           "version": "8.2",
           "track": "stable",
           "eol": "2030-09-01"
-        },
-        {
-          "version": "8.0",
-          "track": "stable",
-          "eol": "2026-12-01"
         },
         {
           "version": "7.4",
@@ -175,6 +185,11 @@
     "mongodb": {
       "source": "https://endoflife.date/api/mongodb.json",
       "tracks": [
+        {
+          "version": "9.0",
+          "track": "stable",
+          "eol": "2031-10-31"
+        },
         {
           "version": "8.3",
           "track": "stable",

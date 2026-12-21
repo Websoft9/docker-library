@@ -52,6 +52,7 @@
     }
   },
   "upstream": {
-    "image": "https://hub.docker.com/_/tomcat"
+    "image": "https://hub.docker.com/_/tomcat",
+    "releases": "https://github.com/apache/tomcat"
   }
 }

@@ -4,6 +4,7 @@
   "release": true,
   "upstream": {
     "image": "https://hub.docker.com/r/graylog/graylog",
+    "releases": "https://github.com/Graylog2/graylog2-server",
     "docs": [
       "https://go2docs.graylog.org/current/downloading_and_installing_graylog/docker_installation.htm",
       "https://go2docs.graylog.org/current/upgrading_graylog/upgrading_graylog_in_docker.htm"

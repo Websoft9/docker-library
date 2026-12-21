@@ -4,6 +4,7 @@
   "release": true,
   "upstream": {
     "image": "https://hub.docker.com/r/opensearchproject/opensearch",
+    "releases": "https://github.com/opensearch-project/OpenSearch/releases",
     "docs": [
       "https://docs.opensearch.org/latest/install-and-configure/install-opensearch/docker/",
       "https://docs.opensearch.org/latest/install-and-configure/install-dashboards/docker/",

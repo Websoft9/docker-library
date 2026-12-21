@@ -4,6 +4,7 @@
   "release": true,
   "upstream": {
     "image": "https://hub.docker.com/_/kibana",
+    "releases": "https://github.com/elastic/kibana/releases",
     "docs": [
       "https://www.elastic.co/docs/deploy-manage/deploy/self-managed/install-kibana-with-docker",
       "https://www.elastic.co/docs/release-notes/kibana"

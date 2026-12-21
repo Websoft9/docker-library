@@ -11,7 +11,8 @@
     }
   ],
   "upstream": {
-    "image": "https://hub.docker.com/r/mautic/mautic"
+    "image": "https://hub.docker.com/r/mautic/mautic",
+    "releases": "https://github.com/mautic/mautic/releases"
   },
   "requirements": {
     "cpu": 1,

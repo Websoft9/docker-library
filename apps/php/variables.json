@@ -25,7 +25,8 @@
     "disk": 1
   },
   "upstream": {
-    "image": "https://hub.docker.com/_/php"
+    "image": "https://hub.docker.com/_/php",
+    "releases": "https://github.com/php/php-src/releases"
   },
   "services": {
     "php": {

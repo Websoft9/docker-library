@@ -4,6 +4,7 @@
   "release": true,
   "upstream": {
     "image": "https://hub.docker.com/r/tensorflow/tensorflow",
+    "releases": "https://github.com/tensorflow/tensorflow/releases",
     "docs": [
       "https://www.tensorflow.org/install/docker",
       "https://github.com/tensorflow/tensorflow"

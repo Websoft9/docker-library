@@ -641,6 +641,7 @@
         "hex",
         "base64",
         "fernet",
+        "base64url",
         "jwt",
         "sha256"
       ],
@@ -691,6 +692,29 @@
                 },
                 "bytes": {
                   "const": 32
+                }
+              }
+            }
+          ]
+        },
+        "base64url": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/randomBytesRule"
+            },
+            {
+              "required": [
+                "padding"
+              ],
+              "properties": {
+                "encoding": {
+                  "const": "base64url"
+                },
+                "bytes": {
+                  "const": 32
+                },
+                "padding": {
+                  "const": false
                 }
               }
             }
@@ -789,6 +813,9 @@
         "bytes": {
           "type": "integer",
           "minimum": 1
+        },
+        "padding": {
+          "type": "boolean"
         },
         "description": {
           "type": "string",
@@ -1765,6 +1792,7 @@
             "hex",
             "base64",
             "fernet",
+            "base64url",
             "jwt",
             "sha256"
           ]

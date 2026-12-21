@@ -3,6 +3,10 @@
 ## 2026-12-21
 
 - Documented the setup-page first-start flow on the public endpoint.
+- Updated Dify to 1.21.0 with matching API, worker, Web, WebSocket, plugin daemon, sandbox, and Agent backend/local sandbox images.
+- Added the Agent services, authentication tokens, isolated sandbox networks, initialized storage permissions, and new Nginx/SSRF proxy routes required by the upstream deployment.
+- Declared the Agent server secret with the V3 unpadded base64url generator so each deployment receives a unique 32-byte key.
+- Updated bundled Weaviate to 1.39.13 and documented the staged upgrade requirement for existing 1.27.0 data.
 
 ## 2026-12-04
 

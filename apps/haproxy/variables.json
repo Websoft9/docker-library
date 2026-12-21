@@ -3,7 +3,8 @@
   "trademark": "HAProxy",
   "release": true,
   "upstream": {
-    "image": "https://hub.docker.com/_/haproxy"
+    "image": "https://hub.docker.com/_/haproxy",
+    "releases": "https://github.com/haproxy/haproxy"
   },
   "edition": [
     {

@@ -17,6 +17,7 @@
   },
   "upstream": {
     "image": "https://docker.osgeo.org/geoserver",
+    "releases": "https://github.com/geoserver/geoserver/releases",
     "docs": [
       "https://docs.geoserver.org/latest/en/user/installation/docker.html",
       "https://github.com/geoserver/docker"

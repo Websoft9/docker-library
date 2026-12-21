@@ -32,8 +32,10 @@ def lifecycle_path():
 
 def keep_cycle(cycle: dict, today: date) -> bool:
     eol = cycle.get("eol")
-    if not eol:
+    if eol is False or not eol:
         return True
+    if eol is True:
+        return False
     eol_date = date.fromisoformat(str(eol)[:10])
     if eol_date >= today:
         return True
@@ -52,7 +54,7 @@ def build_tracks(cycles: list[dict], engine: str, today: date) -> list[dict]:
         tracks.append({
             "version": str(cycle.get("cycle")),
             "track": track_fn(bool(cycle.get("lts"))),
-            "eol": str(eol)[:10] if eol else None,
+            "eol": None if eol is False or not eol else str(eol)[:10],
         })
     return tracks
 

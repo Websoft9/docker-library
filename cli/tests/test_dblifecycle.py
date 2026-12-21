@@ -19,6 +19,8 @@ def test_keep_cycle_accepts_active_and_recent_lts_cycles():
     assert dblifecycle.keep_cycle({"eol": "2027-01-01"}, today) is True
     assert dblifecycle.keep_cycle({"eol": "2025-01-01", "lts": True}, today) is True
     assert dblifecycle.keep_cycle({"eol": "2024-01-01", "lts": False}, today) is False
+    assert dblifecycle.keep_cycle({"eol": False}, today) is True
+    assert dblifecycle.keep_cycle({"eol": True}, today) is False
 
 
 def test_build_tracks_maps_engine_track_names():
@@ -32,6 +34,16 @@ def test_build_tracks_maps_engine_track_names():
     )
 
     assert tracks == [{"version": "8.4", "track": "lts", "eol": "2032-04-30"}]
+
+
+def test_build_tracks_maps_boolean_eol_to_null():
+    tracks = dblifecycle.build_tracks(
+        [{"cycle": "8.4", "lts": True, "eol": False}],
+        "mysql",
+        real_date(2026, 8, 20),
+    )
+
+    assert tracks == [{"version": "8.4", "track": "lts", "eol": None}]
 
 
 def test_refresh_lifecycle_writes_snapshot(repo_fixture, monkeypatch):

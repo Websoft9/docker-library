@@ -48,6 +48,7 @@
     "disk": 5
   },
   "upstream": {
-    "image": "https://hub.docker.com/r/jellyfin/jellyfin"
+    "image": "https://hub.docker.com/r/jellyfin/jellyfin",
+    "releases": "https://github.com/jellyfin/jellyfin/releases"
   }
 }

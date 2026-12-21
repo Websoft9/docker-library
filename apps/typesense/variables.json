@@ -16,7 +16,8 @@
     "disk": 1
   },
   "upstream": {
-    "image": "https://hub.docker.com/r/typesense/typesense"
+    "image": "https://hub.docker.com/r/typesense/typesense",
+    "releases": "https://github.com/typesense/typesense/releases"
   },
   "services": {
     "typesense": {
