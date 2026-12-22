@@ -1099,50 +1099,18 @@
           "additionalProperties": false,
           "required": [
             "source",
-            "pattern"
+            "lines"
           ],
           "properties": {
             "source": {
               "const": "container-log"
             },
-            "match": {
-              "type": "string",
-              "enum": [
-                "substring",
-                "regex"
-              ]
-            },
-            "pattern": {
-              "type": "string",
-              "minLength": 1
-            },
-            "group": {
+            "lines": {
               "type": "integer",
-              "minimum": 0
-            },
-            "trim": {
-              "type": "boolean"
+              "minimum": 1,
+              "maximum": 200
             }
-          },
-          "allOf": [
-            {
-              "if": {
-                "properties": {
-                  "match": {
-                    "const": "regex"
-                  }
-                },
-                "required": [
-                  "match"
-                ]
-              },
-              "then": {
-                "required": [
-                  "group"
-                ]
-              }
-            }
-          ]
+          }
         },
         {
           "type": "object",
@@ -1493,14 +1461,29 @@
           ],
           "properties": {
             "source": {
-              "enum": [
-                "file",
-                "log"
-              ]
+              "const": "file"
             },
             "value": {
               "type": "string",
               "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "lines"
+          ],
+          "properties": {
+            "source": {
+              "const": "log"
+            },
+            "lines": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
             }
           }
         }

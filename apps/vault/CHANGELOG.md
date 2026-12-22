@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-22
+
+- Replaced the log credential regex with `lines: 50`, so consumers show the first 50 container log lines for the user to extract the root token.
+
 ## 2026-12-04
 
 - Migrated to service-centric metadata and declared the dev-mode root token from container logs without changing startup behavior.

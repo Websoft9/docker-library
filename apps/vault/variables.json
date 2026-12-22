@@ -48,7 +48,7 @@
                   "type": "token",
                   "token": {
                     "source": "log",
-                    "value": "Root Token:\\s*(.+)"
+                    "lines": 50
                   },
                   "note": "Development mode only: read the root token from startup logs. Stored data is lost on restart."
                 }

@@ -543,7 +543,7 @@ DSH_FORCE_LOOPBACK_UI=true
                   "type": "token",
                   "token": {
                     "source": "log",
-                    "value": "dsh web: http://127\\.0\\.0\\.1:3081/\\?token=([^\\s]+)"
+                    "lines": 50
                   },
                   "note": "Open the site and enter the one-time token read from container logs."
                 }
@@ -930,7 +930,7 @@ GRAYLOG_HTTP_EXTERNAL_URI=http://localhost:9001/
                 {
                   "type": "initial",
                   "username": { "source": "literal", "value": "admin" },
-                  "password": { "source": "log", "value": "username 'admin' and password '([^']+)'" },
+                  "password": { "source": "log", "lines": 50 },
                   "note": "Read the temporary admin password from graylog container logs to finish initialization."
                 },
                 {
@@ -1025,7 +1025,7 @@ GRAYLOG_HTTP_EXTERNAL_URI=http://localhost:9001/
    - 入口角色（`roles`）与凭据槽位（`username`/`password`/`token`/`apiKey`）均为固定枚举，由消费端前端统一提供多语言词条；极少数安装参数（`parameters[*].name`）直接使用上游标准原生环境变量名，不再在 `docker-library` 维护 `i18n/translation.json`。
 4. **运行态容器定位与凭据读取**
   - 运行态操作（日志读取、文件读取、状态检查）优先通过部署时保存的 Compose project 与服务键对应的 Docker 标签定位容器；静态回退使用实例保存的容器名映射。
-   - `credentials` 取值来源统一为四种：`literal`（固定字面量）、`env`（读取实例持久化 `.env` / 容器环境变量）、`file`（读取容器内文件）、`log`（正则提取容器日志第 1 捕获组）。无预设凭据但需引导提示的入口（如 Odoo 首次打开建库向导）直接在 `endpoint` 上声明 `note`。
+   - `credentials` 取值来源统一为四种：`literal`（固定字面量）、`env`（读取实例持久化 `.env` / 容器环境变量）、`file`（读取容器内文件）、`log`（读取容器日志开头前 `lines` 行原文，不做正则提取）。无预设凭据但需引导提示的入口（如 Odoo 首次打开建库向导）直接在 `endpoint` 上声明 `note`。
 5. **多实例共用同一数据库的库名隔离**
    - 消费端提供“复用已有应用数据库”快捷方式时，自动使用 `<原默认库名>_<新实例后缀>` 作为新库名，并通过目标数据库的 `administration` 账号创建独立数据库与业务账号，防止覆盖已有实例数据。
 6. **RFC 1123 实例命名与 `hostname` 处理**

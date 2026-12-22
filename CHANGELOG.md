@@ -2,6 +2,11 @@
 
 Project-level changes only: architecture, delivery model, tooling, CI, and release machinery. App version updates and package fixes are recorded in `apps/<app>/CHANGELOG.md`.
 
+## 2026-12
+
+### Changed
+- Log credential sources (`source: "log"` in access endpoints and `container-log` in top-level `credentials`) now use `lines` to show the first N lines of container startup logs instead of regex patterns (`value` / `pattern`), letting users read and handle the raw logs directly.
+
 ## 2026-11
 
 ### Added

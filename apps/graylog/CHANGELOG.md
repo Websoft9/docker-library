@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-22
+
+- Replaced the log credential regex with `lines: 50`, so consumers show the first 50 container log lines for the user to extract the temporary admin password.
+
 ## 2026-11-26
 
 - Split installation guidance into `help.init` (read the temporary admin password from the container logs) and `help.login` (sign-in steps).

@@ -341,9 +341,7 @@ Two-stage shape (`initial` + `login`):
       },
       "password": {
         "source": "container-log",
-        "match": "regex",
-        "pattern": "username 'admin' and password '([^']+)'",
-        "group": 1
+        "lines": 50
       }
     },
     "login": {
@@ -371,8 +369,8 @@ Rules:
 - `container-env` means the credential value is read from the target container runtime environment by `name`
 - `container-file` means the password is stored in a file inside the target container; consumers should
   read `path` in a read-only way and must not assume `cat`, `sh`, or other specific user-space tools exist
-- `container-log` means the consumer reads `docker logs <W9_ID>` output and extracts the password by
-  `pattern`; `match=regex` with a capture `group` is allowed when a plain substring is not enough
+- `container-log` means the consumer reads the first `lines` lines of `docker logs <W9_ID>` output
+  (from the beginning, default startup output) and shows the raw text to the user without regex extraction
 - `container-cli` means the consumer runs a read-only in-container CLI command expressed as `argv`
   without shell wrapping; use this only when the app exposes an official credential-printing command
 - `format=json` with `jsonPath` and `format=env` with `key` may be used for structured outputs

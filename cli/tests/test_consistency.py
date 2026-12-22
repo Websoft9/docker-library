@@ -409,9 +409,7 @@ def test_variables_schema_accepts_staged_credentials():
                 "username": {"source": "inline", "value": "admin"},
                 "password": {
                     "source": "container-log",
-                    "match": "regex",
-                    "pattern": "password '([^']+)'",
-                    "group": 1,
+                    "lines": 50,
                 },
             },
             "login": {

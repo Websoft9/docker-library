@@ -652,7 +652,7 @@ def test_v3_graylog_multi_service_tags_sha256_secret_and_collector_ports(app_fac
                                         {
                                             "type": "initial",
                                             "username": {"source": "literal", "value": "admin"},
-                                            "password": {"source": "log", "value": "password '([^']+)'"},
+                                            "password": {"source": "log", "lines": 50},
                                             "note": "Check graylog container logs for the initial password.",
                                         },
                                         {
