@@ -22,13 +22,14 @@ services:
     # add redis_socketio for backward compatibility
     command:
       - >
-        ls -1 apps > sites/apps.txt; bench set-config -g db_host "$${DB_HOST}"; bench set-config -gp db_port "$${DB_PORT}"; bench set-config -g redis_cache "redis://$${REDIS_CACHE}"; bench set-config -g redis_queue "redis://$${REDIS_QUEUE}"; bench set-config -g redis_socketio "redis://$${REDIS_QUEUE}"; bench set-config -gp socketio_port $${SOCKETIO_PORT};
+        ls -1 apps > sites/apps.txt; bench set-config -g db_host "$${DB_HOST}"; bench set-config -gp db_port "$${DB_PORT}"; bench set-config -g redis_cache "redis://$${REDIS_CACHE}"; bench set-config -g redis_queue "redis://$${REDIS_QUEUE}"; bench set-config -g redis_socketio "redis://$${REDIS_QUEUE}"; bench set-config -gp socketio_port $${SOCKETIO_PORT}; bench set-config -g webserver_host "$${BACKEND%:*}"; bench set-config -gp webserver_port "$${BACKEND##*:}";
     environment:
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
       REDIS_CACHE: ${REDIS_CACHE}
       REDIS_QUEUE: ${REDIS_QUEUE}
       SOCKETIO_PORT: ${SOCKETIO_PORT}
+      BACKEND: ${BACKEND}
     volumes:
       - apps:/home/frappe/frappe-bench/apps
       - env:/home/frappe/frappe-bench/env
@@ -166,9 +167,13 @@ services:
   websocket:
     image: frappe/erpnext:v16
     depends_on:
+      configurator:
+        condition: service_completed_successfully
       create-site:
         condition: service_completed_successfully
     restart: unless-stopped
+    environment:
+      BACKEND: ${BACKEND}
     command:
       - node
       - /home/frappe/frappe-bench/apps/frappe/socketio.js

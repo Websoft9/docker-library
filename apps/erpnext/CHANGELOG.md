@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-22
+
+- Aligned `configurator` and `websocket` with the upstream Frappe v16 Docker setup: the configurator now writes `webserver_host`/`webserver_port` from `BACKEND`, and the websocket service receives `BACKEND` and waits for the configurator.
+- Fixed the websocket crash loop (`Socket.IO requires Frappe v16.53.0+ and valid webserver_host and webserver_port settings`) that appears with the current `frappe/erpnext:v16` image.
+
 ## 2026-11-17
 
 - Migrated `access` to the V2 port-group array and removed deprecated `W9_*` port/URL aliases in `.env` and `docker-compose.yml`.
