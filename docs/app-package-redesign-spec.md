@@ -147,6 +147,7 @@ flowchart LR
 {
   "mysql": {
     "images": ["mysql"],
+    "tools": ["phpmyadmin", "cloudbeaver"],
     "port": 3306,
     "url": "mysql://{user}:{password}@{host}:{port}/{database}",
     "databases": [
@@ -168,6 +169,7 @@ flowchart LR
 }
 ```
 > 字典中的 `databases` 与 `users` 取值方式与入口 `credentials` 完全同构（`"source": "env" | "literal"` + `"value"`），消除 `"${MYSQL_DATABASE}"` 这类字符串包裹语法。
+> `tools` 为推荐数据库管理工具列表（最多 2 个），优先列出 `apps/` 中已有的应用名，其次是常见外部工具或内置管理界面。
 
 #### 两步关联与取值流程（以 WordPress + MySQL 为例）
 1. **第一步：构造 6 个标准连接属性**

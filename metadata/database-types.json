@@ -7,6 +7,10 @@
             "timescale",
             "supabase/postgres"
         ],
+        "tools": [
+            "pgadmin",
+            "cloudbeaver"
+        ],
         "port": 5432,
         "url": "postgres://{user}:{password}@{host}:{port}/{database}",
         "databases": [
@@ -35,6 +39,10 @@
     "mysql": {
         "images": [
             "mysql"
+        ],
+        "tools": [
+            "phpmyadmin",
+            "cloudbeaver"
         ],
         "port": 3306,
         "url": "mysql://{user}:{password}@{host}:{port}/{database}",
@@ -77,6 +85,10 @@
         "images": [
             "mariadb"
         ],
+        "tools": [
+            "phpmyadmin",
+            "cloudbeaver"
+        ],
         "port": 3306,
         "url": "mysql://{user}:{password}@{host}:{port}/{database}",
         "databases": [
@@ -118,6 +130,9 @@
         "images": [
             "mongo"
         ],
+        "tools": [
+            "cloudbeaver"
+        ],
         "port": 27017,
         "url": "mongodb://{user}:{password}@{host}:{port}/{database}",
         "databases": [
@@ -148,6 +163,10 @@
             "redis",
             "valkey"
         ],
+        "tools": [
+            "redisinsight",
+            "cloudbeaver"
+        ],
         "port": 6379,
         "url": "redis://:{password}@{host}:{port}",
         "databases": [],
@@ -170,6 +189,9 @@
     "clickhouse": {
         "images": [
             "clickhouse"
+        ],
+        "tools": [
+            "cloudbeaver"
         ],
         "port": 8123,
         "url": "http://{host}:{port}",
@@ -200,6 +222,9 @@
             "couchdb",
             "budibase/database"
         ],
+        "tools": [
+            "fauxton"
+        ],
         "port": 5984,
         "url": "http://{user}:{password}@{host}:{port}",
         "databases": [],
@@ -225,6 +250,9 @@
             "solr",
             "ckan/ckan-solr"
         ],
+        "tools": [
+            "solr-admin"
+        ],
         "port": 8983,
         "url": "http://{host}:{port}/solr",
         "databases": [],
@@ -235,6 +263,9 @@
             "elasticsearch",
             "docker.elastic.co/elasticsearch/elasticsearch"
         ],
+        "tools": [
+            "kibana"
+        ],
         "port": 9200,
         "url": "http://{host}:{port}",
         "databases": [],
@@ -243,6 +274,9 @@
     "meilisearch": {
         "images": [
             "getmeili/meilisearch"
+        ],
+        "tools": [
+            "meilisearch-dashboard"
         ],
         "port": 7700,
         "url": "http://{host}:{port}",
@@ -253,6 +287,9 @@
         "images": [
             "chromadb/chroma"
         ],
+        "tools": [
+            "chroma-ui"
+        ],
         "port": 8000,
         "url": "http://{host}:{port}",
         "databases": [],
@@ -261,6 +298,9 @@
     "weaviate": {
         "images": [
             "semitechnologies/weaviate"
+        ],
+        "tools": [
+            "weaviate-console"
         ],
         "port": 8080,
         "url": "http://{host}:{port}",
@@ -271,6 +311,9 @@
         "images": [
             "opensearchproject/opensearch",
             "wazuh/wazuh-indexer"
+        ],
+        "tools": [
+            "opensearch-dashboards"
         ],
         "port": 9200,
         "url": "https://{host}:{port}",

@@ -178,6 +178,11 @@ def test_database_types_match_documented_definitions():
         assert isinstance(definition["url"], str)
         assert isinstance(definition["databases"], list)
         assert isinstance(definition["users"], list)
+        tools = definition.get("tools")
+        assert isinstance(tools, list) and 1 <= len(tools) <= 2
+        assert len(tools) == len(set(tools))
+        assert all(isinstance(tool, str) and tool for tool in tools)
+        assert not {"mysql", "mariadb", "postgresql", "redis", "mongodb"} & set(tools)
 
 
 def test_maintenance_metadata_validator_accepts_current_repository(monkeypatch):
