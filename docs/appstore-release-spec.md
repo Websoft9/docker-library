@@ -78,9 +78,7 @@ Stage groups (separating `initial` initialization credentials from regular `logi
       },
       "password": {
         "source": "container-log",
-        "match": "regex",
-        "pattern": "username 'admin' and password '([^']+)'",
-        "group": 1
+        "lines": 50
       }
     },
     "login": {
@@ -102,7 +100,7 @@ Supported `source` values:
 - `inline`: A value embedded directly in `variables.json`, suitable for fixed, nonsensitive login identifiers such as `username`.
 - `container-env`: A value in the target application container's runtime environment; the consumer reads the declared `name`.
 - `container-file`: A password in a text or structured file inside the target application container; the consumer reads `path` read-only, without assuming that `cat`, `sh`, or any particular userspace tool is available.
-- `container-log`: A password in the target application container's logs; the consumer reads `docker logs <W9_ID>` and extracts it using `pattern`.
+- `container-log`: The target application container's startup log output; the consumer reads the first `lines` lines from the beginning of `docker logs <W9_ID>` and shows the raw log text without regex extraction.
 - `container-cli`: A password retrieved through the official read-only CLI inside the target application container; the consumer executes `argv` directly without shell concatenation.
 
 Field rules:
@@ -111,14 +109,14 @@ Field rules:
   - `source=inline` requires `value`.
   - `source=container-env` requires `name`.
   - `source=container-file` requires `path`.
-  - `source=container-log` requires `pattern`.
+  - `source=container-log` requires `lines`.
   - `source=container-cli` requires `argv`.
 - `slot` currently permits only `username`, `password`, and `token`.
 - Stage keys support `initial` (first initialization/preflight wizard credentials) and `login` (regular/final login credentials). Use these groups only when the application **has two known credential sets for different stages** (for example, initialization credentials for a wizard followed by package-provided fixed login credentials). For a single package-provided or retrieved credential set, use top-level `credentials.<slot>`, even if users are later prompted to change their password.
 - Optional `format` supports `text`, `json`, and `env`.
 - `format=json` requires `jsonPath`.
 - `format=env` requires `key`.
-- Optional `match` supports `substring` and `regex`.
+- Optional `match` supports `substring` and `regex` for structured `container-env` and `container-cli` sources.
 - `match=regex` requires `group`.
 - Optional `trim` defaults to `true` in the consumer.
 - `credentials` is machine-readable; do not use free text or embed complete shell commands.
@@ -150,9 +148,7 @@ Examples:
   "credentials": {
     "token": {
       "source": "container-log",
-      "match": "regex",
-      "pattern": "Root Token:\\s*(.+)",
-      "group": 1
+      "lines": 30
     }
   }
 }

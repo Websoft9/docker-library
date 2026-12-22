@@ -55,7 +55,7 @@
                   "type": "token",
                   "token": {
                     "source": "log",
-                    "value": "dsh web: http://127\\.0\\.0\\.1:3081/\\?token=([^\\s]+)"
+                    "lines": 50
                   },
                   "note": "Read the one-time access token from the container logs after first start, then enter it or append ?token=<token>."
                 }

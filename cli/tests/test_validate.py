@@ -629,7 +629,7 @@ def test_policy_requires_help_init_for_runtime_credentials(repo_fixture, app_fac
         compose="services: {}\n",
         variables={
             "credentials": {
-                "token": {"source": "container-log", "match": "regex", "pattern": "Token: (\\S+)", "group": 1}
+                "token": {"source": "container-log", "lines": 50}
             }
         },
     )
@@ -643,7 +643,7 @@ def test_policy_requires_help_init_for_runtime_credentials(repo_fixture, app_fac
         env="W9_ID=ok\n",
         compose="services: {}\n",
         variables={
-            "credentials": {"token": {"source": "container-log", "pattern": "Token"}},
+            "credentials": {"token": {"source": "container-log", "lines": 50}},
             "help": {"init": "Read the token from the container logs.", "login": "Paste it into the sign-in screen."},
         },
     )
