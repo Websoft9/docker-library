@@ -2007,6 +2007,7 @@ elif command == "bench":
         "W9_LOGIN_PASSWORD": "application-admin-password", "W9_POWER_PASSWORD": "bundled-initialization-password",
         "ERPNEXT_ADMIN_PASSWORD": "application-admin-password", "MYSQL_ROOT_PASSWORD": "bundled-initialization-password",
         "REDIS_CACHE": "erpnext-redis-cache:6379", "REDIS_QUEUE": "erpnext-redis-queue:6379", "SOCKETIO_PORT": "9000",
+        "BACKEND": "erpnext-backend:8000",
     }
     compose = yaml.safe_load((target / "docker-compose.yml").read_text(encoding="utf-8"))
     configuration = compose["services"]["configurator"]["command"][0].replace("$$", "$")
@@ -2016,6 +2017,8 @@ elif command == "bench":
     assert shared["db_port"] == 3306
     assert shared["redis_cache"] == "redis://erpnext-redis-cache:6379"
     assert shared["redis_queue"] == shared["redis_socketio"] == "redis://erpnext-redis-queue:6379"
+    assert shared["webserver_host"] == "erpnext-backend"
+    assert shared["webserver_port"] == 8000
     subprocess.run(["bash", str(target / "src" / "create-site.sh")], cwd=tmp_path, env=environment, capture_output=True, check=True, timeout=10)
     commands = [json.loads(line) for line in (tmp_path / "commands.jsonl").read_text(encoding="utf-8").splitlines()]
     waits = [command["args"][-1] for command in commands if command["command"] == "wait-for-it"]
