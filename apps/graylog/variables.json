@@ -57,7 +57,7 @@
                   },
                   "password": {
                     "source": "log",
-                    "lines": 50
+                    "lines": 200
                   },
                   "note": "Read the temporary admin password from the container logs (`docker logs <container>`) to complete initialization."
                 },
